@@ -86,3 +86,11 @@ test('나갔다가 다시 들어오려면 새로 허락받는다. 기록과 이�
   a.read(); assert.equal(a.me().status, 'left'); a.b.consent('ua', 30); assert.equal(a.me().consent, null); assert.deepEqual(workerView(a.b.state, a.me()), {});
   apply(W.db, { [`requests/${s}/ua`]: { name: '가람', phone: '', post: W.gate.id, at: 40 } }); W.readBoss(); assert.equal(W.boss.waiting().length, 1); a.read(); assert.equal(a.me().status, 'waiting'); W.boss.approve('ua'); W.saveBoss(); a.read(); assert.equal(a.me().status, 'invited');
 });
+
+test('상황실이 사진을 확인하면 말풍선이 사라지고, 파일 칸에는 남는다', () => {
+  const W = world(), a = W.join('ua', '가람'), s = W.site.id; W.readBoss(); W.boss.approve('ua'); W.saveBoss(); a.read(); go(a); const m = a.b.share('ua', { type: 'photo', clip: true, still: 'data:x', url: 'data:x' }, '', 20); a.save(); assert.equal(m.kind, '영상');
+  if (!W.db.log?.[s]?.[m.id]) apply(W.db, { [`log/${s}/${m.id}`]: { w: 'ua', text: m.text, at: 20, kind: m.kind, open: true, pic: 'photo' } });
+  W.readBoss(); assert.equal(W.boss.files(s).length, 1); assert.equal(W.boss.find('ua').bubble, m.id); assert.equal(W.boss.check(m.id, 30), true); assert.equal(W.boss.check(m.id, 31), false); assert.equal(W.boss.find('ua').bubble, null); W.saveBoss();
+  W.readBoss(); assert.equal(W.boss.message(m.id).seen, 30); assert.equal(W.boss.message(m.id).open, false); assert.equal(W.boss.find('ua').bubble, null); assert.equal(W.boss.files(s).length, 1); assert.deepEqual(changes(ownerView(W.boss.state, W.db), W.db), {});
+  a.read(); assert.equal(a.me().bubble, null);
+});

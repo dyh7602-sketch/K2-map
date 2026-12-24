@@ -211,11 +211,26 @@ function talk() {
     return e;
   }) : [h('p', { className: 'empty', textContent: '아직 메시지가 없어요. 근무자가 말하면 여기와 지도에 함께 떠요.' })];
 }
+/** 파일 칸: 근무자가 보낸 사진과 영상을 날짜, 시간, 이름과 함께 모아 본다 */
+const viewed = m => !!(m.seen || m.reply || m.resolved), dayOf = t => { const d = new Date(t); return `${d.getMonth() + 1}월 ${d.getDate()}일 (${'일월화수목금토'[d.getDay()]})`; }, isClip = m => m.media.type === 'video' || m.kind === '영상';
+let fileMax = 30;
+function drawFiles() {
+  const all = board.files(site.id), fill = (id, first, rows) => { const e = $(id), old = e.value, sig = rows.join('|'); if (e.dataset.sig === sig || document.activeElement === e) return; e.dataset.sig = sig; e.replaceChildren(new Option(first, ''), ...rows.map(r => new Option(r[1], r[0]))); e.value = rows.some(r => r[0] === old) ? old : ''; };
+  fill('fWho', '모든 근무자', [...new Set(all.map(m => m.worker))].map(id => [id, board.find(id).name])); fill('fDay', '모든 날짜', [...new Set(all.map(m => dayOf(m.at)))].map(d => [d, d]));
+  const list = all.filter(m => (!$('fWho').value || m.worker === $('fWho').value) && (!$('fDay').value || dayOf(m.at) === $('fDay').value));
+  setKids($('fileList'), list.length ? [...list.slice(0, fileMax).map(m => {
+    const w = board.find(m.worker), v = isClip(m); if (live && !m.media.url) live.pic(m.site ?? w.site, m.id);
+    const pic = m.media.url ? thumb(m, () => openMedia(m.id)) : h('span', { className: 'shot', textContent: '불러오는 중' });
+    return h('div', { className: `file${viewed(m) ? '' : ' new'}` }, pic, h('div', {}, h('b', { textContent: `${dayOf(m.at)} ${clock(m.at)}` }), h('span', { textContent: `${w.name} · ${postName(w.post)}` }), h('span', { textContent: m.text }), h('small', { textContent: `${v ? live ? '영상의 한 장면' : '영상' : '사진'} · ${viewed(m) ? '확인함' : '아직 확인 안 함'}` })));
+  }), ...(list.length > fileMax ? [h('button', { className: 'share', textContent: `더 보기 (${list.length - fileMax}개 남음)`, onclick: () => { fileMax += 30; render(); } })] : [])] : [h('p', { className: 'empty', textContent: '아직 받은 사진이나 영상이 없어요. 근무자가 보내면 날짜, 시간, 이름과 함께 여기에 모여요.' })]);
+}
+$('fWho').onchange = $('fDay').onchange = e => { e.target.blur(); fileMax = 30; render(); };
 /** 말풍선과 메시지에 붙는 작은 그림 */
 function thumb(m, onclick = null) { const v = m.media.type === 'video', b = h('button', { className: `shot${v ? ' video' : ''}`, onclick }, v ? h('video', { src: `${m.media.url}#t=0.1`, muted: true, playsInline: true, preload: 'metadata' }) : h('img', { src: m.media.url, alt: '' })); b.dataset.id = m.id; b.setAttribute('aria-label', `${board.find(m.worker).name}님이 보낸 ${v ? '영상' : '사진'} 크게 보기`); return b; }
 function openMedia(id, asWorker = false) {
   const m = board.message(id), w = board.find(m.worker); if (asWorker && !board.canOpen(me.id, id)) return; const [head, body] = $('media').children;
-  head.children[0].textContent = `${w.name} · ${postName(w.post)} · ${agoText(m.at, Date.now())}`; body.replaceChildren(m.media.type === 'video' ? h('video', { src: m.media.url, controls: true, autoplay: true, playsInline: true }) : h('img', { src: m.media.url, alt: m.text })); $('media').showModal();
+  head.children[0].textContent = `${dayOf(m.at)} ${clock(m.at)} · ${w.name} · ${postName(w.post)}`; body.replaceChildren(m.media.type === 'video' ? h('video', { src: m.media.url, controls: true, autoplay: true, playsInline: true }) : h('img', { src: m.media.url, alt: m.text })); $('media').showModal();
+  if (!asWorker && role !== 'worker' && board.check(id, Date.now())) render(); // 상황실이 확인하면 근무자 위의 말풍선이 사라진다
 }
 $('media').children[0].children[1].onclick = () => $('media').close(); $('media').onclose = () => $('media').children[1].replaceChildren();
 /** 일지에 넣을 한 장면. 영상은 앞부분을 캡처한다 */
@@ -236,8 +251,8 @@ for (const src of ['shot', 'camPhoto', 'camVideo'].map($)) src.onchange = async 
   if (f.type.startsWith('video/')) { if (f.size > 60e6) return void ($('heard').textContent = '영상이 너무 커요. 30초 안쪽으로 짧게 찍어 주세요.'); media = { type: 'video', url: URL.createObjectURL(f) }; }
   else { try { const i = await createImageBitmap(f), k = Math.min(1, 1280 / Math.max(i.width, i.height)), c = h('canvas', { width: Math.round(i.width * k), height: Math.round(i.height * k) }); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); media = { type: 'photo', url: c.toDataURL('image/jpeg', .8) }; } catch { return void ($('heard').textContent = '이 사진은 열 수 없어요. 다시 찍어 주세요.'); } } // 다시 그리면 사진 속 숨은 위치 정보도 빠진다
   Object.assign(media, await still(media.url, media.type === 'video'));
-  if (live) { if (!media.still) return void ($('heard').textContent = '이 파일은 보낼 수 없어요. 사진으로 찍어 보내 주세요.'); Object.assign(media, await slim(media), { type: 'photo' }); media.url = media.still; }
-  const m = board.share(who.id, media, $('typed').value, Date.now()); if (!m) return; $('typed').value = ''; $('heard').textContent = `상황실에 ${media.type === 'video' ? '영상' : '사진'}을 보냈어요`; if (!m.urgent) chime(); render();
+  if (live) { if (!media.still) return void ($('heard').textContent = '이 파일은 보낼 수 없어요. 사진으로 찍어 보내 주세요.'); Object.assign(media, await slim(media), { type: 'photo', clip: media.type === 'video' }); media.url = media.still; }
+  const m = board.share(who.id, media, $('typed').value, Date.now()); if (!m) return; $('typed').value = ''; $('heard').textContent = media.clip ? '상황실에 영상의 한 장면을 사진으로 보냈어요' : `상황실에 ${media.type === 'video' ? '영상' : '사진'}을 보냈어요`; if (!m.urgent) chime(); render();
 };
 /** 긴급 해결: 출동한 순찰에게도 알리고 길 표시를 지운다 */
 function solve(m) { const t = Date.now(); board.recall(m.id, t); board.resolve(m.id, t); if (bossWay?.for === m.id) bossWay = null; render(); }
@@ -307,11 +322,12 @@ const setKids = (el, kids) => { const sig = kids.map(k => k.outerHTML).join('');
 function render() {
   now = Date.now();
   for (const b of document.querySelectorAll('[data-tab]')) b.setAttribute('aria-pressed', b.dataset.tab === tab);
-  for (const id of ['people', 'talk', 'notice', 'gate', 'place']) $(id).hidden = id !== tab;
+  for (const id of ['people', 'talk', 'files', 'notice', 'gate', 'place']) $(id).hidden = id !== tab;
   if (role !== 'worker') {
   if (tab === 'place') { drawNames(); drawGates(); $('hereBox').hidden = site.kind === 'indoor' || !herePosts(site.id).length; $('setup').hidden = !isNew(); }
   if (tab === 'gate') { $('recheck').hidden = !live; $('recheck').setAttribute('aria-pressed', !!site.recheck); setKids($('asks'), gate()); if (live) drawRoster(); } if (tab === 'notice') setKids($('notice'), notices());
-  if (tab === 'people') setKids($('people'), people()); if (tab === 'talk') setKids($('talk'), talk());
+  if (tab === 'people') setKids($('people'), people()); if (tab === 'talk') setKids($('talk'), talk()); if (tab === 'files') drawFiles();
+  const fresh = board.files(site.id).filter(m => !viewed(m)).length; $('fileCount').hidden = !fresh; $('fileCount').textContent = fresh;
   const pend = board.waiting().length; $('askCount').hidden = !pend; $('askCount').textContent = pend;
   if ([...$('site').options].map(o => o.text).join('/') !== S.sites.map(x => x.name).join('/')) $('site').replaceChildren(...S.sites.map(x => new Option(x.name, x.id))); if (document.activeElement !== $('site')) $('site').value = site.id; $('spotSite').textContent = site.name;
   const open = S.log.filter(m => m.open && board.find(m.worker).site === site.id).length; $('openCount').hidden = !open; $('openCount').textContent = open;
@@ -589,7 +605,7 @@ $('jForm').onsubmit = async e => {
   else file = docx({ title: v('jTitle'), site: siteOf($('jPlace').value).name, date: v('jDate'), author: v('jAuthor'), day: v('jDay'), night: v('jNight'), orders: v('jOrders'), work: v('jWork'), special: v('jSpecial'), shots });
   const url = URL.createObjectURL(new Blob([file], { type: `application/vnd.openxmlformats-officedocument.${ext === 'xlsx' ? 'spreadsheetml.sheet' : 'wordprocessingml.document'}` })), name = `업무일지_${v('jDate')}_${v('jTitle').replace(/[\\/:*?"<>|\s]+/g, '_')}.${ext}`; h('a', { href: url, download: name }).click(); setTimeout(() => URL.revokeObjectURL(url), 60000); $('jMsg').textContent = `저장했어요: ${name}${note}`;
 };
-function go(view) { if (view === 'journal') { if (document.body.dataset.view !== 'journal') $('jPlace').value = site.id; $('jMsg').textContent = ''; journal(); } document.body.dataset.view = view; for (const b of document.querySelectorAll('[data-go]')) b.setAttribute('aria-pressed', b.dataset.go === view); requestAnimationFrame(() => { T.map.resize(); M.map.resize(); if (view === 'worker' && !joining) focusMe(); if (view === 'worker' && joining) M.center(siteOf($('jSite').value), 15.6); if (view === 'tower' && site.kind === 'indoor') T.center(site); }); }
+function go(view) { if (view === 'journal' && role === 'worker') return; /* 일지는 총괄만 본다 */ if (view === 'journal') { if (document.body.dataset.view !== 'journal') $('jPlace').value = site.id; $('jMsg').textContent = ''; journal(); } document.body.dataset.view = view; for (const b of document.querySelectorAll('[data-go]')) b.setAttribute('aria-pressed', b.dataset.go === view); requestAnimationFrame(() => { T.map.resize(); M.map.resize(); if (view === 'worker' && !joining) focusMe(); if (view === 'worker' && joining) M.center(siteOf($('jSite').value), 15.6); if (view === 'tower' && site.kind === 'indoor') T.center(site); }); }
 document.querySelectorAll('[data-go]').forEach(b => { b.onclick = () => { if (role === 'owner' && b.dataset.go === 'worker') { crewOpen = document.body.dataset.view === 'tower' ? !crewOpen : true; if (document.body.dataset.view !== 'tower') go('tower'); if (crewOpen && small()) openPanel(false); return render(); } crewOpen = false; go(b.dataset.go); }; });
 document.querySelectorAll('[data-tab]').forEach(b => { b.onclick = () => { const same = tab === b.dataset.tab; tab = b.dataset.tab; openPanel(small() ? !(same && panelOpen) : true); render(); }; });
 $('site').onchange = () => { $('site').blur(); setSite(siteOf($('site').value)); };

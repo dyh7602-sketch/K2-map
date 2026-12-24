@@ -31,9 +31,10 @@
     <div id="bossCard" hidden></div>
     <form id="duoForm" hidden autocomplete="off"><p></p><input maxlength="300" aria-label="할 말"><div><button type="button">취소</button><button>보내기</button></div></form>
     <p id="duoDone" role="status" hidden></p>
-    <div class="tabs" role="tablist"><button data-tab="people" aria-pressed="true">근무자</button><button data-tab="talk" aria-pressed="false">메시지 <b id="openCount" hidden></b></button><button data-tab="notice" aria-pressed="false">지시</button><button data-tab="gate" aria-pressed="false">승인 <b id="askCount" hidden></b></button><button data-tab="place" aria-pressed="false">근무지</button></div>
+    <div class="tabs" role="tablist"><button data-tab="people" aria-pressed="true">근무자</button><button data-tab="talk" aria-pressed="false">메시지 <b id="openCount" hidden></b></button><button data-tab="files" aria-pressed="false">파일 <b id="fileCount" hidden></b></button><button data-tab="notice" aria-pressed="false">지시</button><button data-tab="gate" aria-pressed="false">승인 <b id="askCount" hidden></b></button><button data-tab="place" aria-pressed="false">근무지</button></div>
     <div id="people"></div>
     <div id="talk" hidden></div>
+    <div id="files" hidden><div class="pair"><select id="fWho" aria-label="보낸 근무자 고르기"></select><select id="fDay" aria-label="날짜 고르기"></select></div><div id="fileList"></div></div>
     <div id="notice" hidden></div>
     <div id="place" hidden>
       <div id="setup" hidden><b>새 행사장을 만들어요</b><label>행사장 이름 <input id="uName" maxlength="40" placeholder="예: 가을 도자기 축제"></label><button type="button" class="main" id="uGo">이름 정하기</button></div>
