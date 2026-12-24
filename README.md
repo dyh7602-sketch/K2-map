@@ -5,6 +5,8 @@
 - 시험: `npm test`
 - 실행: 이 폴더를 `python3 -m http.server`로 연 뒤 `localhost:8000` 접속. 휴대폰에서는 https 주소여야 위치를 쓸 수 있습니다.
 - 자료: [OpenFreeMap](https://openfreemap.org)·OpenStreetMap, [EOxCloudless](https://cloudless.eox.at)(비상업용), Nominatim(많은 사람이 쓰면 다른 방법이 필요합니다)
+- 예스파크 건물 모양(`data/yespark-buildings.json`): [Shi et al.](https://zenodo.org/records/8174931), CC BY 4.0, [Overture Maps](https://overturemaps.org)에서 받아 모양을 단순하게 하고 높이는 짐작해 넣음
+- 예스파크 가게·시설 이름(`data/yespark-places.json`): Overture Maps places — Meta, Microsoft(CDLA-Permissive-2.0), Foursquare(Apache-2.0)
 - 위치는 저장하지 않습니다. 동네 이름을 찾을 때 좌표를 Nominatim에 보내고, 지도 조각을 받을 때 보고 있는 지역이 지도 서비스에 전달됩니다.
 
 ## 사용 허가

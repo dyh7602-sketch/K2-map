@@ -81,3 +81,9 @@ test('길을 묻는 말', () => {
   const W = [{ name: '김하늘' }, { name: '이바다' }]; assert.equal(wayTo('지금 김하늘로 이동하려고 하는데 가장 가까운 경로로 안내해서 줘', P, W).worker.name, '김하늘'); assert.equal(wayTo('주차장 비 가는 길 알려줘', P, W).post.id, 'b');
   assert.ok(wayTo('화장실 가는 길 알려줘', P, W).unsure); assert.equal(wayTo('정문에 사람이 많아요', P, W), null); assert.equal(wayTo('상황 발생 길 안내해 줘', P, W), null);
 });
+
+test('사진과 영상은 말풍선으로 뜨고, 허락받은 사람만 연다', () => {
+  const [b, , post] = two(), a = b.add({ name: '가람', phone: '', post: 'gate' }).worker, c = b.add({ name: '나래', phone: '', post: 'gate' }).worker, d = b.add({ name: '다온', phone: '', post: post.id }).worker, v = { type: 'video', url: 'blob:1' };
+  assert.equal(b.share(a.id, v, '', 1), null); for (const w of [a, c, d]) { b.consent(w.id, 1); b.start(w.id); } const m = b.share(a.id, v, '', 2); assert.equal(m.kind, '영상'); assert.equal(m.open, true); assert.equal(a.bubble, m.id);
+  assert.deepEqual([a, c, d].map(w => b.canOpen(w.id, m.id)), [true, false, false]); b.setAllViewers(true); assert.deepEqual([a, c, d].map(w => b.canOpen(w.id, m.id)), [true, true, false]); assert.equal(b.share(a.id, v, '상황 발생', 3).urgent, true);
+});

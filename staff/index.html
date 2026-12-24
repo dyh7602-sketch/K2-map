@@ -18,7 +18,7 @@
 </header>
 <main>
 <section id="tower" aria-label="상황실">
-  <div class="map" id="towerMap"></div>
+  <div class="hold"><div class="map" id="towerMap"></div><div class="kinds" role="group" aria-label="지도 종류"><button data-kind="flat">일반</button><button data-kind="solid">3D</button><button data-kind="names">장소 이름</button></div></div>
   <label class="pill" id="siteBox"><select id="site" aria-label="근무지 고르기"></select></label>
   <div id="urgent" role="alert" hidden></div>
   <div id="askCard" role="alert" hidden></div>
@@ -59,7 +59,7 @@
   </aside>
 </section>
 <section id="worker" aria-label="근무자 휴대폰">
-  <div class="map" id="workerMap"></div>
+  <div class="hold"><div class="map" id="workerMap"></div><div class="kinds" role="group" aria-label="지도 종류"><button data-kind="flat">일반</button><button data-kind="solid">3D</button><button data-kind="names">장소 이름</button></div></div>
   <label class="pill" id="whoBox">체험 <select id="who" aria-label="어느 근무자 휴대폰인지 고르기"></select></label>
   <button id="allMap" aria-pressed="false" hidden>전체 맵 보기</button>
   <div id="callCard" role="alert" hidden></div>
@@ -75,7 +75,7 @@
   <div id="consent">
     <h2 id="cName"></h2>
     <p>근무하는 동안 상황실에서 내 위치를 볼 수 있어요.</p>
-    <ul><li><b>모으는 것</b> 위치, 이동 경로, 남긴 메시지</li><li><b>쓰는 곳</b> 배치, 교대, 안전 확인</li><li><b>보는 사람</b> 상황실과 총괄 팀장이 지정한 근무자</li><li><b>언제</b> [근무 시작]을 누른 뒤부터 [근무 끝]까지</li><li><b>지우는 때</b> 이동 경로는 그날 근무가 끝나면, 나머지는 행사가 끝나고 7일 뒤</li></ul>
+    <ul><li><b>모으는 것</b> 위치, 이동 경로, 남긴 메시지·사진·영상</li><li><b>쓰는 곳</b> 배치, 교대, 안전 확인</li><li><b>보는 사람</b> 상황실과 총괄 팀장이 지정한 근무자</li><li><b>언제</b> [근무 시작]을 누른 뒤부터 [근무 끝]까지</li><li><b>지우는 때</b> 이동 경로는 그날 근무가 끝나면, 나머지는 행사가 끝나고 7일 뒤</li></ul>
     <p>동의하지 않아도 되고, 언제든 거둘 수 있어요.</p>
     <button class="main" id="agree">동의하고 근무 시작</button>
   </div>
@@ -85,6 +85,7 @@
     <div id="orders"></div>
     <div id="inbox" role="status" hidden></div>
     <button id="mic"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span id="micText">눌러서 말하기</span></button>
+    <button id="shoot"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg>사진·영상 보내기</button><input id="shot" type="file" accept="image/*,video/*" hidden>
     <p id="heard" role="status"></p>
     <div id="quick"></div>
     <form id="type"><input id="typed" maxlength="200" placeholder="글로 적어도 돼요" aria-label="메시지 적기"><button>보내기</button></form>
@@ -93,6 +94,7 @@
     <div class="row"><button id="rest">잠시 쉬기</button><button id="end">근무 끝</button><button id="danger">긴급</button></div>
   </div>
 </section>
+<dialog id="media" aria-label="사진·영상 보기"><p><b></b><button>닫기</button></p><div></div></dialog>
 </main>
 <script src="../vendor/maplibre-gl.js"></script>
 <script type="module" src="staff.js"></script>
