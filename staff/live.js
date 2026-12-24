@@ -2,6 +2,7 @@
 import { initializeApp } from '../vendor/firebase/firebase-app.js';
 import { getAuth, connectAuthEmulator, GoogleAuthProvider, signInWithPopup, signInWithCredential, signInAnonymously, signOut, onAuthStateChanged } from '../vendor/firebase/firebase-auth.js';
 import { getDatabase, connectDatabaseEmulator, ref, onValue, get, set, update } from '../vendor/firebase/firebase-database.js';
+import { phoneText } from '../lib/staff.js';
 import { ownerView, workerView, changes, hydrate, stale, clean, ROOTS } from '../lib/sync.js';
 
 // 비밀번호가 아니라 저장소 주소다. 정보는 저장소의 보안 규칙이 지킨다
@@ -10,10 +11,12 @@ const $ = id => document.getElementById(id), LOCAL = location.hostname === 'loca
 const h = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 function screen(title, text, ...more) { $('login').hidden = false; $('login').replaceChildren(h('div', {}, h('h2', { textContent: title }), h('p', { textContent: text }), ...more)); }
 
+/** 신청한 회사 칸에는 전화번호가 함께 들어 있다: '가나 경비 · 010-0000-0000' */
+export const splitAsk = a => { const m = /^(.*) · (01[\d-]+)$/.exec(a.company); return { company: m?.[1] ?? a.company, phone: m?.[2] ?? '', name: a.name }; };
 export const codeOf = s => s.toUpperCase().replace(/[^A-Z0-9]/g, '');
 export async function start(board, { makePlan, posts, center }) {
   const S = board.state, sid = new URLSearchParams(location.hash.slice(1)).get('s'), role = sid ? 'worker' : 'owner', tree = {}, pics = new Map(), wanted = new Set(), sent = new Set(), calls = {}; S.sites.length = 0;
-  const here = location.href; screen('근무자 맵', '연결하고 있어요');
+  const here = location.href, wantsIn = new URLSearchParams(location.search).has('join'); document.title = '근무자 맵'; screen('근무자 맵', '연결하고 있어요');
   if (/KAKAOTALK/i.test(navigator.userAgent)) { screen('크롬에서 열어 주세요', '카카오톡 안에서는 위치와 마이크가 잘 안 될 수 있어요.', h('a', { className: 'main', href: `kakaotalk://web/openExternal?url=${encodeURIComponent(here)}`, textContent: '크롬으로 열기' })); return new Promise(() => {}); }
   const app = initializeApp(LOCAL ? { ...CONFIG, projectId: 'staff-map-test', databaseURL: 'http://127.0.0.1:9000?ns=staff-map-test-default-rtdb' } : CONFIG, role), auth = getAuth(app), db = getDatabase(app); if (LOCAL) { connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true }); connectDatabaseEmulator(db, '127.0.0.1', 9000); }
   const put = (path, v) => { const k = path.split('/'), last = k.pop(); let t = tree; for (const x of k) t = t[x] ??= {}; if (v === null) delete t[last]; else t[last] = v; };
@@ -31,7 +34,7 @@ export async function start(board, { makePlan, posts, center }) {
   if (role === 'owner') {
     const user = await new Promise(done => onAuthStateChanged(auth, u => {
       if (u) return done(u);
-      screen('총괄 로그인', '구글 계정으로 들어와 주세요. 근무자는 받은 링크로 들어와야 해요.', h('button', { className: 'main', textContent: '구글로 로그인', onclick: async e => { const b = e.target; b.disabled = true; try { await (LOCAL ? signInWithCredential(auth, GoogleAuthProvider.credential(JSON.stringify(window.testUser))) : signInWithPopup(auth, new GoogleAuthProvider())); } catch (x) { b.disabled = false; $('login').querySelector('p').textContent = x.code === 'auth/unauthorized-domain' ? 'Firebase의 승인된 도메인에 이 주소가 없어요.' : x.code === 'auth/popup-blocked' ? '로그인 창이 막혔어요. 팝업을 허용하고 다시 눌러 주세요.' : '로그인하지 못했어요. 다시 눌러 주세요.'; } } }));
+      screen(wantsIn ? '총괄 등록' : '총괄 로그인', wantsIn ? '먼저 구글 계정으로 들어와 주세요. 그다음 허가를 신청할 수 있어요.' : '구글 계정으로 들어와 주세요. 근무자는 받은 링크로 들어와야 해요.', h('button', { className: 'main', textContent: '구글로 로그인', onclick: async e => { const b = e.target; b.disabled = true; try { await (LOCAL ? signInWithCredential(auth, GoogleAuthProvider.credential(JSON.stringify(window.testUser))) : signInWithPopup(auth, new GoogleAuthProvider())); } catch (x) { b.disabled = false; $('login').querySelector('p').textContent = x.code === 'auth/unauthorized-domain' ? 'Firebase의 승인된 도메인에 이 주소가 없어요.' : x.code === 'auth/popup-blocked' ? '로그인 창이 막혔어요. 팝업을 허용하고 다시 눌러 주세요.' : '로그인하지 못했어요. 다시 눌러 주세요.'; } } }));
     }));
     api.uid = user.uid; screen('근무자 맵', '근무지를 불러오고 있어요'); const val = async p => (await get(ref(db, p))).val();
     // 마스터가 아직 없으면 처음 로그인한 사람이 된다
@@ -42,14 +45,17 @@ export async function start(board, { makePlan, posts, center }) {
       if (!mine || !(mine.until > Date.now())) return door(mine);
       api.org = mine; const stop = onValue(ref(db, `orgs/${org}`), s => { if (s.exists()) api.org = s.val(); }, () => location.reload()); void stop;
     }
-    /** 허가받기: 마스터가 준 코드를 넣거나, 마스터에게 요청한다 */
-    function door(old) {
-      const f = (label, props) => { const i = h('input', props); return [i, h('label', { className: 'field' }, label, i)]; }, [code, codeL] = f('허가 코드', { placeholder: '예: ABCD-2345', maxLength: 12, autocapitalize: 'characters' }), [name, nameL] = f('내 이름', { maxLength: 20 }), [company, companyL] = f('회사 이름', { maxLength: 40, value: old?.name ?? '' }), note = h('p', { className: 'err' }); note.setAttribute('role', 'status');
-      const useCode = async () => { const c = codeOf(code.value), n = name.value.trim(); if (!n) return void (note.textContent = '이름을 적어 주세요.'); if (c.length !== 8) return void (note.textContent = '코드 여덟 글자를 확인해 주세요.'); note.textContent = '확인하고 있어요';
-        try { const x = await val(`codes/${c}`); if (!x) throw new Error('none'); await update(ref(db), { [`orgs/${x.org}`]: { name: x.name, chief: user.uid, chiefName: n, ...(user.email && { mail: user.email }), until: Date.now() + x.days * 864e5 - 60000, code: c }, [`chiefs/${user.uid}`]: x.org, [`codes/${c}`]: null }); location.reload(); } catch (e) { console.warn(e?.code ?? e); note.textContent = '쓸 수 없는 코드예요. 이미 썼거나 잘못 적었을 수 있어요.'; } };
-      const askFor = async () => { const n = name.value.trim(), c = company.value.trim(); if (!n || !c) return void (note.textContent = '회사 이름과 내 이름을 적어 주세요.'); try { await set(ref(db, `orgAsks/${user.uid}`), { company: c, name: n, ...(user.email && { mail: user.email }), at: Date.now() }); note.textContent = '허가를 요청했어요. 허가되면 이 화면이 저절로 바뀌어요.'; } catch { note.textContent = '요청하지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.'; } };
-      screen(old ? '사용 기간이 끝났어요' : '사용 허가가 필요해요', old ? `${old.name}의 자료는 그대로 있어요. 새 허가를 받으면 이어서 쓸 수 있어요.` : '이 앱은 만든 사람의 허가를 받아야 쓸 수 있어요.', nameL, codeL, h('button', { className: 'main', textContent: '코드로 시작하기', onclick: useCode }), companyL, h('button', { className: 'plain', textContent: '코드가 없어요. 허가 요청하기', onclick: askFor }), note, h('button', { className: 'plain', textContent: '다른 계정으로 로그인', onclick: api.logout }));
-      let first = true; onValue(ref(db, `chiefs/${user.uid}`), async s => { if (first) { first = false; if (!old) return; } if (s.val()) { const o = await val(`orgs/${s.val()}`).catch(() => null); if (o?.until > Date.now()) location.reload(); } }); if (old) onValue(ref(db, `orgs/${org}/until`), s => { if (s.val() > Date.now()) location.reload(); });
+    /** 총괄 등록: 관리자에게 신청하고, 관리자가 만들어 준 코드를 넣어야 쓸 수 있다 */
+    async function door(old) {
+      const f = (label, props) => { const i = h('input', props); return [i, h('label', { className: 'field' }, label, i)]; }, asked = await val(`orgAsks/${user.uid}`).catch(() => null), had = asked && splitAsk(asked);
+      const [company, companyL] = f('회사 이름', { id: 'dCompany', maxLength: 22, value: had?.company ?? old?.name ?? '' }), [name, nameL] = f('총괄 이름', { id: 'dName', maxLength: 20, value: had?.name ?? old?.chiefName ?? '' }), [phone, phoneL] = f('코드를 받을 전화번호', { id: 'dPhone', type: 'tel', inputMode: 'tel', maxLength: 16, placeholder: '010-0000-0000', value: had?.phone ?? '' }), [code, codeL] = f('받은 코드', { id: 'dCode', placeholder: '예: ABCD-2345', maxLength: 12, autocapitalize: 'characters' });
+      const note = h('p', { className: 'err' }), note2 = h('p', { className: 'err' }), tell = h('div', { className: 'tellBoss', hidden: true }); for (const n of [note, note2]) n.setAttribute('role', 'status');
+      const after = () => { const t = `근무자 맵 총괄 등록을 신청했어요. ${company.value.trim()} ${name.value.trim()}입니다. 허가 코드를 보내 주세요.`, link = `${location.origin}${location.pathname}?live`; tell.hidden = false; tell.replaceChildren(h('b', { textContent: '신청했어요. 관리자에게도 알려 주세요' }), h('p', { textContent: '문자나 카톡으로 알리면 더 빨리 허가받을 수 있어요. 받는 사람은 이 앱을 소개해 준 관리자를 고르세요.' }), h('a', { className: 'main', href: `sms:?body=${encodeURIComponent(`${t} ${link}`)}`, textContent: '문자로 알리기' }), ...(navigator.share ? [h('button', { className: 'plain', textContent: '카톡 등으로 알리기', onclick: () => navigator.share({ text: t, url: link }).catch(() => {}) })] : [])); };
+      const askFor = async () => { const n = name.value.trim(), c = company.value.trim().replaceAll(' · ', ' '), p = phoneText(phone.value); if (!n || !c || !p) return void (note.textContent = !c ? '회사 이름을 적어 주세요.' : !n ? '총괄 이름을 적어 주세요.' : '전화번호를 010으로 시작하는 번호로 적어 주세요.'); note.textContent = ''; try { await set(ref(db, `orgAsks/${user.uid}`), { company: `${c} · ${p}`, name: n, ...(user.email && { mail: user.email }), at: Date.now() }); after(); } catch (e) { console.warn(e?.code ?? e); note.textContent = '신청하지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.'; } };
+      const useCode = async () => { const c = codeOf(code.value), n = name.value.trim(); if (c.length !== 8) return void (note2.textContent = '코드 여덟 글자를 확인해 주세요.'); if (!n) return void (note2.textContent = '위 칸에 총괄 이름을 적어 주세요.'); note2.textContent = '확인하고 있어요';
+        try { const x = await val(`codes/${c}`); if (!x) throw new Error('none'); await update(ref(db), { [`orgs/${x.org}`]: { name: x.name, chief: user.uid, chiefName: n, ...(user.email && { mail: user.email }), until: Date.now() + x.days * 864e5 - 60000, code: c }, [`chiefs/${user.uid}`]: x.org, [`codes/${c}`]: null }); await set(ref(db, `orgAsks/${user.uid}`), null).catch(() => {}); location.reload(); } catch (e) { console.warn(e?.code ?? e); note2.textContent = '쓸 수 없는 코드예요. 이미 썼거나 잘못 적었을 수 있어요.'; } };
+      screen('총괄 등록', old ? `${old.name}의 사용 기간이 끝났어요. 하루 안에 새 코드를 받으면 이어서 쓸 수 있고, 그 뒤에는 자료가 모두 지워져요.` : '이 앱은 관리자의 허가를 받아야 쓸 수 있어요.', h('h3', { textContent: '① 허가 신청하기' }), companyL, nameL, phoneL, h('button', { className: 'main', textContent: had ? '다시 신청하기' : '허가 신청하기', onclick: askFor }), note, tell, h('h3', { textContent: '② 받은 코드 넣기' }), codeL, h('button', { className: 'main', textContent: '코드로 시작하기', onclick: useCode }), note2, h('button', { className: 'plain', textContent: '다른 계정으로 로그인', onclick: api.logout })); if (had) after();
+      if (old) onValue(ref(db, `orgs/${org}/until`), s => { if (s.val() > Date.now()) location.reload(); });
       return new Promise(() => {});
     }
     const open = new Map(), making = new Set(), PER = ROOTS.filter(r => r !== 'pics');
@@ -69,14 +75,20 @@ export async function start(board, { makePlan, posts, center }) {
       const go = Object.fromEntries(Object.entries(c).filter(([p]) => open.has(p.split('/')[1]))); if (Object.keys(go).length) update(ref(db), go).catch(fail('바뀐 내용을'));
     };
     api.erase = async id => { unwatch(id); await update(ref(db), { ...Object.fromEntries(ROOTS.map(r => [`${r}/${id}`, null])), [`orgSites/${org}/${id}`]: null, [`siteOrg/${id}`]: null }); };
+    const EMPTY = (o, id) => ({ ...Object.fromEntries(ROOTS.map(r => [`${r}/${id}`, null])), [`orgSites/${o}/${id}`]: null, [`siteOrg/${id}`]: null });
+    /** 총괄이 다 쓰고 나갈 때: 근무지, 근무자, 기록, 등록까지 모두 지운다 */
+    api.finish = async () => { const mine = Object.keys(await val(`orgSites/${org}`) ?? {}); api.ready = false; for (const id of [...open.keys()]) unwatch(id); await update(ref(db), Object.assign({ [`orgs/${org}`]: null, [`chiefs/${user.uid}`]: null }, ...mine.map(id => EMPTY(org, id)))); await signOut(auth); location.href = location.pathname; };
     api.link = x => `${location.origin}${location.pathname}${location.search || '?live'}#s=${x.id}`;
     if (api.master) {
-      const M = api.companies = { orgs: {}, codes: {}, asks: {} }; for (const [k, p] of [['orgs', 'orgs'], ['codes', 'codes'], ['asks', 'orgAsks']]) listen(p, v => { M[k] = v ?? {}; api.onchange(); });
+      const M = api.companies = { orgs: {}, codes: {}, asks: {} }; const wiping = new Set(); for (const [k, p] of [['orgs', 'orgs'], ['codes', 'codes'], ['asks', 'orgAsks']]) listen(p, v => { M[k] = v ?? {}; api.onchange(); });
+      /* 끝난 지 하루가 지나면 저절로 지운다 */ const sweep = () => { for (const [o, x] of Object.entries(M.orgs)) if (x.until > 0 && x.until < Date.now() - 864e5 && !wiping.has(o)) { wiping.add(o); api.wipe(o).catch(e => { console.warn(e?.code ?? e); wiping.delete(o); }); } }; setTimeout(sweep, 5000); setInterval(sweep, 6e5);
+      /** 기간이 끝난 회사의 자료를 지운다(내용은 관리자도 볼 수 없다) */
+      api.wipe = async o => { if (!(M.orgs[o]?.until < Date.now())) return; const mine = Object.keys(await val(`orgSites/${o}`) ?? {}), chief = M.orgs[o].chief; await update(ref(db), Object.assign({}, ...mine.map(id => EMPTY(o, id)))); await update(ref(db), { [`orgs/${o}`]: null, ...(chief && { [`chiefs/${chief}`]: null }) }); };
       const newId = () => `o${Math.random().toString(36).slice(2, 8)}${Date.now().toString(36)}`;
       /** 한 번만 쓸 수 있는 코드. 쓰기 시작한 때부터 days일 동안 쓴다 */
-      api.makeCode = async (name, days, o = newId()) => { const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', c = [...crypto.getRandomValues(new Uint32Array(8))].map(n => A[n % A.length]).join(''); await set(ref(db, `codes/${c}`), { org: o, name, days, at: Date.now() }); return c; };
+      api.makeCode = async (name, days, o = newId(), who = {}) => { const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', c = [...crypto.getRandomValues(new Uint32Array(8))].map(n => A[n % A.length]).join(''); await set(ref(db, `codes/${c}`), { org: o, name, days, at: Date.now(), ...who }); return c; };
       api.dropCode = c => set(ref(db, `codes/${c}`), null); api.setUntil = (o, t) => set(ref(db, `orgs/${o}/until`), t);
-      api.allow = async (uid, a, days) => { const had = await val(`chiefs/${uid}`).catch(() => null) ?? Object.keys(M.orgs).find(o => M.orgs[o].chief === uid), o = had && M.orgs[had]?.chief === uid ? had : newId(); await update(ref(db), { [`orgs/${o}`]: { name: M.orgs[o]?.name ?? a.company, chief: uid, chiefName: a.name, ...(a.mail && { mail: a.mail }), until: Date.now() + days * 864e5 }, [`chiefs/${uid}`]: o, [`orgAsks/${uid}`]: null }); }; api.deny = uid => set(ref(db, `orgAsks/${uid}`), null);
+      /* 신청을 허가하면 그 사람만의 코드가 만들어진다. 코드를 넣어야 시작된다 */ api.allow = async (uid, a, days) => { const x = splitAsk(a), had = Object.keys(M.orgs).find(o => M.orgs[o].chief === uid), c = await api.makeCode(had ? M.orgs[had].name : x.company, days, had ?? newId(), { who: x.name, phone: x.phone }); await api.deny(uid); return c; }; api.deny = uid => set(ref(db, `orgAsks/${uid}`), null);
     }
   } else {
     try { api.uid = (await new Promise(ok => { const off = onAuthStateChanged(auth, u => { off(); ok(u); }); }) ?? (await signInAnonymously(auth)).user).uid; } catch (e) { screen('연결하지 못했어요', '인터넷을 확인하고 다시 열어 주세요.', h('button', { className: 'main', textContent: '다시 하기', onclick: () => location.reload() })); return new Promise(() => {}); }
