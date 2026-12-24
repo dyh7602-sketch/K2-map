@@ -1,0 +1,2 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import { siteName } from '../lib/place.js';
+test('시설 이름 고르기', () => { assert.equal(siteName({ type: 'pitch', category: 'leisure', name: '', extratags: { sport: 'tennis' }, address: { quarter: '오륜동' } }), '오륜동 테니스 경기장'); assert.equal(siteName({ type: 'stadium', category: 'leisure', name: '올림픽공원 테니스장', address: {} }), '올림픽공원 테니스장'); assert.equal(siteName({ type: 'residential', category: 'highway', name: '큰길', address: { city: '이천시' } }), '이천시 근무지'); assert.equal(siteName({}), ''); });

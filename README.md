@@ -10,7 +10,7 @@
 - 예스파크 가게·시설 이름(`data/yespark-places.json`): Overture Maps places — Meta, Microsoft(CDLA-Permissive-2.0), Foursquare(Apache-2.0)
 - 위치는 저장하지 않습니다. 동네 이름을 찾을 때 좌표를 Nominatim에 보내고, 지도 조각을 받을 때 보고 있는 지역이 지도 서비스에 전달됩니다.
 
-## ON지기 연결판
+## ON-지기 연결판
 
 `staff/`를 열면 회사 등록, 총괄 로그인, 연습(`?demo`) 중에서 고릅니다. `staff/?live`는 Firebase(Realtime Database, 로그인)로 여러 휴대폰을 잇습니다. `staff/live.js`의 연결 정보는 비밀이 아니며, 정보는 보안 규칙 `firebase/rules.json`이 지킵니다. 규칙 시험은 에뮬레이터를 켠 뒤 `node firebase/rules.check.mjs`.
 
