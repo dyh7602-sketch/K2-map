@@ -14,7 +14,7 @@
 <header id="top">
   <a id="back" href="../" aria-label="내 주변 지도로 돌아가기" hidden>←</a>
   <h1>근무자 맵 <small>체험판 · 모두 가짜예요</small></h1>
-  <nav aria-label="화면 고르기"><button data-go="tower" aria-pressed="true">상황실</button><button data-go="worker" aria-pressed="false">근무자</button></nav>
+  <nav aria-label="화면 고르기"><button data-go="tower" aria-pressed="true">상황실</button><button data-go="worker" aria-pressed="false">근무자</button><button data-go="journal" aria-pressed="false">일지</button></nav>
 </header>
 <main>
 <section id="tower" aria-label="상황실">
@@ -24,6 +24,9 @@
   <div id="askCard" role="alert" hidden></div>
   <button id="placing" hidden></button>
   <aside id="panel">
+    <div id="duo"><button id="toAll"><b>전체에게 말하기</b><small>근무자 모두에게 말풍선</small></button><button id="toLog"><b>기록만 하기</b><small>근무자에게 안 가요</small></button></div>
+    <form id="duoForm" hidden autocomplete="off"><p></p><input maxlength="300" aria-label="할 말"><div><button type="button">취소</button><button>보내기</button></div></form>
+    <p id="duoDone" role="status" hidden></p>
     <div class="tabs" role="tablist"><button data-tab="people" aria-pressed="true">근무자</button><button data-tab="talk" aria-pressed="false">메시지 <b id="openCount" hidden></b></button><button data-tab="notice" aria-pressed="false">지시</button><button data-tab="gate" aria-pressed="false">승인 <b id="askCount" hidden></b></button><button data-tab="place" aria-pressed="false">근무지</button></div>
     <div id="people"></div>
     <div id="talk" hidden></div>
@@ -61,6 +64,8 @@
 <section id="worker" aria-label="근무자 휴대폰">
   <div class="hold"><div class="map" id="workerMap"></div><div class="kinds" role="group" aria-label="지도 종류"><button data-kind="flat">일반</button><button data-kind="solid">3D</button><button data-kind="names">장소 이름</button></div></div>
   <label class="pill" id="whoBox">체험 <select id="who" aria-label="어느 근무자 휴대폰인지 고르기"></select></label>
+  <button id="exit">나가기</button>
+  <p id="where" role="status"></p>
   <button id="allMap" aria-pressed="false" hidden>전체 맵 보기</button>
   <div id="callCard" role="alert" hidden></div>
   <form id="join" class="sheet" hidden autocomplete="off">
@@ -71,11 +76,18 @@
     <label>포지션 <select id="jPost"></select></label>
     <button class="main">허가 신청하기</button><p class="err" id="jError" role="alert"></p>
   </form>
+  <div id="left" class="sheet" role="status" hidden>
+    <h2>나갔어요</h2>
+    <p class="off">지금부터 내 위치는 확인되지 않아요</p>
+    <ul><li>상황실과 동료의 지도에서 내 이름이 사라졌어요.</li><li>오늘 이동 경로도 지웠어요.</li><li>내가 보낸 메시지와 사진은 업무 기록으로 남아요.</li></ul>
+    <p class="hint">다시 들어오려면 받은 링크를 누르고 [동의하고 근무 시작]을 누르세요.</p>
+    <button class="main" id="again">링크를 다시 누른 것처럼 들어가 보기 (체험)</button>
+  </div>
   <div id="wait" class="sheet" role="status" hidden><h2></h2><p></p></div>
   <div id="consent">
     <h2 id="cName"></h2>
     <p>근무하는 동안 상황실에서 내 위치를 볼 수 있어요.</p>
-    <ul><li><b>모으는 것</b> 위치, 이동 경로, 남긴 메시지·사진·영상</li><li><b>쓰는 곳</b> 배치, 교대, 안전 확인</li><li><b>보는 사람</b> 상황실과 총괄 팀장이 지정한 근무자</li><li><b>언제</b> [근무 시작]을 누른 뒤부터 [근무 끝]까지</li><li><b>지우는 때</b> 이동 경로는 그날 근무가 끝나면, 나머지는 행사가 끝나고 7일 뒤</li></ul>
+    <ul><li><b>모으는 것</b> 위치, 이동 경로, 남긴 메시지·사진·영상</li><li><b>쓰는 곳</b> 배치, 교대, 안전 확인, 업무 일지</li><li><b>보는 사람</b> 상황실과 총괄 팀장이 지정한 근무자</li><li><b>언제</b> [근무 시작]을 누른 뒤부터 [나가기]를 누를 때까지</li><li><b>지우는 때</b> 이동 경로는 그날 근무가 끝나면, 나머지는 행사가 끝나고 7일 뒤. 업무 일지에 옮긴 내용은 일지와 함께 보관</li></ul>
     <p>동의하지 않아도 되고, 언제든 거둘 수 있어요.</p>
     <button class="main" id="agree">동의하고 근무 시작</button>
   </div>
@@ -91,10 +103,28 @@
     <form id="type"><input id="typed" maxlength="200" placeholder="글로 적어도 돼요" aria-label="메시지 적기"><button>보내기</button></form>
     <label id="goBox">가는 길 찾기 <select id="dest"></select></label>
     <button id="fix">내 자리가 틀리면 지도에서 바로잡기</button>
-    <div class="row"><button id="rest">잠시 쉬기</button><button id="end">근무 끝</button><button id="danger">긴급</button></div>
+    <div class="row"><button id="rest">잠시 쉬기</button><button id="danger">긴급</button></div>
   </div>
 </section>
 <dialog id="media" aria-label="사진·영상 보기"><p><b></b><button>닫기</button></p><div></div></dialog>
+<section id="journal" aria-label="업무 일지"><form id="jForm" autocomplete="off">
+  <h2>업무 일지</h2>
+  <div class="grid">
+    <label>업무명 <input id="jTitle" maxlength="60" placeholder="예: 행사장 안전 관리"></label><label>날짜 <input id="jDate" type="date"></label>
+    <label>근무지 <select id="jPlace"></select></label><label>작성자 <input id="jAuthor" maxlength="20" placeholder="상황실 총괄"></label>
+    <label>주간 근무자 총인원 <input id="jDay" type="number" inputmode="numeric" min="0" max="99999" placeholder="명"></label><label>야간 근무자 총인원 <input id="jNight" type="number" inputmode="numeric" min="0" max="99999" placeholder="명"></label>
+  </div>
+  <p id="jSum"></p>
+  <label>지시사항 <textarea id="jOrders" rows="4"></textarea></label>
+  <label>업무 내용 <textarea id="jWork" rows="6"></textarea></label>
+  <label>특이사항 <textarea id="jSpecial" rows="4"></textarea></label>
+  <h3>사진·영상 캡처</h3><p class="hint">일지에 넣지 않을 것은 눌러서 빼세요.</p><div id="jShots"></div>
+  <p class="hint">지시사항, 업무 내용, 특이사항은 오간 내용에서 저절로 추려요. 교대와 이동은 빼요. 하루는 아침 6시부터 다음 날 아침 6시까지예요. 고친 칸은 그대로 두고 더 바꾸지 않아요.</p>
+  <button class="main">업무 일지 파일로 저장</button>
+  <div class="acts"><button type="button" id="jAgain">처음부터 다시 추리기</button><button type="button" id="jDemo">체험: 가짜 하루 넣기</button></div>
+  <p class="err" id="jMsg" role="status"></p>
+</form></section>
+<dialog id="bye"><h2>나갈까요?</h2><p>나가면 근무가 끝나고, 그때부터 내 위치가 확인되지 않아요.</p><button class="main" id="byeYes">나가기</button><button id="byeNo">계속 근무하기</button></dialog>
 </main>
 <script src="../vendor/maplibre-gl.js"></script>
 <script type="module" src="staff.js"></script>
