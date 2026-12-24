@@ -57,6 +57,7 @@ body:not(.intro) #welcome { opacity:0; pointer-events:none; }
 #chips { display:flex; gap:8px; overflow-x:auto; padding:14px 18px 4px; scrollbar-width:none; }
 #chips small { display:block; font-size:12px; font-weight:500; line-height:1.1; opacity:.8; }
 #chips button { flex:none; min-height:52px; padding:4px 16px; line-height:1.2; border:1.5px solid var(--line); border-radius:26px; background:none; font-weight:600; }
+#chips a { flex:none; display:grid; align-content:center; min-height:52px; padding:4px 16px; border-radius:26px; background:#10204a; color:#fff; font-weight:700; line-height:1.2; text-decoration:none; }
 #chips button[aria-pressed=true] { background:var(--c); border-color:var(--c); color:#fff; }
 #list { margin:8px 0 0; padding:0 18px; max-height:38vh; overflow-y:auto; list-style:none; overscroll-behavior:contain; }
 #list li { display:flex; gap:10px; align-items:center; border-top:1px solid var(--line); }

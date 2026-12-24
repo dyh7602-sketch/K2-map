@@ -173,7 +173,7 @@ function showVenue() {
 
 function choose(id) {
   picked = picked === id ? null : id;
-  for (const b of $('chips').children) b.setAttribute('aria-pressed', b.dataset.id === picked);
+  for (const b of $('chips').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.id === picked);
   $('list').hidden = $('close').hidden = !picked;
   $('list').replaceChildren();
   map.getSource('picked').setData(empty);
@@ -203,6 +203,7 @@ async function showPlaces() {
   }), note(t(places.length ? 'listNote' : 'nothing')));
 }
 
+{ const a = Object.assign(document.createElement('a'), { href: 'staff/' }); a.dataset.id = 'staff'; $('chips').append(a); }
 for (const c of CATEGORIES) {
   const b = Object.assign(document.createElement('button'), { onclick: () => choose(c.id) });
   b.dataset.id = c.id; b.style.setProperty('--c', c.color); b.setAttribute('aria-pressed', false);

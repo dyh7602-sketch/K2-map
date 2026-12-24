@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>근무자 맵 체험판</title>
+<link rel="icon" href="../icon.svg">
+<link rel="stylesheet" href="../vendor/maplibre-gl.css">
+<link rel="stylesheet" href="staff.css">
+</head>
+<body data-view="tower">
+<header id="top">
+  <a href="../" aria-label="내 주변 지도로 돌아가기">←</a>
+  <h1>근무자 맵 <small>체험판 · 모두 가짜 근무자예요</small></h1>
+  <nav aria-label="화면 고르기"><button data-go="tower" aria-pressed="true">상황실</button><button data-go="worker" aria-pressed="false">근무자</button></nav>
+</header>
+<main>
+<section id="tower" aria-label="상황실">
+  <div class="map" id="towerMap"></div>
+  <div id="urgent" role="alert" hidden></div>
+  <aside id="panel">
+    <div class="tabs" role="tablist"><button data-tab="people" aria-pressed="true">근무자</button><button data-tab="talk" aria-pressed="false">메시지 <b id="openCount" hidden></b></button><button data-tab="add" aria-pressed="false">등록</button></div>
+    <div id="people"></div>
+    <div id="talk" hidden></div>
+    <form id="add" hidden autocomplete="off">
+      <label>이름 <input id="fName" maxlength="20" required></label>
+      <label>전화번호 <input id="fPhone" type="tel" inputmode="tel" placeholder="010-0000-0000"></label>
+      <label>포지션 <select id="fPost"></select></label>
+      <button class="main">등록하고 링크 만들기</button>
+      <p id="fError" role="alert"></p>
+      <div id="invite" hidden></div>
+      <p class="hint">체험판이라 이 화면에만 남고 어디에도 저장되지 않아요. 진짜 이름과 번호는 넣지 마세요.</p>
+    </form>
+  </aside>
+</section>
+<section id="worker" aria-label="근무자 휴대폰">
+  <div class="map" id="workerMap"></div>
+  <div id="consent">
+    <h2 id="cName"></h2>
+    <p>근무하는 동안 상황실에서 내 위치를 볼 수 있어요.</p>
+    <ul><li><b>모으는 것</b> 위치, 이동 경로, 남긴 메시지</li><li><b>쓰는 곳</b> 배치, 교대, 안전 확인</li><li><b>언제</b> [근무 시작]을 누른 뒤부터 [근무 끝]까지</li><li><b>지우는 때</b> 이동 경로는 그날 근무가 끝나면, 나머지는 행사가 끝나고 7일 뒤</li></ul>
+    <p>동의하지 않아도 되고, 언제든 거둘 수 있어요.</p>
+    <button class="main" id="agree">동의하고 근무 시작</button>
+  </div>
+  <div id="phone" hidden>
+    <div id="orderCard" hidden></div>
+    <div id="inbox" role="status" hidden></div>
+    <button id="mic"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span id="micText">눌러서 말하기</span></button>
+    <p id="heard" role="status"></p>
+    <div id="quick"></div>
+    <form id="type"><input id="typed" maxlength="200" placeholder="글로 적어도 돼요" aria-label="메시지 적기"><button>보내기</button></form>
+    <div class="row"><button id="rest">잠시 쉬기</button><button id="end">근무 끝</button><button id="danger">긴급</button></div>
+  </div>
+</section>
+</main>
+<script src="../vendor/maplibre-gl.js"></script>
+<script type="module" src="staff.js"></script>
+</body>
+</html>
