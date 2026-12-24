@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createBoard, classify, phoneText, newKey, agoText, inviteText } from '../lib/staff.js';
+import { createBoard, findPost, classify, phoneText, newKey, agoText, inviteText } from '../lib/staff.js';
 const P = [{ id: 'gate', name: '정문', lat: 37.3, lng: 127.4 }, { id: 'b', name: '주차장 B', lat: 37.303, lng: 127.4 }];
 const make = () => { const b = createBoard({ event: '축제', posts: P }), { worker: w } = b.add({ name: '김하늘', phone: '01012345678', post: 'gate' }); return [b, w.id, w]; };
 test('동의 전, 쉬는 중, 근무 끝에는 위치를 받지 않는다', () => {
@@ -31,3 +31,23 @@ test('등록할 때 이름과 번호를 확인하고, 링크 번호는 서로 �
   assert.match(inviteText({ name: '이바다' }, '축제', 'https://a/b'), /동의/);
 });
 test('마지막 위치가 언제인지', () => { assert.equal(agoText(null, 0), '위치 없음'); assert.equal(agoText(0, 30000), '방금'); assert.equal(agoText(0, 720000), '12분 전'); });
+
+test('지정한 사람만 전체 맵을 보고, 풀거나 근무가 끝나면 못 본다', () => {
+  const [b, id] = make(), { worker: x } = b.add({ name: '이바다', phone: '', post: 'b' }); for (const i of [id, x.id]) { b.consent(i, 1); b.start(i); b.move(i, P[0], 2); }
+  assert.deepEqual(b.visibleTo(id).map(w => w.name), ['김하늘']); b.setViewer(id, true); assert.equal(b.visibleTo(id).length, 2); assert.equal(b.visibleTo(x.id).length, 1);
+  b.setAllViewers(true); assert.equal(b.visibleTo(x.id).length, 2); b.end(id); assert.equal(b.canSeeAll(id), false); b.setAllViewers(false); assert.equal(b.visibleTo(x.id).length, 1); assert.equal(b.visibleTo('모르는링크').length, 0);
+});
+test('상황실이 말로 부르면 그 사람에게 가고, 장소를 말하면 이동 지시가 된다', () => {
+  const [b, id, w] = make(); assert.equal(b.call(id, '정문으로 오세요', 1), null); b.consent(id, 1); b.start(id); b.move(id, P[0], 2);
+  const m = b.call(id, '지금 주차장 비로 이동해 주세요', 3); assert.equal(m.kind, '이동'); assert.equal(w.order.to, 'b'); assert.equal(w.call.text, '지금 주차장 비로 이동해 주세요'); b.heard(id); assert.equal(w.call.heard, true);
+  const n = b.call(id, '무전 확인 부탁해요', 4); assert.equal(n.kind, '호출'); assert.equal(findPost('정문에서 주차장B로 가 주세요', P).id, 'b'); assert.equal(findPost('화장실', P), null);
+});
+test('상황 발생이라고 하면 긴급', () => { for (const s of ['상황 발생', '상황발생입니다', '비상이에요']) assert.equal(classify(s).urgent, true, s); });
+
+test('긴급은 해결할 때까지 남고, 다른 말을 해도 사라지지 않는다', () => {
+  const [b, id] = make(); b.consent(id, 1); b.start(id); const m = b.say(id, '상황 발생', 2); b.say(id, '네, 알겠습니다', 3); assert.equal(b.emergency().id, m.id);
+  b.reply(m.id, '가고 있어요', 4); const n = b.say(id, '불이 났어요', 5); assert.equal(b.emergency().id, n.id); b.resolve(n.id); assert.equal(b.emergency().id, m.id); b.resolve(m.id); assert.equal(b.emergency(), null);
+});
+test('장소를 묻기만 하면 이동 지시가 아니다', () => {
+  const [b, id] = make(); b.consent(id, 1); b.start(id); assert.equal(b.call(id, '주차장 B에 사람이 많은가요?', 2).kind, '호출'); assert.equal(b.call(id, '주차장 B로 가', 3).kind, '이동'); assert.equal(classify('비상구가 어디예요').urgent, false);
+});

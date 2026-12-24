@@ -12,7 +12,7 @@
 <body data-view="tower">
 <header id="top">
   <a href="../" aria-label="내 주변 지도로 돌아가기">←</a>
-  <h1>근무자 맵 <small>체험판 · 모두 가짜 근무자예요</small></h1>
+  <h1>근무자 맵 <small>체험판 · 모두 가짜예요</small></h1>
   <nav aria-label="화면 고르기"><button data-go="tower" aria-pressed="true">상황실</button><button data-go="worker" aria-pressed="false">근무자</button></nav>
 </header>
 <main>
@@ -36,10 +36,13 @@
 </section>
 <section id="worker" aria-label="근무자 휴대폰">
   <div class="map" id="workerMap"></div>
+  <label id="whoBox">체험 <select id="who" aria-label="어느 근무자 휴대폰인지 고르기"></select></label>
+  <button id="allMap" aria-pressed="false" hidden>전체 맵 보기</button>
+  <div id="callCard" role="alert" hidden></div>
   <div id="consent">
     <h2 id="cName"></h2>
     <p>근무하는 동안 상황실에서 내 위치를 볼 수 있어요.</p>
-    <ul><li><b>모으는 것</b> 위치, 이동 경로, 남긴 메시지</li><li><b>쓰는 곳</b> 배치, 교대, 안전 확인</li><li><b>언제</b> [근무 시작]을 누른 뒤부터 [근무 끝]까지</li><li><b>지우는 때</b> 이동 경로는 그날 근무가 끝나면, 나머지는 행사가 끝나고 7일 뒤</li></ul>
+    <ul><li><b>모으는 것</b> 위치, 이동 경로, 남긴 메시지</li><li><b>쓰는 곳</b> 배치, 교대, 안전 확인</li><li><b>보는 사람</b> 상황실과 총괄 팀장이 지정한 근무자</li><li><b>언제</b> [근무 시작]을 누른 뒤부터 [근무 끝]까지</li><li><b>지우는 때</b> 이동 경로는 그날 근무가 끝나면, 나머지는 행사가 끝나고 7일 뒤</li></ul>
     <p>동의하지 않아도 되고, 언제든 거둘 수 있어요.</p>
     <button class="main" id="agree">동의하고 근무 시작</button>
   </div>
