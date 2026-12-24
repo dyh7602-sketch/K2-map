@@ -186,7 +186,7 @@ export async function start(board, { makePlan, center }) {
       const w = board.find(me); if (!api.ready || !w) return; const now = Date.now(), c = changes(workerView(S, w), tree, { now, lastPos: api.lastPos, moving: w.status === 'moving' });
       for (const [p, v] of Object.entries(c)) { if (v?.pos) api.lastPos = now; const before = tree.live?.[sid]?.[me] ?? null; put(p, v); send(p, v).catch(e => { put(p, before); fail('내 상태를')(e); }); }
       if (w.consent) for (const m of S.log) if (m.worker === me && m.from === 'worker' && !m.loose && !sent.has(m.id)) {
-        sent.add(m.id); const up = [send(`log/${sid}/${m.id}`, clean({ w: me, text: m.text, at: m.at, kind: m.kind, place: m.place, urgent: m.urgent, open: m.open, pic: m.media?.type }))]; if (m.media) up.push(send(`pics/${sid}/${m.id}`, clean({ w: me, url: m.media.still, width: m.media.w, height: m.media.h, at: m.at })));
+        sent.add(m.id); const up = [send(`log/${sid}/${m.id}`, clean({ w: me, text: m.text, at: m.at, kind: m.kind, place: m.ref ? `#${m.ref}` : m.place, urgent: m.urgent, open: m.open, pic: m.media?.type }))]; if (m.media) up.push(send(`pics/${sid}/${m.id}`, clean({ w: me, url: m.media.still, width: m.media.w, height: m.media.h, at: m.at })));
         Promise.all(up).catch(fail('메시지를'));
       }
       for (const n of board.noticesFor(me)) if (n.read[me] && calls[n.id] !== 1) { calls[n.id] = 1; set(ref(db, `read/${sid}/${n.id}/${me}`), n.read[me]).catch(fail('확인을')); }
