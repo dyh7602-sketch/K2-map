@@ -1,6 +1,6 @@
 // 여러 휴대폰을 잇는 부분. 연습 화면에서는 불러오지 않는다
 import { glue } from '../lib/reel.js';
-import { initializeApp } from '../vendor/firebase/firebase-app.js';
+import { initializeApp, getApps } from '../vendor/firebase/firebase-app.js';
 import { getAuth, connectAuthEmulator, GoogleAuthProvider, signInWithPopup, signInWithCredential, signInAnonymously, signOut, onAuthStateChanged } from '../vendor/firebase/firebase-auth.js';
 import { getDatabase, connectDatabaseEmulator, ref, onValue, onDisconnect, get, set, update } from '../vendor/firebase/firebase-database.js';
 import { phoneText } from '../lib/staff.js';
@@ -10,18 +10,31 @@ import { ownerView, workerView, changes, hydrate, stale, keptPics, clean, ROOTS 
 
 // 비밀번호가 아니라 저장소 주소다. 정보는 저장소의 보안 규칙이 지킨다
 const CONFIG = { apiKey: 'AIzaSyDEo0MbQ4Pkkr6Jd0egiO5ch_Qsr-12pJs', authDomain: 'staff-map-5a1cc.firebaseapp.com', databaseURL: 'https://staff-map-5a1cc-default-rtdb.asia-southeast1.firebasedatabase.app', projectId: 'staff-map-5a1cc', appId: '1:178001870626:web:aed5e030b783ab2fb96f7b' };
-const $ = id => document.getElementById(id), LOCAL = location.hostname === 'localhost' && new URLSearchParams(location.search).get('live') === 'test';
+const $ = id => document.getElementById(id), LOCAL = location.hostname === 'localhost' && ['test', null].includes(new URLSearchParams(location.search).get('live'));
 const h = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 function screen(title, text, ...more) { $('login').hidden = false; $('login').replaceChildren(h('div', {}, h('h2', { textContent: title }), h('p', { textContent: text }), ...more)); }
 
 /** 신청한 회사 칸에는 전화번호가 함께 들어 있다: '가나 경비 · 010-0000-0000' */
 export const splitAsk = a => { const m = /^(.*) · (01[\d-]+)$/.exec(a.company); return { company: m?.[1] ?? a.company, phone: m?.[2] ?? '', name: a.name }; };
 export const codeOf = s => s.toUpperCase().replace(/[^A-Z0-9]/g, '');
+// ---- 행사장 이름으로 찾아 참여하기 ----
+/** 이름을 그대로 읽을 수 없는 글자로 바꾼다. 띄어쓰기와 끝의 “행사장”은 달라도 된다 */
+export const nameKeys = async name => { const base = String(name).normalize('NFKC').toLowerCase().replace(/[^0-9a-z가-힣]/g, ''), all = [...new Set([base, base.replace(/(행사장|축제장|현장)$/, '')])].filter(x => x.length > 1); return Promise.all(all.map(async x => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`onjigi:${x}`)))].slice(0, 20).map(b => b.toString(16).padStart(2, '0')).join(''))); };
+const connect = role => { const app = getApps().find(a => a.name === role) ?? initializeApp(LOCAL ? { ...CONFIG, projectId: 'staff-map-test', databaseURL: 'http://127.0.0.1:9000?ns=staff-map-test-default-rtdb' } : CONFIG, role), fresh = !app.onj, auth = getAuth(app), db = getDatabase(app); app.onj = true; if (LOCAL && fresh) { connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true }); connectDatabaseEmulator(db, '127.0.0.1', 9000); } return { auth, db }; };
+const signIn = async auth => (await new Promise(ok => { const off = onAuthStateChanged(auth, u => { off(); ok(u); }); }) ?? (await signInAnonymously(auth)).user).uid;
+/** 총괄이 정한 이름을 적으면 그 행사장 → { id, name } | null */
+export async function findVenue(name) { const { auth, db } = connect('worker'); await signIn(auth); for (const k of await nameKeys(name)) { const id = (await get(ref(db, `finder/${k}`))).val(); if (!id) continue; const v = (await get(ref(db, `lobby/${id}`))).val(); if (typeof v?.name === 'string') return { id, name: v.name }; } return null; }
+/** “행사장명을 넣어 주세요” 칸 */
+export function joinBox() {
+  const i = h('input', { maxLength: 40, placeholder: '예: 가을 도자기 축제', enterKeyHint: 'search' }), out = h('div', { className: 'foundSite' }), msg = h('p', { className: 'hint', textContent: '총괄이 정한 행사장 이름을 적어 주세요.' }); i.setAttribute('aria-label', '행사장명'); msg.setAttribute('role', 'status');
+  return h('form', { className: 'joinBox', autocomplete: 'off', onsubmit: async e => { e.preventDefault(); const q = i.value.trim(); out.replaceChildren(); if (q.replace(/\s/g, '').length < 2) return void (msg.textContent = '행사장명을 넣어 주세요.'); msg.textContent = '찾고 있어요'; let v = null; try { v = await findVenue(q); } catch (x) { console.warn(x?.code ?? x); return void (msg.textContent = '지금은 찾을 수 없어요. 인터넷을 확인하거나, 총괄이 보내 준 링크를 눌러 주세요.'); }
+    if (!v) return void (msg.textContent = `“${q}” 행사장을 못 찾았어요. 총괄이 정한 이름 그대로 적었는지 확인하고, 그래도 없으면 총괄에게 링크를 받아 주세요.`); msg.textContent = '찾았어요. [참여하기]를 누르면 총괄에게 허가를 신청해요.'; const base = LOCAL ? '?live=test' : '?live'; out.replaceChildren(h('b', { textContent: v.name }), h('button', { type: 'button', className: 'main', textContent: '참여하기', onclick: () => { history.replaceState(null, '', `${location.pathname}${base}#s=${v.id}&j=${Date.now()}`); location.reload(); } })); } }, h('label', {}, h('b', { textContent: '행사장명을 넣어 주세요' }), i), h('button', { className: 'main', textContent: '찾기' }), msg, out);
+}
 export async function start(board, { makePlan, center }) {
   const S = board.state, own = new URLSearchParams(location.hash.slice(1)), sid = own.get('s'), role = sid ? 'worker' : 'owner', tree = {}, pics = new Map(), wanted = new Set(), sent = new Set(), calls = {}; S.sites.length = 0;
   const here = location.href, wantsIn = new URLSearchParams(location.search).has('join'); document.title = 'ON-지기'; screen('ON-지기', '연결하고 있어요');
   if (/KAKAOTALK/i.test(navigator.userAgent)) { screen('크롬에서 열어 주세요', '카카오톡 안에서는 위치와 마이크가 잘 안 될 수 있어요.', h('a', { className: 'main', href: `kakaotalk://web/openExternal?url=${encodeURIComponent(here)}`, textContent: '크롬으로 열기' })); return new Promise(() => {}); }
-  const app = initializeApp(LOCAL ? { ...CONFIG, projectId: 'staff-map-test', databaseURL: 'http://127.0.0.1:9000?ns=staff-map-test-default-rtdb' } : CONFIG, role), auth = getAuth(app), db = getDatabase(app); if (LOCAL) { connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true }); connectDatabaseEmulator(db, '127.0.0.1', 9000); }
+  const { auth, db } = connect(role);
   // 다른 회사의 자료는 휴대폰 안에서 잠가서 보내고, 받아서 연다. 저장소를 보는 사람(관리자·개발자)에게는 내용이 보이지 않는다
   const seal = sealer(), store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* 저장이 막힌 휴대폰에서는 열 때마다 적는다 */ } } };
   const send = async (path, v) => set(ref(db, path), await seal.lock(path, v)), sendAll = async map => update(ref(db), await seal.lockAll(map)), read = async path => seal.open(path, (await get(ref(db, path))).val());
@@ -151,6 +164,9 @@ export async function start(board, { makePlan, center }) {
     api.chiefs = () => { const out = new Map(), t = Date.now(); for (const [id, l] of Object.entries(spots)) for (const [uid, x] of Object.entries(l ?? {})) { const i = api.coOf(id).findIndex(c => c.uid === uid), p = x?.pos; if (uid === user.uid || i < 0 || !(p?.at > t - 3e5) || p.lat == null) continue; if (!(out.get(uid)?.at > p.at)) out.set(uid, { uid, no: i + 2, name: api.coOf(id)[i].name, lat: p.lat, lng: p.lng, at: p.at }); } return [...out.values()]; };
     api.shown = uid => Object.values(spots).some(l => l?.[uid]?.show === true);
     api.setShown = async (uid, on) => { const ids = [...open.keys()].filter(id => api.first(id) && coList[id]?.[uid]); await Promise.all(ids.map(id => set(ref(db, `chiefPos/${id}/${uid}/show`), on))); };
+    /** 내 행사장 이름을 찾기 칸에 올려 둔다. 비밀번호로 잠근 회사의 행사장은 링크의 열쇠가 있어야 해서 올리지 않는다 */
+    let named = {}, naming = false; try { named = JSON.parse(store.get('onj-names') ?? '{}'); } catch { named = {}; }
+    api.keepNames = async skip => { if (naming || !org) return; naming = true; let moved = false; try { for (const x of S.sites) { if (!open.has(x.id) || !api.first(x.id) || seal.has(x.id)) continue; const want = skip(x) ? '' : x.name; if ((named[x.id]?.name ?? '') === want) continue; const keys = want ? await nameKeys(want) : [], old = named[x.id]?.keys ?? []; for (const k of old) if (!keys.includes(k)) await set(ref(db, `finder/${k}`), null).catch(() => {}); let put = 0; for (const k of keys) await set(ref(db, `finder/${k}`), x.id).then(() => put++, () => {}); if (keys.length && !put) { api.noFinder = true; break; } named[x.id] = { name: want, keys }; moved = true; } for (const id of Object.keys(named)) if (!S.sites.some(x => x.id === id)) { for (const k of named[id].keys) await set(ref(db, `finder/${k}`), null).catch(() => {}); delete named[id]; moved = true; } } finally { naming = false; if (moved) store.set('onj-names', JSON.stringify(named)); } };
     api.leaveCo = async () => { await api.showMe(null); const out = {}; for (const id of coIds) { out[`co/${id}/${user.uid}`] = null; out[`coOf/${user.uid}/${id}`] = null; } await update(ref(db), out); location.reload(); };
     /** 함께 맡는 총괄은 모든 행사장을 본다. 1번 총괄의 앱이 빠진 행사장의 들어갈 쪽지를 이미 함께 보는 행사장에 남기고, 그 총괄의 앱이 저절로 받아 들어간다 */
     const shared = { off: new Set(), busy: false, at: 0, done: new Set() }, newCo = () => { const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; return [...crypto.getRandomValues(new Uint32Array(8))].map(n => A[n % A.length]).join(''); };
@@ -182,7 +198,7 @@ export async function start(board, { makePlan, center }) {
       const M = api.companies = { orgs: {}, codes: {}, asks: {} }; const wiping = new Set(); for (const [k, p] of [['orgs', 'orgs'], ['codes', 'codes'], ['asks', 'orgAsks']]) listen(p, v => { M[k] = v ?? {}; api.onchange(); });
       /* 끝난 지 하루가 지나면 저절로 지운다 */ const sweep = () => { for (const [o, x] of Object.entries(M.orgs)) if (x.until > 0 && x.until < Date.now() - 864e5 && !wiping.has(o)) { wiping.add(o); api.wipe(o).catch(e => { console.warn(e?.code ?? e); wiping.delete(o); }); } }; setTimeout(sweep, 5000); setInterval(sweep, 6e5);
       /** 기간이 끝난 회사의 자료를 지운다(내용은 관리자도 볼 수 없다) */
-      api.wipe = async o => { if (!(M.orgs[o]?.until < Date.now())) return; const mine = Object.keys(await val(`orgSites/${o}`) ?? {}), chief = M.orgs[o].chief; await dropCasts(mine); await update(ref(db), Object.assign({}, ...mine.map(id => EMPTY(o, id)))); await update(ref(db), { [`orgs/${o}`]: null, ...(chief && { [`chiefs/${chief}`]: null }) }); };
+      api.wipe = async o => { if (!(M.orgs[o]?.until < Date.now())) return; const mine = Object.keys(await val(`orgSites/${o}`) ?? {}), chief = M.orgs[o].chief; await dropCasts(mine); /* 함께 맡던 총괄과 아직 안 쓴 사용 코드까지 */ await Promise.all([...mine.map(id => set(ref(db, `co/${id}`), null).catch(() => {})), ...Object.entries(M.codes).filter(([, c]) => c.org === o).map(([c]) => set(ref(db, `codes/${c}`), null).catch(() => {}))]); await update(ref(db), Object.assign({}, ...mine.map(id => EMPTY(o, id)))); await update(ref(db), { [`orgs/${o}`]: null, ...(chief && { [`chiefs/${chief}`]: null }) }); };
       const newId = () => `o${Math.random().toString(36).slice(2, 8)}${Date.now().toString(36)}`;
       /** 한 번만 쓸 수 있는 코드. 쓰기 시작한 때부터 days일 동안 쓴다 */
       api.makeCode = async (name, days, o = newId(), who = {}) => { const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', c = [...crypto.getRandomValues(new Uint32Array(8))].map(n => A[n % A.length]).join(''); await set(ref(db, `codes/${c}`), { org: o, name, days, at: Date.now(), ...who }); return c; };
@@ -203,6 +219,10 @@ export async function start(board, { makePlan, center }) {
     const boss = (await get(ref(db, `siteOrg/${sid}`))).val(); if (boss && boss !== 'main') { let until = null; const closed = () => screen('지금은 쓸 수 없어요', '이 회사의 사용 기간이 끝났어요. 총괄 팀장에게 알려 주세요. 위치는 보내지 않아요.'), check = () => { if (until > Date.now()) return false; if (api.ready) location.reload(); return true; }; await listen(`orgs/${boss}/until`, v => { until = v ?? 0; check(); }).first; if (check()) { closed(); onValue(ref(db, `orgs/${boss}/until`), s => { if (s.val() > Date.now()) location.reload(); }); return new Promise(() => {}); } setInterval(check, 30000); }
     await listen(`requests/${sid}/${me}`, v => { put(`requests/${sid}/${me}`, v); fresh(); }).first;
     const mine = await read(`members/${sid}/${me}`);
+    /* 끝난 행사: 예전에 들어왔던 사람은 아이콘이나 옛 링크로 다시 들어올 수 없다. 새 링크(새 k)를 받으면 된다 */
+    const inKey = `onj-in-${sid}`, was = JSON.parse(store.get(inKey) ?? 'null'), over = tree.lobby[sid].over; if (mine?.state !== 'ok' && over && was && was.at < over && (own.get('k') ?? '') === (was.k ?? '') && !(Number(own.get('j')) > over)) { store.set('onj-home', null); screen('행사가 끝났어요', `“${tree.lobby[sid].name}” 행사가 끝나서 이 링크로는 더 들어올 수 없어요. 위치도 보내지 않아요. 다음 행사는 아래에서 이름으로 찾거나, 총괄이 보내 주는 새 링크를 눌러 주세요.`, joinBox()); return new Promise(() => {}); }
+    /* 끝난 행사 뒤에 새 링크나 이름 찾기로 다시 왔다 */ api.newPass = mine?.state === 'out' && !!was && ((own.get('k') ?? '') !== (was.k ?? '') || Number(own.get('j')) > was.at);
+    api.keepIn = () => { store.set(inKey, JSON.stringify({ at: Date.now(), k: own.get('k') ?? '' })); store.set('onj-home', JSON.stringify({ search: location.search.replace(/&(join|admin)/g, ''), hash: location.hash })); }; api.eventOver = name => { api.leaving = true; store.set('onj-home', null); screen('행사가 끝났어요', `“${name}” 행사가 끝났어요. 수고하셨어요! 이제 위치를 보내지 않아요. 다음 행사는 아래에서 이름으로 찾거나, 총괄이 보내 주는 새 링크를 눌러 주세요.`, joinBox()); };
     if (mine?.state === 'ok') { state = 'ok'; await enter(); put(`live/${sid}/${me}`, await read(`live/${sid}/${me}`)); } else put(`members/${sid}/${me}`, mine);
     // 앱을 닫거나 화면을 끄면 바로 '꺼짐'으로 표시되게 한다
     const mark = ref(db, `live/${sid}/${me}/seen`), off = () => { if (board.find(me)?.consent) set(mark, 1).catch(() => {}); };
@@ -215,7 +235,7 @@ export async function start(board, { makePlan, center }) {
     api.sendVideo = async (id, { head, parts }) => { const at = k => `cast/${sid}/${me}/ans/c${id}${k}`, keys = [...parts.keys()].map(i => `_${i}`).concat(''), wipe = () => Promise.all(keys.map(k => set(ref(db, at(k)), null).catch(() => {}))); try { for (const [i, p] of parts.entries()) { onDisconnect(ref(db, at(`_${i}`))).remove().catch(() => {}); await send(at(`_${i}`), p); } onDisconnect(ref(db, at(''))).remove().catch(() => {}); await send(at(''), head); } catch (e) { await wipe(); throw e; } setTimeout(wipe, 12e4); };
     api.castOff = () => { castWatch?.stop(); castWatch = null; onDisconnect(castRef).cancel().catch(() => {}); return set(castRef, null).catch(() => {}); };
     api.arm = () => onDisconnect(mark).set(1).catch(() => {});
-    listen(`members/${sid}/${me}`, async v => { const s = v?.state ?? null; if (s === state) return; if (state === 'ok' && !s) return location.reload(); /* 행사가 끝나 등록이 지워졌다 */ state = s; if (s === 'ok') { try { await enter(); } catch { state = null; return; } } else { leave(); tree.members = { [sid]: v ? { [me]: v } : {} }; } fresh(); });
+    listen(`members/${sid}/${me}`, async v => { const s = v?.state ?? null; if (s === state) return; if (state === 'ok' && !s) return location.reload(); /* 행사가 끝나 등록이 지워졌다 */ if (state === 'ok' && s !== 'ok') setTimeout(() => { const w = JSON.parse(store.get(`onj-in-${sid}`) ?? 'null'), over = tree.lobby?.[sid]?.over; if (state !== 'ok' && w && over > w.at) api.eventOver(tree.lobby[sid].name); }, 1200); state = s; if (s === 'ok') { try { await enter(); } catch { state = null; return; } } else { leave(); tree.members = { [sid]: v ? { [me]: v } : {} }; } fresh(); });
     load();
     api.card = own.get('k') ? { key: own.get('k'), post: own.get('p') ?? 'self', name: (own.get('n') ?? '').slice(0, 20) } : null; // 총괄이 미리 등록해 준 사람의 링크
     api.ask = info => { const q = { name: info.name.trim(), phone: info.phone, post: api.card ? `${api.card.post}~${api.card.key}`.slice(0, 40) : info.post, at: Date.now() }; put(`requests/${sid}/${me}`, q); return send(`requests/${sid}/${me}`, q); };

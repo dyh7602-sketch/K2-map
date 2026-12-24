@@ -4,6 +4,7 @@ export function rules() {
   // 근무지마다 주인 회사(siteOrg)가 있다. 'main'은 처음 만든 사람(마스터)의 것, 나머지는 허가 기간이 남은 회사의 것
   const G = "auth != null && auth.token.firebase.sign_in_provider === 'google.com'", MASTER = "auth != null && root.child('owner').val() === auth.uid", O = "root.child('siteOrg/' + $s)", home = `(!${O}.exists() || ${O}.val() === 'main')`;
   const chief = o => `auth != null && root.child('orgs/' + ${o} + '/chief').val() === auth.uid && root.child('orgs/' + ${o} + '/until').val() > now`;
+  /** 이 칸에 적힌 행사장(v)의 1번 총괄인가 */ const finds = v => { const o = `root.child('siteOrg/' + ${v}.val()).val()`; return `(${v}.isString() && (((!root.child('siteOrg/' + ${v}.val()).exists() || ${o} === 'main') && ${MASTER}) || (root.child('siteOrg/' + ${v}.val()).exists() && ${o} !== 'main' && ${chief(o)})))`; };
   const alive = `(${home} || root.child('orgs/' + ${O}.val() + '/until').val() > now)`, first = `(${home} && ${MASTER}) || (!${home} && ${chief(`${O}.val()`)})`;
   // 1번 총괄이 정한 다른 총괄(co)은 그 행사장에서 같은 일을 한다. 총괄을 넣고 빼는 것과 행사장을 없애는 것은 1번 총괄만 한다
   const own = `(${first}) || (${G} && root.child('co/' + $s + '/' + auth.uid).exists() && ${alive})`;
@@ -60,6 +61,8 @@ export function rules() {
     coCodes: { $c: { '.read': G, '.write': `(${G} && data.exists() && !newData.exists()) || (!data.exists() && newData.child('site').isString() && ((${MASTER} && root.child('lobby/' + newData.child('site').val()).exists() && (!root.child('siteOrg/' + newData.child('site').val()).exists() || root.child('siteOrg/' + newData.child('site').val()).val() === 'main')) || (root.child('siteOrg/' + newData.child('site').val()).isString() && root.child('siteOrg/' + newData.child('site').val()).val() !== 'main' && ${chief("root.child('siteOrg/' + newData.child('site').val()).val()")})))`,
       '.validate': "$c.length === 8 && newData.hasChildren(['site', 'title', 'name', 'at'])", site: { '.validate': text(60) }, title: { '.validate': text(40) }, name: { '.validate': text(20) }, at: { '.validate': 'newData.isNumber() && newData.val() <= now + 60000' }, $other: no } },
     // 회사 등록 신청 문자를 받을 관리자 전화번호. 구글로 로그인한 사람에게만 보인다
+    // 행사장 이름으로 찾기. 이름을 그대로 알아야 한 칸을 읽을 수 있고, 목록은 아무도 못 본다. 그 행사장의 1번 총괄만 넣고 지운다. 들어오려면 총괄의 허가가 따로 필요하다
+    finder: { $h: { '.read': 'auth != null', '.write': `(!data.exists() || ${finds('data')}) && (!newData.exists() || ${finds('newData')})`, '.validate': "$h.matches(/^[0-9a-f]{40}$/) && newData.isString() && newData.val().length <= 60" } },
     contact: { '.read': G, '.write': MASTER, '.validate': "newData.isString() && newData.val().matches(/^01[0-9]{8,9}$/)" },
     orgAsks: { '.read': MASTER, $u: { '.read': 'auth != null && auth.uid === $u', '.write': `(${MASTER} && !newData.exists()) || (${G} && auth.uid === $u)`, '.validate': "newData.hasChildren(['company', 'name', 'at'])", company: { '.validate': text(40) }, name: { '.validate': text(20) }, biz: { '.validate': 'newData.isString() && newData.val().matches(/^[0-9]{10}$/)' }, mail: { '.validate': 'newData.val() === auth.token.email' }, at: { '.validate': num }, $other: no } },
   } };
