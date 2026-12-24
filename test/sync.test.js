@@ -70,3 +70,5 @@ test('총괄이 미리 등록한 사람은 자기 링크로 바로 들어오고,
   ask('u2', '다른사람', entry.id); ask('u3', '틀린열쇠', 'x'.repeat(18)); W.readBoss(); assert.equal(W.boss.admit().length, 0); assert.equal(W.boss.find('u2').status, 'waiting'); W.boss.state.roster = []; W.saveBoss(); assert.equal(W.db.office[s]?.roster?.[entry.id], undefined);
 });
 test('여러 명 한꺼번에 읽기', async () => { const { parseCrew } = await import('../lib/staff.js'); const P = [{ id: 'a', name: '정문' }, { id: 'b', name: '주차장 B' }]; assert.deepEqual(parseCrew('김하늘 010-1234-5678 정문\n2. 이바다, 01012345678, 주차장 비\n\n박구름', P, 'a'), [{ name: '김하늘', phone: '010-1234-5678', post: 'a' }, { name: '이바다', phone: '010-1234-5678', post: 'b' }, { name: '박구름', phone: '', post: 'a' }]); });
+
+test('포지션 지우기: 맡은 사람이 있으면 안 되고, 지우면 모두에게서 사라진다', () => { const W = world(), a = W.join('ua', '가람'); W.readBoss(); W.boss.approve('ua'); W.saveBoss(); a.read(); assert.ok(W.boss.dropPost(W.gate.id).error); assert.deepEqual(W.boss.dropPost(W.north.id), {}); W.saveBoss(); W.readBoss(); assert.equal(W.boss.state.posts.length, 1); a.read(); assert.equal(a.b.post(W.north.id), undefined); assert.deepEqual(changes(ownerView(W.boss.state, W.db), W.db), {}); });

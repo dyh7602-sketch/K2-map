@@ -50,7 +50,7 @@ if (!LIVE) { const C = metres(O, 0, 2600), { site: hall } = addIndoor('실내 �
 if (LIVE) {
   document.body.dataset.role = 'loading'; $('mode').textContent = '연결됨'; $('back').hidden = true;
   const makePlan = (x, url) => { const i = new Image(); i.onload = () => { x.plan = { ...planFrom((c, w, h) => c.drawImage(i, 0, 0, w, h), i.width, i.height), url }; }; i.src = url; };
-  live = await (await import('./live.js')).start(board, { makePlan, posts: POSTS, center: at(0, 10) }); role = live.role; site = S.sites[0]; document.body.dataset.role = role; if (role === 'worker') { document.body.dataset.view = 'worker'; me = board.find(live.uid) ?? { ...NOBODY, id: live.uid, site: site.id }; joining = me.status === 'done' && !me.name; }
+  live = await (await import('./live.js')).start(board, { makePlan, center: at(0, 10) }); role = live.role; site = S.sites[0]; document.body.dataset.role = role; if (role === 'worker') { document.body.dataset.view = 'worker'; me = board.find(live.uid) ?? { ...NOBODY, id: live.uid, site: site.id }; joining = me.status === 'done' && !me.name; }
 }
 crew.slice(1).forEach(w => { board.consent(w.id, now); board.start(w.id); const p = board.post(w.post); board.move(w.id, { lat: p.lat + 5e-5, lng: p.lng + 5e-5 }, now); });
 
@@ -67,7 +67,7 @@ let solid = true, names = true; const tilt = () => solid ? 55 : 0;
 const NOMAP = { show() {}, look() {}, draw() {}, center() {}, map: { on() {}, once() {}, easeTo() {}, jumpTo() {}, fitBounds() {}, resize() {}, getCenter: () => at(0, 0) } };
 function makeMap(container, zoom) {
   if (role === (container === 'towerMap' ? 'worker' : 'owner')) return NOMAP;
-  const map = new maplibregl.Map({ container, center: ll(at(0, 10)), zoom, pitch: tilt(), maxPitch: 65, attributionControl: { compact: true }, style: { ...BASE, light: { anchor: 'viewport', position: [1.4, 210, 35], intensity: .38 }, sources: { ...BASE.sources, shops: { type: 'geojson', data: SHOPS, attribution: 'Places: Meta, Foursquare, Microsoft (Overture Maps)' }, houses: { type: 'geojson', data: HOUSES, attribution: 'Buildings: <a href="https://zenodo.org/records/8174931" target="_blank" rel="noopener">Shi et al.</a> (CC BY 4.0, 단순화함) via <a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps</a>' }, own: { type: 'geojson', data: fc([]) }, trail: { type: 'geojson', data: fc([]) }, way: { type: 'geojson', data: fc([]) }, posts: { type: 'geojson', data: fc([]) } },
+  const map = new maplibregl.Map({ container, center: ll(site.center ?? at(0, 10)), zoom, pitch: tilt(), maxPitch: 65, attributionControl: { compact: true }, style: { ...BASE, light: { anchor: 'viewport', position: [1.4, 210, 35], intensity: .38 }, sources: { ...BASE.sources, shops: { type: 'geojson', data: SHOPS, attribution: 'Places: Meta, Foursquare, Microsoft (Overture Maps)' }, houses: { type: 'geojson', data: HOUSES, attribution: 'Buildings: <a href="https://zenodo.org/records/8174931" target="_blank" rel="noopener">Shi et al.</a> (CC BY 4.0, 단순화함) via <a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps</a>' }, own: { type: 'geojson', data: fc([]) }, trail: { type: 'geojson', data: fc([]) }, way: { type: 'geojson', data: fc([]) }, posts: { type: 'geojson', data: fc([]) } },
     layers: [...structuredClone(BASE.layers).flatMap(l => l.type === 'fill-extrusion' ? [{ id: 'building-flat', type: 'fill', source: 'openmaptiles', 'source-layer': 'building', minzoom: 14, layout: { visibility: 'none' }, paint: FLAT }, { id: 'houses-flat', type: 'fill', source: 'houses', minzoom: 13, layout: { visibility: 'none' }, paint: FLAT }, l, { id: 'houses', type: 'fill-extrusion', source: 'houses', minzoom: 13, paint: { 'fill-extrusion-color': HOUSE, 'fill-extrusion-height': ['get', 'h'], 'fill-extrusion-opacity': .95, 'fill-extrusion-vertical-gradient': true } }] : [l]), { id: 'shops', type: 'symbol', source: 'shops', minzoom: 14.5, layout: { 'icon-image': ['get', 'icon'], 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Regular'], 'text-size': 13, 'text-anchor': 'top', 'text-offset': [0, .8], 'text-max-width': 8, 'text-optional': true }, paint: { 'text-color': '#7a3e00', 'text-halo-color': '#fff', 'text-halo-width': 1.8 } },
       { id: 'cover', type: 'background', layout: { visibility: 'none' }, paint: { 'background-color': '#e9edf4' } },
       { id: 'trail', type: 'line', source: 'trail', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#c2410c', 'line-width': 5, 'line-opacity': .75 } }, { id: 'way', type: 'line', source: 'way', layout: { 'line-cap': 'round' }, paint: { 'line-color': '#1d4ed8', 'line-width': 5, 'line-dasharray': [.2, 2] } },
@@ -266,7 +266,7 @@ function render() {
   for (const b of document.querySelectorAll('[data-tab]')) b.setAttribute('aria-pressed', b.dataset.tab === tab);
   for (const id of ['people', 'talk', 'notice', 'gate', 'place']) $(id).hidden = id !== tab;
   if (role !== 'worker') {
-  if (tab === 'place') drawNames();
+  if (tab === 'place') { drawNames(); $('hereBox').hidden = site.kind === 'indoor' || !herePosts(site.id).length; $('setup').hidden = !isNew(); }
   if (tab === 'gate') { setKids($('asks'), gate()); if (live) drawRoster(); } if (tab === 'notice') setKids($('notice'), notices());
   if (tab === 'people') setKids($('people'), people()); if (tab === 'talk') setKids($('talk'), talk());
   const pend = board.waiting().length; $('askCount').hidden = !pend; $('askCount').textContent = pend;
@@ -532,13 +532,45 @@ $('siteForm').onsubmit = async e => {
   if (indoor && name.trim()) { let img; try { img = await createImageBitmap(file); } catch { return void ($('sError').textContent = '이 사진은 열 수 없어요. JPG나 PNG로 골라 주세요.'); } r = addIndoor(name, center, wide, planFrom((x, w, h) => x.drawImage(img, 0, 0, w, h), img.width, img.height)); } else r = board.addSite({ name, kind: 'outdoor', center });
   if (r.error) return void ($('sError').textContent = r.error); e.target.reset(); $('sIndoor').hidden = true; setSite(r.site); $('spotForm').scrollIntoView();
 };
-$('siteHere').onclick = () => { $('nError').textContent = '내 위치를 찾고 있어요'; navigator.geolocation.getCurrentPosition(p => { const c = { lat: p.coords.latitude, lng: p.coords.longitude }; site.center = c; S.rev++; T.center(site, 16); $('nError').textContent = '이 근무지의 지도를 내가 있는 곳으로 옮겼어요.'; render(); }, () => { $('nError').textContent = '내 위치를 못 찾았어요. 위치 허용을 확인해 주세요.'; }, { enableHighAccuracy: true, timeout: 15000 }); };
+/** 총괄의 지금 위치: 이 휴대폰 화면에만 보이고 어디에도 보내지 않는다. 앱을 열면 여기서 시작한다 */
+let boss = null;
+function bossHere() {
+  const zoom = innerWidth < 1000 ? 16 : 16.5, near = () => { const p = herePosts(site.id).filter(q => q.lat != null); return !p.length || p.some(q => distance(q, boss.pos) < 3000); }; $('jump').hidden = false; if (site.kind === 'indoor') T.center(site); else T.center(site, zoom);
+  if (!herePosts(site.id).length) { tab = 'place'; render(); }
+  $('toMe').onclick = () => { if (boss) T.map.easeTo({ center: ll(boss.pos), zoom, pitch: tilt() }); else duoDone('내 위치를 아직 못 찾았어요. 위치 허용을 확인해 주세요.'); };
+  $('toSite').onclick = () => { const p = herePosts(site.id).filter(q => q.lat != null); if (site.kind === 'indoor' || !p.length) return T.center(site, zoom); const b = new maplibregl.LngLatBounds(); p.forEach(q => b.extend(ll(q))); T.map.fitBounds(b, { padding: { top: 90, bottom: 90, left: 50, right: 50 }, maxZoom: 17.5, duration: 600 }); };
+  navigator.geolocation?.watchPosition(g => {
+    const pos = { lat: g.coords.latitude, lng: g.coords.longitude }, first = !boss;
+    if (first) { const el = h('div', { className: 'boss' }, h('span', { textContent: '나 (총괄)' })); boss = { pos, marker: new maplibregl.Marker({ element: el }).setLngLat(ll(pos)).addTo(T.map) }; } boss.pos = pos; boss.marker.setLngLat(ll(pos)); if (!first) return;
+    // 처음에 견본으로 넣었던 행사장을 손대지 않았으면 비우고 내 위치에서 새로 시작한다
+    const p = herePosts(site.id), sample = site.name === '이천 도자기 축제 행사장' && p.length === POSTS.length && POSTS.every(q => p.some(x => x.name === q.name && Math.abs(x.lat - q.lat) < 1e-6 && Math.abs(x.lng - q.lng) < 1e-6)) && !here().length && !S.roster.some(e => e.site === site.id);
+    if (sample) { S.posts = S.posts.filter(x => x.site !== site.id); site.name = '내 행사장'; S.rev++; tab = 'place'; }
+    if (site.kind !== 'indoor' && !herePosts(site.id).length) { site.center = pos; S.rev++; } T.map.jumpTo({ center: ll(pos), zoom, pitch: tilt() }); if (!near()) duoDone(`지금 내 위치예요. “${site.name}”은(는) 다른 곳에 있어요. 지도의 행사장 단추를 누르면 볼 수 있어요.`, 12000); render();
+  }, e => { if (!boss) duoDone(e.code === 1 ? '위치 허용이 꺼져 있어서 내 위치에서 시작하지 못했어요. 주소창의 자물쇠에서 허용해 주세요.' : '내 위치를 찾고 있어요'); }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+}
+const isNew = () => live && /^(내|.+) 행사장$/.test(site.name) && (site.name === '내 행사장' || site.name === `${live.org?.name} 행사장`);
+$('uGo').onclick = () => { const r = board.renameSite(site.id, $('uName').value); $('nError').textContent = r.error ?? ''; if (r.error) return duoDone(r.error); $('uName').value = ''; document.activeElement?.blur(); duoDone(`“${site.name}”(으)로 정했어요. 이제 포지션을 넣어 주세요.`); render(); };
+$('spotMe').onclick = () => { const name = $('pName').value.trim(), who = $('pWho').value.trim(); if (!name) return void ($('pError').textContent = '포지션 이름을 적어 주세요.'); const put = p => { if (site.kind === 'indoor' && !inPlan(site, p)) return void ($('pError').textContent = '실내 지도에서는 지도를 눌러 넣어 주세요.'); const e = putPost(name, who, p); $('pError').textContent = e ?? ''; if (!e) { duoDone(`지금 서 있는 곳에 “${name}”을(를) 넣었어요`); document.activeElement?.blur(); } render(); }; if (boss) return put(boss.pos); $('pError').textContent = '내 위치를 찾고 있어요'; navigator.geolocation.getCurrentPosition(g => put({ lat: g.coords.latitude, lng: g.coords.longitude }), () => { $('pError').textContent = '내 위치를 못 찾았어요. 지도에서 눌러 주세요.'; }, { enableHighAccuracy: true, timeout: 15000 }); };
+$('dropAll').onclick = () => { const b = $('dropAll'); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = '한 번 더 누르면 포지션이 모두 지워져요'; return setTimeout(() => { delete b.dataset.sure; b.textContent = '포지션 모두 지우고 새로 넣기'; }, 7000); } delete b.dataset.sure; b.textContent = '포지션 모두 지우고 새로 넣기'; const kept = herePosts(site.id).map(p => board.dropPost(p.id).error).filter(Boolean); $('nError').textContent = kept.length ? `${kept.length}개는 못 지웠어요. ${kept[0]}` : '모두 지웠어요. 새로 넣어 주세요.'; $('fPost').replaceChildren(...herePosts(site.id).map(p => new Option(p.name, p.id))); render(); };
+/** 포지션 하나를 넣고, 근무자 이름을 적었으면 함께 등록한다 */
+function putPost(name, who, p) {
+  const { post, error } = board.addPost(site.id, { name, ...p }); if (error) return error; if (who) { if (live) { const r = board.enroll({ name: who, post: post.id }); if (r.error) duoDone(r.error); else duoDone(`${who}님도 등록했어요. 승인 칸에서 링크를 보내 주세요.`); } else { const { worker: w } = board.add({ name: who, phone: '', post: post.id }), t = Date.now(); board.consent(w.id, t); board.start(w.id); board.move(w.id, p, t); } }
+  S.rev++; $('pName').value = $('pWho').value = ''; $('fPost').append(new Option(post.name, post.id)); return null;
+}
+$('siteHere').onclick = () => {
+  const b = $('siteHere'), say = t => { $('nError').textContent = t; b.textContent = '이 근무지를 내가 있는 곳으로 옮기기'; b.disabled = false; duoDone(t, 9000); }; b.disabled = true; b.textContent = '내 위치를 찾고 있어요';
+  navigator.geolocation.getCurrentPosition(p => {
+    const x = site, c = { lat: p.coords.latitude, lng: p.coords.longitude }, o = x.center ?? at(0, 10), k = Math.cos(o.lat * Math.PI / 180) / Math.cos(c.lat * Math.PI / 180);
+    for (const q of [...herePosts(x.id), ...S.places.filter(q => q.site === x.id && !q.by)]) if (q.lat != null) Object.assign(q, { lat: c.lat + q.lat - o.lat, lng: c.lng + (q.lng - o.lng) * k }); // 포지션끼리의 거리는 그대로
+    x.center = c; S.rev++; T.center(x, innerWidth < 1000 ? 15.3 : 16); say('근무지를 내가 있는 곳으로 옮겼어요. 아래에서 이름을 고칠 수 있어요.'); render();
+  }, e => say(e.code === 1 ? '위치 허용이 꺼져 있어요. 주소창의 자물쇠에서 위치를 허용해 주세요.' : '내 위치를 못 찾았어요. 잠시 뒤 다시 눌러 주세요.'), { enableHighAccuracy: true, timeout: 20000 });
+};
 $('spotForm').onsubmit = e => { e.preventDefault(); const name = $('pName').value.trim(), dup = herePosts(site.id).some(p => p.name.replace(/\s/g, '') === name.replace(/\s/g, '')); $('pError').textContent = !name ? '포지션 이름을 적어 주세요.' : dup ? '같은 이름의 포지션이 있어요.' : ''; if (!name || dup) return; document.activeElement?.blur(); placing = { name, who: $('pWho').value.trim() }; render(); };
 /** 근무지·포지션 이름 고치기, 자리 옮기기, 넣은 장소 지우기 */
 function drawNames(force = false) {
   const sig = `${site.id}/${S.rev}/${herePosts(site.id).length}`; if (!force && $('nameList').dataset.sig === sig) return; $('nameList').dataset.sig = sig;
-  const line = (label, value, save, move) => { const i = h('input', { value, maxLength: 40 }), b = h('button', { type: 'button', textContent: '바꾸기', onclick: () => { const r = save(i.value); $('nError').textContent = r.error ?? '바꿨어요. 지도에도 바로 나와요.'; if (r.error) return i.focus(); i.blur(); $('fPost').replaceChildren(...herePosts(site.id).map(p => new Option(p.name, p.id))); render(); } }); i.setAttribute('aria-label', label); i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); b.click(); } }; const row = h('div', { className: 'fixname' }, i, b); if (move) row.append(h('button', { type: 'button', textContent: '자리 옮기기', onclick: move })); return row; };
-  $('nameList').replaceChildren(h('p', { className: 'lab', textContent: '근무지 이름' }), line('근무지 이름', site.name, v => board.renameSite(site.id, v)), h('p', { className: 'lab', textContent: '포지션 이름' }), ...herePosts(site.id).map(p => line(`${p.name} 이름`, p.name, v => board.renamePost(p.id, v), () => { placing = { name: p.name, move: p.id }; render(); })));
+  const line = (label, value, save, move, drop) => { const i = h('input', { value, maxLength: 40 }), b = h('button', { type: 'button', textContent: '바꾸기', onclick: () => { const r = save(i.value); $('nError').textContent = r.error ?? '바꿨어요. 지도에도 바로 나와요.'; if (r.error) return i.focus(); i.blur(); $('fPost').replaceChildren(...herePosts(site.id).map(p => new Option(p.name, p.id))); render(); } }); i.setAttribute('aria-label', label); i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); b.click(); } }; const row = h('div', { className: 'fixname' }, i, b); if (move) row.append(h('button', { type: 'button', textContent: '옮기기', onclick: move }), h('button', { type: 'button', textContent: '지우기', onclick: drop })); return row; };
+  $('nameList').replaceChildren(h('p', { className: 'lab', textContent: '근무지 이름' }), line('근무지 이름', site.name, v => board.renameSite(site.id, v)), h('p', { className: 'lab', textContent: '포지션 이름' }), ...herePosts(site.id).map(p => line(`${p.name} 이름`, p.name, v => board.renamePost(p.id, v), () => { placing = { name: p.name, move: p.id }; render(); }, () => { const r = board.dropPost(p.id); $('nError').textContent = r.error ?? `“${p.name}”을(를) 지웠어요`; $('fPost').replaceChildren(...herePosts(site.id).map(q => new Option(q.name, q.id))); render(); })));
   $('placeList').replaceChildren(...S.places.filter(x => x.site === site.id).map(x => h('div', { className: 'fixname' }, h('span', { textContent: x.by ? `${x.name} · ${board.find(x.by)?.name ?? '근무자'}님이 넣음` : x.name }), h('button', { type: 'button', textContent: '지우기', onclick: () => { board.dropPlace(x.id); render(); } }))));
 }
 $('nameForm').onsubmit = e => e.preventDefault();
@@ -548,8 +580,7 @@ T.map.on('click', e => {
   if (!placing) return; const p = { lat: e.lngLat.lat, lng: e.lngLat.lng }; if (site.kind === 'indoor' && !inPlan(site, p)) return;
   if (placing.move) { board.movePost(placing.move, p); placing = null; return render(); }
   if (placing.place) { board.addPlace(site.id, placing.name, p); placing = null; $('xName').value = ''; return render(); }
-  const { post } = board.addPost(site.id, { name: placing.name, ...p }); if (placing.who) { const { worker: w } = board.add({ name: placing.who, phone: '', post: post.id }), t = Date.now(); board.consent(w.id, t); board.start(w.id); board.move(w.id, p, t); }
-  placing = null; $('pName').value = $('pWho').value = ''; $('fPost').append(new Option(post.name, post.id)); render();
+  const e2 = putPost(placing.name, placing.who, p); placing = null; $('pError').textContent = e2 ?? ''; render();
 });
 $('fPost').append(...herePosts(site.id).map(p => new Option(p.name, p.id)));
 $('back').hidden = LIVE || !(document.referrer.startsWith(location.origin) && !document.referrer.includes('/staff'));
@@ -569,6 +600,7 @@ if (live) {
   if (role === 'owner') { const L = $('linkBox'), note = h('p', { className: 'hint', textContent: '이 링크를 받은 사람은 신청만 할 수 있어요. 회원님이 허락해야 들어와요.' }); L.append(h('h3', { textContent: '근무자 초대하기' }), note, h('button', { className: 'main', type: 'button', textContent: '초대 링크 보내기', onclick: async () => { const url = live.link(site), text = `${site.name} 근무자 맵입니다. 링크를 열고 이름을 적어 신청해 주세요.`; try { if (navigator.share) await navigator.share({ text, url }); else { await navigator.clipboard.writeText(`${text}\n${url}`); note.textContent = `복사했어요: ${url}`; } } catch (e) { if (e.name !== 'AbortError') note.textContent = url; } } }), h('button', { className: 'plain', type: 'button', textContent: '총괄 로그아웃', onclick: live.logout }));
     $('erase').onclick = async () => { if ($('erase').dataset.sure !== site.id) { $('erase').dataset.sure = site.id; $('erase').textContent = `“${site.name}”의 근무자, 메시지, 사진이 모두 지워져요. 한 번 더 누르면 지워요`; return setTimeout(() => { $('erase').dataset.sure = ''; $('erase').textContent = '이 근무지와 모든 기록 지우기'; }, 8000); } const id = site.id; if (S.sites.length === 1) board.addSite({ name: '새 근무지', kind: 'outdoor', center: site.center }); setSite(S.sites.find(x => x.id !== id)); live.push(); await live.erase(id); }; }
   if (role === 'owner' && !live.master) { $('finish').hidden = false; $('finish').onclick = async () => { const f = $('finish'); if (!f.dataset.sure) { f.dataset.sure = 1; f.textContent = '일지를 먼저 저장하세요. 한 번 더 누르면 근무자, 기록, 사진이 모두 지워지고 되돌릴 수 없어요'; return setTimeout(() => { delete f.dataset.sure; f.textContent = '사용 끝내기 · 모든 자료 지우고 나가기'; }, 9000); } f.disabled = true; try { await live.finish(); } catch (e) { console.warn(e?.code ?? e); f.disabled = false; f.textContent = '지우지 못했어요. 인터넷을 확인하고 새로고침해 주세요'; } }; }
+  if (role === 'owner') bossHere(); else if (me.post) focusMe(); // 저장된 근무지에서 시작한다
   if (joining) fillJoin();
   setInterval(() => { if (role === 'worker' && me.pos) guideTick(Date.now()); render(); }, 1000);
 }
