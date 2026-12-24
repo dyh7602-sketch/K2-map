@@ -186,6 +186,7 @@
 <section id="journal" aria-label="업무 일지"><form id="jForm" autocomplete="off">
   <h2>업무 일지</h2>
   <div id="brief"><b>지금까지 정리한 보고</b><p id="bHead"></p><ul id="bTodo"></ul><ul id="bDone"></ul><button type="button" id="bRead">보고 읽어 주기</button></div>
+  <div id="jPlacesBox"><h3 id="jDayName"></h3><p class="hint">행사장마다 오간 내용으로 일지가 저절로 작성되고 저장돼요. 상황실 앱이 켜져 있어야 해요.</p><div id="jPlaces"></div></div>
   <div id="jSavedBox"><h3>지난 업무 일지</h3><button type="button" id="jYesterday" class="plain"></button><p class="empty" hidden>아직 지난 일지가 없어요. 아래에서 [일지 저장하기]를 누르면 날짜별로 여기에 모여요.</p><div id="jUnsaved"></div><select id="jMonth" aria-label="달 고르기"></select><div id="jSaved"></div></div>
   <p id="jState" role="status"></p>
   <div class="grid">
@@ -197,7 +198,8 @@
   <label>지시사항 <textarea id="jOrders" rows="4"></textarea></label><button type="button" class="tell" data-for="jOrders">지시사항 말로 넣기</button>
   <label>업무 내용 <textarea id="jWork" rows="6"></textarea></label><button type="button" class="tell" data-for="jWork">업무 내용 말로 넣기</button>
   <label>특이사항 <textarea id="jSpecial" rows="4"></textarea></label><button type="button" class="tell" data-for="jSpecial">특이사항 말로 넣기</button>
-  <h3>사진·영상 캡처</h3><p class="hint">일지에 넣지 않을 것은 눌러서 빼세요.</p><div id="jShots"></div>
+  <label>오간 말 (무전·대화) <textarea id="jTalk" rows="6"></textarea></label>
+  <h3>사진첩</h3><p class="hint">여덟 장까지 저절로 골라요. 누르면 넣거나 뺄 수 있어요.</p><div id="jShots"></div>
   <p class="hint">지시사항, 업무 내용, 특이사항은 오간 내용에서 저절로 추려요. 교대와 이동은 빼요. 하루는 아침 6시부터 다음 날 아침 6시까지예요. 고친 칸은 그대로 두고 더 바꾸지 않아요.</p>
   <div class="jSend"><button type="button" id="jSave">일지 저장하기</button><button type="button" id="jShare">카톡 등으로 보내기</button><button type="button" id="jSms">문자로 보내기</button><button type="button" id="jPdf">PDF로 내려받기</button></div><p class="err" id="jDone" role="status"></p>
   <h3>워드·회사 양식으로 내려받기</h3>
