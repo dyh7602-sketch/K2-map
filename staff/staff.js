@@ -1,5 +1,6 @@
 import { createBoard, phoneText, STATUS, agoText, inviteText, approval, wayTo } from '../lib/staff.js';
 import { formal, build, docx, workDay, isSpecial } from '../lib/journal.js';
+import { fillForm } from '../lib/form.js';
 import { wallGrid, findPath, toRoute } from '../lib/indoor.js';
 import { parseRoute, createGuide, roundMeters, naverUrl } from '../lib/nav.js';
 import { distanceText, walkText, distance } from '../lib/geo.js';
@@ -109,7 +110,7 @@ const T = makeMap('towerMap', innerWidth < 1000 ? 15.3 : 16), M = makeMap('worke
 
 // ---- 그리기 ----
 const h = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
-const postName = id => board.post(id)?.name ?? '';
+const postName = id => board.post(id)?.name ?? '포지션 미정';
 /** 정문으로, 안내소로 */
 const toward = id => { const n = postName(id), c = (n.charCodeAt(n.length - 1) - 0xac00) % 28; return n + (/[가-힣]$/.test(n) && c && c !== 8 ? '으로' : '로'); };
 function people() {
@@ -231,7 +232,7 @@ $('shot').onchange = async () => {
 function answers(m) {
   const w = board.find(m.worker), say = text => h('button', { textContent: text, onclick: () => { board.reply(m.id, text, Date.now()); if (w === me) chime(); render(); } }), box = h('div', { className: 'acts' }, h('button', { textContent: '지도에서 보기', onclick: () => { if (w.site !== site.id) setSite(siteOf(w.site)); selected = w.id; if (w.pos) T.map.easeTo({ center: ll(w.pos), zoom: site.kind === 'indoor' ? 18.5 : 16.4 }); render(); } }));
   if (m.kind === '교대') box.append(h('button', { className: 'main', textContent: '가까운 사람 보내기', onclick: () => {
-    const free = S.workers.filter(x => x.site === w.site && x !== w && x !== me && x.status === 'placed' && x.pos && !x.order).sort((a, b) => distance(a.pos, w.pos ?? board.post(w.post)) - distance(b.pos, w.pos ?? board.post(w.post)))[0];
+    const free = S.workers.filter(x => x.site === w.site && x !== w && x !== me && x.status === 'placed' && x.pos && !x.order).sort((a, b) => distance(a.pos, w.pos ?? board.post(w.post) ?? a.pos) - distance(b.pos, w.pos ?? board.post(w.post) ?? b.pos))[0];
     if (!free) return board.reply(m.id, '지금 갈 수 있는 사람을 찾고 있어요', Date.now()), render();
     board.order(free.id, w.post, Date.now()); board.reply(m.id, `${free.name}님이 교대하러 가요`, Date.now()); if (w === me) chime();
     if (live) { board.call(free.id, `${toward(w.post)} 교대하러 가 주세요`, Date.now()); return render(); }
@@ -333,7 +334,7 @@ async function footWay(a, b) {
 }
 /** 동료의 지금 위치는 전체 맵을 허락받은 사람만 쓴다. 아니면 그 동료의 포지션으로 안내한다 */
 async function startGuide(goal, walking = false) {
-  if (!me.pos) return; const who = goal.worker, live = who && board.canSeeAll(me.id) && who.pos, end = live || board.post(who ? who.post : goal.post.id), x = siteOf(me.site), name = who ? `${who.name}님${live ? '' : ` 포지션(${postName(who.post)})`}` : goal.post.name;
+  if (!me.pos) return void ($('heard').textContent = '내 위치를 찾은 뒤에 다시 눌러 주세요.'); if (goal.worker && !board.post(goal.worker.post) && !(board.canSeeAll(me.id) && goal.worker.pos)) return void ($('heard').textContent = `${goal.worker.name}님의 포지션이 아직 없어요.`); const who = goal.worker, live = who && board.canSeeAll(me.id) && who.pos, end = live || board.post(who ? who.post : goal.post.id), x = siteOf(me.site), name = who ? `${who.name}님${live ? '' : ` 포지션(${postName(who.post)})`}` : goal.post.name;
   const g = guide = { title: `${name} 가는 길`, line: '길을 찾고 있어요', name, end: board.post(who ? who.post : goal.post.id), walking: false, route: null }; render(); let route = null, straight = false;
   if (x.kind === 'indoor') { const r = indoorWay(x, me.pos, end); route = toRoute(r.line); straight = r.straight; } else { try { route = await footWay(me.pos, end); } catch { /* 아래에서 직선으로 */ } if (!route) { route = toRoute([me.pos, end]); straight = true; } }
   if (guide !== g) return; g.route = route; g.run = createGuide(route, x.kind === 'indoor' ? 4 : 15); g.queue = route.points.slice(1); g.walking = walking; g.title = `${name}까지 ${distanceText(route.total)} · ${walkText(route.total)}`;
@@ -369,6 +370,7 @@ function liveTick() {
     stayAwake(true); const asks = board.waiting().map(w => w.id), msgs = S.log.filter(m => m.from === 'worker').map(m => m.id);
     const first = !heardOf.ask; heardOf.ask ??= new Set(asks); heardOf.log ??= new Set(msgs);
     if (!first) { const a = asks.filter(id => !heardOf.ask.has(id)), m = msgs.filter(id => !heardOf.log.has(id)); if (a.length) { askId = a.at(-1); const w = board.find(askId), x = siteOf(w.site); ring(); setTimeout(() => speakOut(`${x.name}에서 ${w.name}님이 사용 허가를 요청했어요.`), 900); } else if (m.length && m.some(id => !board.message(id).urgent)) chime(); }
+    for (const w of S.workers) if (w.spot && w.give?.at !== w.spot.at) { const r = board.ownPost(w.id, w.spot); if (r.post) { S.rev++; duoDone(`${w.name}님이 “${r.post.name}” 포지션을 등록했어요`); if (w.site === site.id) $('fPost').replaceChildren(...herePosts(site.id).map(p => new Option(p.name, p.id))); } }
     asks.forEach(id => heardOf.ask.add(id)); msgs.forEach(id => heardOf.log.add(id)); if (askId && board.find(askId)?.status !== 'waiting') askId = null;
   }
   live.push(); $('mode').textContent = live.trouble || (live.offline ? '인터넷 연결이 끊겼어요' : role === 'owner' ? '총괄 · 연결됨' : '근무자 · 연결됨');
@@ -412,10 +414,18 @@ document.addEventListener('click', e => {
   T.look(); M.look(); render();
 });
 $('who').onchange = () => { if ($('who').value === 'new') { stopGuide(); joining = true; fillJoin(); } else be(board.find($('who').value)); $('who').blur(); render(); };
-function fillJoin(id = site.id) { $('jSite').replaceChildren(...S.sites.filter(x => herePosts(x.id).length).map(x => new Option(x.name, x.id))); $('jSite').value = id; if (!$('jSite').value) $('jSite').selectedIndex = 0; $('jPost').replaceChildren(...herePosts($('jSite').value).map(p => new Option(p.name, p.id))); M.show(siteOf($('jSite').value)); M.center(siteOf($('jSite').value), 15.6); }
+function fillJoin(id = site.id) { $('jSite').replaceChildren(...S.sites.filter(x => live || herePosts(x.id).length).map(x => new Option(x.name, x.id))); $('jSite').value = id; if (!$('jSite').value) $('jSite').selectedIndex = 0; $('jPost').replaceChildren(...herePosts($('jSite').value).map(p => new Option(p.name, p.id)), ...(live ? [new Option('들어가서 직접 등록할게요', 'self')] : [])); M.show(siteOf($('jSite').value)); M.center(siteOf($('jSite').value), 15.6); }
 $('jSite').onchange = () => { fillJoin($('jSite').value); render(); };
 $('join').onsubmit = async e => { e.preventDefault(); if (live) { const name = $('jName').value.trim(), phone = phoneText($('jPhone').value); $('jError').textContent = !name ? '이름을 적어 주세요.' : $('jPhone').value.trim() && !phone ? '전화번호를 010으로 시작하는 번호로 적어 주세요.' : ''; if ($('jError').textContent) return; const b = $('join').querySelector('button'); b.disabled = true; try { await live.ask({ name, phone, post: $('jPost').value }); joining = false; } catch { $('jError').textContent = '신청하지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.'; } b.disabled = false; live.onchange(); return; } const r = board.ask({ name: $('jName').value, phone: '', post: $('jPost').value }, Date.now()); $('jError').textContent = r.error ?? ''; if (r.worker) { $('jName').value = ''; document.activeElement?.blur(); be(r.worker); askId = r.worker.id; ring(); const x = siteOf(r.worker.site); later(900, () => { if (askId === r.worker.id) speakOut(`${x.name}에서 ${r.worker.name}님이 사용 허가를 요청했어요.`); }); } render(); };
 $('dest').onchange = () => { const v = $('dest').value; $('dest').value = ''; $('dest').blur(); if (v) startGuide(v[0] === 'p' ? { post: board.post(v.slice(2)) } : { worker: board.find(v.slice(2)) }); };
+/** 근무자가 자기 포지션을 등록한다. 연결판에서는 총괄 앱이 받아 지도에 올린다 */
+let choosing = null;
+function saveSpot(name, p) { const spot = { name, lat: p.lat, lng: p.lng, at: Date.now() }; choosing = null; $('mySpot').hidden = true; $('mName').value = ''; if (live) { me.spot = spot; $('heard').textContent = `“${name}” 포지션을 보냈어요. 상황실 앱이 켜져 있으면 바로 지도에 나와요.`; } else { board.ownPost(me.id, spot); $('heard').textContent = `내 포지션을 “${name}”(으)로 등록했어요`; } render(); }
+const spotName = () => { const n = $('mName').value.trim(); $('mError').textContent = !n ? '포지션 이름을 적어 주세요.' : ''; return n; };
+$('spotOpen').onclick = () => { $('mySpot').hidden = !$('mySpot').hidden; if (!$('mySpot').hidden) $('mName').focus(); };
+$('mySpot').onsubmit = e => { e.preventDefault(); const n = spotName(); if (!n) return; if (!me.pos) return void ($('mError').textContent = '아직 내 위치를 못 찾았어요. 지도에서 골라 주세요.'); document.activeElement?.blur(); saveSpot(n, me.pos); };
+$('mTap').onclick = () => { const n = spotName(); if (!n) return; document.activeElement?.blur(); choosing = n; $('mError').textContent = '위쪽 지도에서 자리를 누르세요.'; };
+M.map.on('click', e => { if (!choosing) return; const x = siteOf(me.site), p = { lat: e.lngLat.lat, lng: e.lngLat.lng }; if (x.kind === 'indoor' && !inPlan(x, p)) return; saveSpot(choosing, p); });
 $('fix').onclick = () => { fixing = !fixing; render(); };
 M.map.on('click', e => { if (!fixing || !me.pos) return; const x = siteOf(me.site), p = { lat: e.lngLat.lat, lng: e.lngLat.lng }; if (x.kind === 'indoor' && !inPlan(x, p)) return; fixing = false; stopGuide(); board.move(me.id, p, Date.now()); if (live && gps.last) gps.fixed = { from: gps.last, to: p }; $('heard').textContent = '내 자리를 바로잡았어요'; render(); });
 $('allMap').onclick = () => { seeAll = !seeAll; const x = siteOf(me.site); if (x.kind === 'indoor' || (seeAll && x.center)) M.center(x, 15.6); else M.map.easeTo(seeAll ? { center: ll(at(10, 0)), zoom: 15 } : { center: ll(me.pos), zoom: 16.6 }); render(); };
@@ -456,10 +466,21 @@ $('jDemo').onclick = () => {
   board.notice(x.id, 'all', '안전모와 조끼를 꼭 착용하세요', t); board.notice(x.id, w(0), '소화기 위치 확인해 주세요', t); const a = board.say(w(1), '생수가 부족해요', t); board.reply(a.id, '두 상자 보냈습니다', t); board.say(w(2), '사람이 너무 많이 몰려요', t); const u = board.say(w(0), '다친 사람이 있어요', t); board.reply(u.id, '의무실에서 출동했습니다', t); board.resolve(u.id, t);
   for (const r of ['무대 점검했어요', '손님 민원이 한 건 있었어요']) board.record(x.id, formal(r), r, isSpecial(r), t); for (const [c, b] of keep) { c.bubble = b; c.inbox = null; } journal(); $('jMsg').textContent = '가짜 내용을 넣었어요. 위로 올려서 보세요.';
 };
-$('jForm').onsubmit = e => {
+// 회사 양식: 이 휴대폰 안(IndexedDB)에만 둔다
+const shelf = (mode, fn) => new Promise((ok, no) => { const o = indexedDB.open('staff-forms', 1); o.onupgradeneeded = () => o.result.createObjectStore('forms'); o.onerror = () => no(o.error); o.onsuccess = () => { const r = fn(o.result.transaction('forms', mode).objectStore('forms')); r.onsuccess = () => { ok(r.result); o.result.close(); }; r.onerror = () => no(r.error); }; });
+async function drawForms(pick) { let names = []; try { names = await shelf('readonly', s => s.getAllKeys()); } catch { /* 저장이 막힌 브라우저 */ } const now = pick ?? localStorage.getItem('staff-form') ?? ''; $('jKind').replaceChildren(new Option('기본 양식 (워드)', ''), ...names.map(n => new Option(n, n))); $('jKind').value = names.includes(now) ? now : ''; $('jDrop').hidden = !$('jKind').value; localStorage.setItem('staff-form', $('jKind').value); }
+$('jKind').onchange = () => drawForms($('jKind').value); $('jDrop').onclick = async () => { await shelf('readwrite', s => s.delete($('jKind').value)); drawForms(''); $('jMsg').textContent = '양식을 지웠어요.'; };
+$('jFile').onchange = async () => {
+  const f = $('jFile').files[0]; $('jFile').value = ''; if (!f) return; if (/\.(hwp|hwpx|doc|xls|pdf)$/i.test(f.name)) return void ($('jMsg').textContent = '이 파일은 채울 수 없어요. 워드(.docx)나 엑셀(.xlsx)로 저장해서 올려 주세요.'); if (f.size > 1e7) return void ($('jMsg').textContent = '파일이 너무 커요. 10MB보다 작은 양식을 올려 주세요.');
+  try { const b = new Uint8Array(await f.arrayBuffer()), r = await fillForm(b, f.name, { title: 'x', site: 'x', date: 'x', author: 'x', day: 'x', night: 'x', total: 'x', orders: 'x', work: 'x', special: 'x' }); if (!r.found.length) return void ($('jMsg').textContent = '채울 칸을 못 찾았어요. 양식의 빈칸에 {{지시사항}}, {{업무내용}}, {{특이사항}}처럼 적어서 다시 올려 주세요.'); await shelf('readwrite', s => s.put(b, f.name)); await drawForms(f.name); $('jMsg').textContent = `양식을 올렸어요. 채울 수 있는 칸: ${r.found.join(', ')}${r.missing.length ? ` · 양식에 없는 칸: ${r.missing.join(', ')}` : ''}`; } catch { $('jMsg').textContent = '이 파일을 열 수 없어요. 워드(.docx)나 엑셀(.xlsx) 파일인지 확인해 주세요.'; }
+};
+drawForms();
+$('jForm').onsubmit = async e => {
   e.preventDefault(); document.activeElement?.blur(); const j = journal(), v = id => $(id).value.trim(); if (!v('jTitle')) { $('jMsg').textContent = '업무명을 적어 주세요.'; return $('jTitle').focus(); } if (!v('jDate')) return void ($('jMsg').textContent = '날짜를 골라 주세요.');
-  const file = docx({ title: v('jTitle'), site: siteOf($('jPlace').value).name, date: v('jDate'), author: v('jAuthor'), day: v('jDay'), night: v('jNight'), orders: v('jOrders'), work: v('jWork'), special: v('jSpecial'), shots: j.shots.map(s => ({ ...s, bytes: Uint8Array.from(atob(s.still.split(',')[1]), c => c.charCodeAt(0)) })) });
-  const url = URL.createObjectURL(new Blob([file], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' })), name = `업무일지_${v('jDate')}_${v('jTitle').replace(/[\\/:*?"<>|\s]+/g, '_')}.docx`; h('a', { href: url, download: name }).click(); setTimeout(() => URL.revokeObjectURL(url), 60000); $('jMsg').textContent = `저장했어요: ${name}`;
+  const kind = $('jKind').value; let ext = 'docx', note = '', file; const shots = j.shots.map(s => ({ ...s, bytes: Uint8Array.from(atob(s.still.split(',')[1]), c => c.charCodeAt(0)) }));
+  if (kind) { try { const n = id => v(id) && `${v(id)}명`, r = await fillForm(await shelf('readonly', s => s.get(kind)), kind, { title: v('jTitle'), site: siteOf($('jPlace').value).name, date: v('jDate'), author: v('jAuthor'), day: n('jDay'), night: n('jNight'), total: v('jDay') || v('jNight') ? `${Number(v('jDay') || 0) + Number(v('jNight') || 0)}명` : '', orders: v('jOrders'), work: v('jWork'), special: v('jSpecial') }, shots); file = r.bytes; ext = r.kind; note = `${r.missing.length ? ` · 양식에 칸이 없어 못 넣은 것: ${r.missing.join(', ')}` : ''}${ext === 'xlsx' && shots.length ? ' · 엑셀에는 사진이 안 들어가요' : ''}`; } catch { return void ($('jMsg').textContent = '이 양식을 채우지 못했어요. 다시 올리거나 기본 양식을 골라 주세요.'); } }
+  else file = docx({ title: v('jTitle'), site: siteOf($('jPlace').value).name, date: v('jDate'), author: v('jAuthor'), day: v('jDay'), night: v('jNight'), orders: v('jOrders'), work: v('jWork'), special: v('jSpecial'), shots });
+  const url = URL.createObjectURL(new Blob([file], { type: `application/vnd.openxmlformats-officedocument.${ext === 'xlsx' ? 'spreadsheetml.sheet' : 'wordprocessingml.document'}` })), name = `업무일지_${v('jDate')}_${v('jTitle').replace(/[\\/:*?"<>|\s]+/g, '_')}.${ext}`; h('a', { href: url, download: name }).click(); setTimeout(() => URL.revokeObjectURL(url), 60000); $('jMsg').textContent = `저장했어요: ${name}${note}`;
 };
 function go(view) { if (view === 'journal') { if (document.body.dataset.view !== 'journal') $('jPlace').value = site.id; $('jMsg').textContent = ''; journal(); } document.body.dataset.view = view; for (const b of document.querySelectorAll('[data-go]')) b.setAttribute('aria-pressed', b.dataset.go === view); requestAnimationFrame(() => { T.map.resize(); M.map.resize(); if (view === 'worker' && !joining) focusMe(); if (view === 'worker' && joining) M.center(siteOf($('jSite').value), 15.6); if (view === 'tower' && site.kind === 'indoor') T.center(site); }); }
 document.querySelectorAll('[data-go]').forEach(b => { b.onclick = () => go(b.dataset.go); });

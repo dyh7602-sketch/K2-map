@@ -49,3 +49,8 @@ test('긴급은 다른 말을 해도 동료에게 계속 보이고, 해결하면
   const W = world(), a = W.join('ua', '가람'), c = W.join('uc', '나래'); W.readBoss(); W.boss.approveAll(W.site.id); W.boss.setViewer('uc', true); W.saveBoss(); for (const x of [a, c]) { x.read(); go(x); } const u = a.b.say('ua', '상황 발생', 50); a.b.say('ua', '네, 알겠습니다', 51); a.save(); c.read(); assert.equal(c.b.emergency('ua').id, u.id);
   W.readBoss(); W.boss.resolve(u.id, 52); W.saveBoss(); a.read(); assert.equal(a.b.emergency('ua'), null); a.save(); c.read(); assert.equal(c.b.emergency('ua'), null);
 });
+
+test('근무자가 등록한 포지션이 모두의 지도에 생긴다', () => {
+  const W = world(), a = W.join('ua', '가람'); W.readBoss(); W.boss.approve('ua'); W.saveBoss(); a.read(); go(a); a.me().spot = { name: '매표소', lat: 37.001, lng: 127, at: 60 }; a.save(); W.readBoss(); const w = W.boss.find('ua'); assert.equal(w.spot.name, '매표소'); const { post } = W.boss.ownPost('ua', w.spot); W.saveBoss(); W.readBoss(); assert.equal(W.boss.post(W.boss.find('ua').post).name, '매표소');
+  a.read(); assert.equal(a.me().post, post.id); assert.equal(a.me().spot, null); assert.equal(a.b.post(post.id).lat, 37.001); a.save(); W.readBoss(); assert.equal(W.boss.find('ua').spot, null); assert.equal(W.boss.find('ua').post, post.id); W.saveBoss(); assert.deepEqual(changes(ownerView(W.boss.state, W.db), W.db), {}); assert.equal(W.boss.ownPost('ua', { name: '정 문', lat: 1, lng: 1, at: 61 }).post.id, W.gate.id);
+});

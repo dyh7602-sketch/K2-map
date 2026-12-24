@@ -107,6 +107,8 @@
     <div id="quick"></div>
     <form id="type"><input id="typed" maxlength="200" placeholder="글로 적어도 돼요" aria-label="메시지 적기"><button>보내기</button></form>
     <label id="goBox">가는 길 찾기 <select id="dest"></select></label>
+    <button id="spotOpen">내 포지션 등록하기</button>
+    <form id="mySpot" hidden autocomplete="off"><label>포지션 이름 <input id="mName" maxlength="20" placeholder="예: 매표소 앞"></label><div class="acts"><button>지금 내 위치로 등록</button><button type="button" id="mTap">지도에서 고르기</button></div><p class="err" id="mError" role="alert"></p></form>
     <button id="fix">내 자리가 틀리면 지도에서 바로잡기</button>
     <div class="row"><button id="rest">잠시 쉬기</button><button id="danger">긴급</button></div>
   </div>
@@ -125,6 +127,11 @@
   <label>특이사항 <textarea id="jSpecial" rows="4"></textarea></label>
   <h3>사진·영상 캡처</h3><p class="hint">일지에 넣지 않을 것은 눌러서 빼세요.</p><div id="jShots"></div>
   <p class="hint">지시사항, 업무 내용, 특이사항은 오간 내용에서 저절로 추려요. 교대와 이동은 빼요. 하루는 아침 6시부터 다음 날 아침 6시까지예요. 고친 칸은 그대로 두고 더 바꾸지 않아요.</p>
+  <h3>일지 양식</h3>
+  <label>저장할 양식 <select id="jKind"><option value="">기본 양식 (워드)</option></select></label>
+  <label class="up">회사 양식 올리기 <input id="jFile" type="file" accept=".docx,.xlsx"></label>
+  <p class="hint">워드(.docx)와 엑셀(.xlsx)을 쓸 수 있어요. “지시사항”, “특이사항” 같은 제목 칸을 찾아 옆이나 아래 빈칸에 넣어요. 한글(.hwp)은 한글 프로그램에서 워드 파일로 저장해 올려 주세요. 양식은 이 휴대폰에만 남아요.</p>
+  <button type="button" id="jDrop" hidden>이 양식 지우기</button>
   <button class="main">업무 일지 파일로 저장</button>
   <div class="acts"><button type="button" id="jAgain">처음부터 다시 추리기</button><button type="button" id="jDemo">체험: 가짜 하루 넣기</button></div>
   <p class="err" id="jMsg" role="status"></p>
