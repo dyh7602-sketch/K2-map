@@ -3,6 +3,7 @@ import { initializeApp } from '../vendor/firebase/firebase-app.js';
 import { getAuth, connectAuthEmulator, GoogleAuthProvider, signInWithPopup, signInWithCredential, signInAnonymously, signOut, onAuthStateChanged } from '../vendor/firebase/firebase-auth.js';
 import { getDatabase, connectDatabaseEmulator, ref, onValue, onDisconnect, get, set, update } from '../vendor/firebase/firebase-database.js';
 import { phoneText } from '../lib/staff.js';
+import { liveCasts } from '../lib/cast.js';
 import { ownerView, workerView, changes, hydrate, stale, clean, ROOTS } from '../lib/sync.js';
 
 // 비밀번호가 아니라 저장소 주소다. 정보는 저장소의 보안 규칙이 지킨다
@@ -39,11 +40,22 @@ export async function start(board, { makePlan, center }) {
     api.uid = user.uid; screen('테들리 세이프', '근무지를 불러오고 있어요'); const val = async p => (await get(ref(db, p))).val();
     // 마스터가 아직 없으면 처음 로그인한 사람이 된다
     api.master = await get(ref(db, 'owner')).then(() => true, () => set(ref(db, 'owner'), user.uid).then(() => true, () => false));
+    // 함께 맡은 행사장: 1번 총괄이 보낸 링크로 들어온다. 규칙이 예전 것이면 이 기능만 빠진다
+    const mineCo = `coOf/${user.uid}`, coUntil = {}, coList = {}, alive = async id => { const o = await val(`siteOrg/${id}`); return !o || o === 'main' ? Infinity : await val(`orgs/${o}/until`).catch(() => 0) ?? 0; };
+    if (own.get('co')) await enterCo(codeOf(own.get('co')));
+    const coAll = Object.keys(await val(mineCo).catch(() => null) ?? {}), coIds = []; for (const id of coAll) { if (!await val(`co/${id}/${user.uid}`).catch(() => null)) { set(ref(db, `${mineCo}/${id}`), null).catch(() => {}); continue; } coUntil[id] = await alive(id); if (coUntil[id] > Date.now()) coIds.push(id); }
+    async function enterCo(c) {
+      const clear = () => { history.replaceState(null, '', `${location.pathname}${location.search}`); own.delete('co'); }, x = await val(`coCodes/${c}`).catch(() => null);
+      if (!x) { if (!Object.keys(await val(mineCo).catch(() => null) ?? {}).length) await new Promise(ok => screen('쓸 수 없는 링크예요', '이미 썼거나 7일이 지났어요. 1번 총괄에게 새 링크를 받아 주세요.', h('button', { className: 'main', textContent: '처음 화면으로', onclick: ok }))); return clear(); }
+      if (await val(`siteOrg/${x.site}`).then(async o => (!o || o === 'main' ? api.master : await val(`chiefs/${user.uid}`) === o))) { await new Promise(ok => screen('내 행사장이에요', `“${x.title}”은 이미 회원님이 1번 총괄이에요. 이 링크는 함께 맡을 다른 사람에게 보내 주세요.`, h('button', { className: 'main', textContent: '알겠어요', onclick: ok }))); return clear(); }
+      await new Promise(ok => { const i = h('input', { maxLength: 20, value: x.name, id: 'coName' }), note = h('p', { className: 'err' }); screen(`“${x.title}” 총괄로 들어가기`, '1번 총괄이 함께 맡아 달라고 했어요. 어느 도시에 있어도 이 행사장을 보고 관리할 수 있어요.', h('label', { className: 'field' }, '내 이름', i), h('button', { className: 'main', textContent: '들어가기', onclick: async () => { const n = i.value.trim(); if (!n) return void (note.textContent = '이름을 적어 주세요.'); try { await update(ref(db), { [`co/${x.site}/${user.uid}`]: { name: n, code: c, at: Date.now() }, [`${mineCo}/${x.site}`]: true, [`coCodes/${c}`]: null }); ok(); } catch (e) { console.warn(e?.code ?? e); note.textContent = '들어가지 못했어요. 1번 총괄에게 새 링크를 받아 주세요.'; } } }), note); });
+      clear(); screen('테들리 세이프', '근무지를 불러오고 있어요');
+    }
     let org = 'main';
     if (!api.master) {
       org = await val(`chiefs/${user.uid}`); const mine = org && await val(`orgs/${org}`).catch(() => null);
-      if (!mine || !(mine.until > Date.now())) return door(mine);
-      api.org = mine; const stop = onValue(ref(db, `orgs/${org}`), s => { if (s.exists()) api.org = s.val(); }, () => { if (!api.leaving) location.reload(); }); void stop;
+      if (!mine || !(mine.until > Date.now())) { if (!coIds.length) return door(mine); org = null; }
+      api.org = org ? mine : { name: '함께 맡은 행사장', until: Infinity }; if (org) onValue(ref(db, `orgs/${org}`), s => { if (s.exists()) api.org = s.val(); }, () => { if (!api.leaving) location.reload(); });
     }
     /** 총괄 등록: 관리자에게 신청하고, 관리자가 만들어 준 코드를 넣어야 쓸 수 있다 */
     async function door(old) {
@@ -58,34 +70,48 @@ export async function start(board, { makePlan, center }) {
       if (old) onValue(ref(db, `orgs/${org}/until`), s => { if (s.val() > Date.now()) location.reload(); });
       return new Promise(() => {});
     }
+    // 실시간 영상: 상황실은 켜져 있는 영상을 보기만 한다. 규칙이 예전 것이면 이 기능만 빠진다
+    const castOf = {}, castStop = new Map(); api.casts = () => liveCasts(castOf); api.oncast = () => {};
+    const watchCast = id => { if (castStop.has(id)) return; const l = listen(`cast/${id}`, v => { castOf[id] = v; api.oncast(); }, () => { castStop.delete(id); delete castOf[id]; }); castStop.set(id, l); };
+    api.askCast = async (c, sdp) => { const rid = crypto.randomUUID().slice(0, 18), p = `cast/${c.site}/${c.id}/ask/${rid}`; await set(ref(db, p), sdp); onDisconnect(ref(db, p)).remove().catch(() => {}); return rid; };
+    api.leaveCast = (c, rid) => { onDisconnect(ref(db, `cast/${c.site}/${c.id}/ask/${rid}`)).cancel().catch(() => {}); set(ref(db, `cast/${c.site}/${c.id}/ask/${rid}`), null).catch(() => {}); };
+    const coStop = new Map(), watchCo = id => { if (!coStop.has(id)) coStop.set(id, listen(`co/${id}`, v => { coList[id] = v; if (api.ready) api.onchange(); }, () => { coStop.delete(id); delete coList[id]; })); };
+    /** 행사장을 없앨 때: 영상 쪽지와 함께 맡은 총괄도 지운다 */
+    const dropCasts = async ids => { await dropLive(ids); await Promise.all(ids.filter(id => coStop.has(id)).map(id => update(ref(db), { [`co/${id}`]: null, ...Object.fromEntries(Object.keys(coList[id] ?? {}).map(u => [`coOf/${u}/${id}`, null])) }).catch(() => {}))); };
+    const dropLive = ids => Promise.all(ids.map(id => set(ref(db, `cast/${id}`), null).catch(() => {})));
     const open = new Map(), making = new Set(), PER = ROOTS.filter(r => r !== 'pics');
-    const watch = id => { if (open.has(id)) return open.get(id).first; const L = PER.map(r => listen(`${r}/${id}`, v => { put(`${r}/${id}`, v); fresh(); }, e => { console.warn(r, e?.code); if (open.has(id) && !api.leaving) location.reload(); })), first = Promise.all(L.map(l => l.first)); open.set(id, { L, first }); /* 다 받기 전의 반쪽 내용으로 고쳐 쓰지 않는다 */ api.hold++; const done = () => { api.hold--; if (!api.hold && api.ready) api.push(); fresh(); }; first.then(done, done); return first; };
-    const unwatch = id => { const x = open.get(id); open.delete(id); x?.L.forEach(l => l.stop()); for (const r of PER) put(`${r}/${id}`, null); };
+    const watch = id => { if (open.has(id)) return open.get(id).first; watchCast(id); watchCo(id); const L = PER.map(r => listen(`${r}/${id}`, v => { put(`${r}/${id}`, v); fresh(); }, e => { console.warn(r, e?.code); if (open.has(id) && !api.leaving) location.reload(); })), first = Promise.all(L.map(l => l.first)); open.set(id, { L, first }); /* 다 받기 전의 반쪽 내용으로 고쳐 쓰지 않는다 */ api.hold++; const done = () => { api.hold--; if (!api.hold && api.ready) api.push(); fresh(); }; first.then(done, done); return first; };
+    const unwatch = id => { const x = open.get(id); open.delete(id); x?.L.forEach(l => l.stop()); castStop.get(id)?.stop(); castStop.delete(id); delete castOf[id]; for (const r of PER) put(`${r}/${id}`, null); };
     const oldRules = e => { console.warn(e?.code ?? e); screen('자물쇠 규칙을 새로 넣어 주세요', api.master ? 'Firebase에 넣은 규칙이 예전 것이에요. 아래를 눌러 규칙을 다시 복사해 붙여 넣고 게시한 뒤 새로고침해 주세요.' : '연결하지 못했어요. 잠시 뒤 다시 해 주세요.', ...(api.master ? [h('a', { className: 'main', href: '../firebase/', textContent: '규칙 넣으러 가기' })] : []), h('button', { className: 'plain', textContent: '새로고침', onclick: () => location.reload() })); return new Promise(() => {}); };
     try {
-    let ids = Object.keys(await val(`orgSites/${org}`) ?? {});
+    let ids = org ? Object.keys(await val(`orgSites/${org}`) ?? {}) : [];
     if (api.master && !ids.length) { const old = Object.keys(await val('lobby').catch(() => null) ?? {}); for (const id of old) await update(ref(db), { [`siteOrg/${id}`]: org, [`orgSites/${org}/${id}`]: true }); ids = old; } // 회사 기능이 생기기 전에 만든 근무지
-    await Promise.all(ids.map(watch)); listen(`orgSites/${org}`, v => { for (const id of Object.keys(v ?? {})) if (!making.has(id)) watch(id); });
+    await Promise.all([...ids, ...coIds].map(watch)); listen(mineCo, v => { const now = Object.keys(v ?? {}); if (api.ready && !api.leaving && (now.some(id => !coAll.includes(id)) || coIds.some(id => !now.includes(id)))) location.reload(); }, () => {}); for (const id of coIds) { const o = await val(`siteOrg/${id}`); if (o && o !== 'main') listen(`orgs/${o}/until`, t => { coUntil[id] = t ?? 0; }); }
+    if (org) listen(`orgSites/${org}`, v => { for (const id of Object.keys(v ?? {})) if (!making.has(id)) watch(id); });
     load(); const old = stale(tree, Date.now()); if (Object.keys(old).length) await update(ref(db), old);
     } catch (e) { return oldRules(e); }
+    /** 행사장마다 1번 총괄인지, 함께 맡은 총괄은 몇 번째인지 */
+    api.canMake = !!org; api.first = id => !coIds.includes(id); api.coOf = id => Object.entries(coList[id] ?? {}).sort((a, b) => a[1].at - b[1].at).map(([uid, x]) => ({ uid, name: x.name, me: uid === user.uid })); api.turn = id => api.first(id) ? 0 : 1 + Math.max(0, api.coOf(id).findIndex(x => x.me));
+    api.inviteCo = async (x, name) => { const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', c = [...crypto.getRandomValues(new Uint32Array(8))].map(n => A[n % A.length]).join(''); await set(ref(db, `coCodes/${c}`), { site: x.id, title: x.name, name, at: Date.now() }); return `${location.origin}${location.pathname}${location.search.replace('&join', '') || '?live'}#co=${c}`; };
+    api.dropCo = (id, uid) => update(ref(db), { [`co/${id}/${uid}`]: null, [`coOf/${uid}/${id}`]: null }); api.leaveCo = id => api.dropCo(id, user.uid).then(() => location.reload());
     if (!S.sites.length) board.addSite({ name: api.master ? '내 행사장' : `${api.org.name} 행사장`, kind: 'outdoor', center }); // 포지션 없이 시작하고, 총괄이 있는 곳으로 옮겨진다
     api.push = () => {
-      if (!api.ready || api.hold) return; if (!api.master && !(api.org.until > Date.now())) return location.reload();
-      const c = changes(ownerView(S, tree), tree); for (const x of S.sites) if (!open.has(x.id) && !making.has(x.id)) { making.add(x.id); update(ref(db), { [`siteOrg/${x.id}`]: org, [`orgSites/${org}/${x.id}`]: true }).then(async () => { const all = changes(ownerView(S, tree), tree); await update(ref(db), Object.fromEntries(Object.entries(all).filter(([p]) => p.split('/')[1] === x.id))); await watch(x.id); making.delete(x.id); }).catch(e => { making.delete(x.id); fail('새 근무지를')(e); }); }
+      if (!api.ready || api.hold) return; if (!api.master && !(api.org.until > Date.now()) || coIds.some(id => !(coUntil[id] > Date.now()))) return location.reload();
+      const c = changes(ownerView(S, tree), tree); if (org) for (const x of S.sites) if (!open.has(x.id) && !making.has(x.id)) { making.add(x.id); update(ref(db), { [`siteOrg/${x.id}`]: org, [`orgSites/${org}/${x.id}`]: true }).then(async () => { const all = changes(ownerView(S, tree), tree); await update(ref(db), Object.fromEntries(Object.entries(all).filter(([p]) => p.split('/')[1] === x.id))); await watch(x.id); making.delete(x.id); }).catch(e => { making.delete(x.id); fail('새 근무지를')(e); }); }
       const go = Object.fromEntries(Object.entries(c).filter(([p]) => open.has(p.split('/')[1]))); if (Object.keys(go).length) update(ref(db), go).catch(fail('바뀐 내용을'));
     };
-    api.erase = async id => { unwatch(id); await update(ref(db), { ...Object.fromEntries(ROOTS.map(r => [`${r}/${id}`, null])), [`orgSites/${org}/${id}`]: null, [`siteOrg/${id}`]: null }); };
+    api.erase = async id => { unwatch(id); await dropCasts([id]); coStop.get(id)?.stop(); coStop.delete(id); await update(ref(db), { ...Object.fromEntries(ROOTS.map(r => [`${r}/${id}`, null])), [`orgSites/${org}/${id}`]: null, [`siteOrg/${id}`]: null }); };
     /** 등록된 사람만 모두 지운다. 근무자 휴대폰은 바로 연결이 끊긴다 */
-    api.clearPeople = async id => { board.clearPeople(id); await update(ref(db), Object.fromEntries([...['requests', 'members', 'to', 'notices', 'live', 'log', 'pics', 'read', 'answers'].map(r => `${r}/${id}`), `office/${id}/roster`, `office/${id}/calls`].map(p => [p, null]))); };
+    api.clearPeople = async id => { await dropLive([id]); board.clearPeople(id); await update(ref(db), Object.fromEntries([...['requests', 'members', 'to', 'notices', 'live', 'log', 'pics', 'read', 'answers'].map(r => `${r}/${id}`), `office/${id}/roster`, `office/${id}/calls`].map(p => [p, null]))); };
     const EMPTY = (o, id) => ({ ...Object.fromEntries(ROOTS.map(r => [`${r}/${id}`, null])), [`orgSites/${o}/${id}`]: null, [`siteOrg/${id}`]: null });
     /** 총괄이 다 쓰고 나갈 때: 근무지, 근무자, 기록, 등록까지 모두 지운다 */
-    api.finish = async () => { api.leaving = true; const mine = Object.keys(await val(`orgSites/${org}`) ?? {}); api.ready = false; for (const id of [...open.keys()]) unwatch(id); await update(ref(db), Object.assign({ [`orgs/${org}`]: null, [`chiefs/${user.uid}`]: null }, ...mine.map(id => EMPTY(org, id)))); await signOut(auth); location.href = location.pathname; };
+    api.finish = async () => { api.leaving = true; const mine = Object.keys(await val(`orgSites/${org}`) ?? {}); api.ready = false; for (const id of [...open.keys()]) unwatch(id); await dropCasts(mine); await update(ref(db), Object.assign({ [`orgs/${org}`]: null, [`chiefs/${user.uid}`]: null }, ...mine.map(id => EMPTY(org, id)))); await signOut(auth); location.href = location.pathname; };
     api.link = (x, e) => `${location.origin}${location.pathname}${location.search.replace('&join', '') || '?live'}#s=${x.id}${e ? `&k=${e.id}&p=${e.post}&n=${encodeURIComponent(e.name)}` : ''}`;
     if (api.master) {
       const M = api.companies = { orgs: {}, codes: {}, asks: {} }; const wiping = new Set(); for (const [k, p] of [['orgs', 'orgs'], ['codes', 'codes'], ['asks', 'orgAsks']]) listen(p, v => { M[k] = v ?? {}; api.onchange(); });
       /* 끝난 지 하루가 지나면 저절로 지운다 */ const sweep = () => { for (const [o, x] of Object.entries(M.orgs)) if (x.until > 0 && x.until < Date.now() - 864e5 && !wiping.has(o)) { wiping.add(o); api.wipe(o).catch(e => { console.warn(e?.code ?? e); wiping.delete(o); }); } }; setTimeout(sweep, 5000); setInterval(sweep, 6e5);
       /** 기간이 끝난 회사의 자료를 지운다(내용은 관리자도 볼 수 없다) */
-      api.wipe = async o => { if (!(M.orgs[o]?.until < Date.now())) return; const mine = Object.keys(await val(`orgSites/${o}`) ?? {}), chief = M.orgs[o].chief; await update(ref(db), Object.assign({}, ...mine.map(id => EMPTY(o, id)))); await update(ref(db), { [`orgs/${o}`]: null, ...(chief && { [`chiefs/${chief}`]: null }) }); };
+      api.wipe = async o => { if (!(M.orgs[o]?.until < Date.now())) return; const mine = Object.keys(await val(`orgSites/${o}`) ?? {}), chief = M.orgs[o].chief; await dropCasts(mine); await update(ref(db), Object.assign({}, ...mine.map(id => EMPTY(o, id)))); await update(ref(db), { [`orgs/${o}`]: null, ...(chief && { [`chiefs/${chief}`]: null }) }); };
       const newId = () => `o${Math.random().toString(36).slice(2, 8)}${Date.now().toString(36)}`;
       /** 한 번만 쓸 수 있는 코드. 쓰기 시작한 때부터 days일 동안 쓴다 */
       api.makeCode = async (name, days, o = newId(), who = {}) => { const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', c = [...crypto.getRandomValues(new Uint32Array(8))].map(n => A[n % A.length]).join(''); await set(ref(db, `codes/${c}`), { org: o, name, days, at: Date.now(), ...who }); return c; };
@@ -107,6 +133,11 @@ export async function start(board, { makePlan, center }) {
     // 앱을 닫거나 화면을 끄면 바로 '꺼짐'으로 표시되게 한다
     const mark = ref(db, `live/${sid}/${me}/seen`), off = () => { if (board.find(me)?.consent) set(mark, 1).catch(() => {}); };
     onValue(ref(db, '.info/connected'), s => { if (s.val()) onDisconnect(mark).set(1).catch(() => {}); }); addEventListener('pagehide', off); document.addEventListener('visibilitychange', () => { const w = board.find(me); if (document.visibilityState === 'hidden') off(); else if (w?.consent) { w.seen = Date.now(); api.lastPos = -Infinity; set(mark, w.seen).catch(() => {}); } });
+    /** 실시간 영상 보내기. 상황실이 보겠다고 하면 onAsk가 불린다 */
+    let castWatch = null; const castRef = ref(db, `cast/${sid}/${me}`);
+    api.castOn = async onAsk => { await set(castRef, null); await set(ref(db, `cast/${sid}/${me}/on`), { at: Date.now() }); onDisconnect(castRef).remove().catch(() => {}); castWatch?.stop(); castWatch = listen(`cast/${sid}/${me}/ask`, v => onAsk(v ?? {}), () => {}); };
+    api.castAnswer = (rid, sdp) => set(ref(db, `cast/${sid}/${me}/ans/${rid}`), sdp);
+    api.castOff = () => { castWatch?.stop(); castWatch = null; onDisconnect(castRef).cancel().catch(() => {}); return set(castRef, null).catch(() => {}); };
     api.arm = () => onDisconnect(mark).set(1).catch(() => {});
     listen(`members/${sid}/${me}`, async v => { const s = v?.state ?? null; if (s === state) return; if (state === 'ok' && !s) return location.reload(); /* 행사가 끝나 등록이 지워졌다 */ state = s; if (s === 'ok') { try { await enter(); } catch { state = null; return; } } else { leave(); tree.members = { [sid]: v ? { [me]: v } : {} }; } fresh(); });
     load();
