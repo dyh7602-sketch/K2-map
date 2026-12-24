@@ -1,7 +1,7 @@
-// 여러 휴대폰을 잇는 부분. 체험판에서는 불러오지 않는다
+// 여러 휴대폰을 잇는 부분. 연습 화면에서는 불러오지 않는다
 import { initializeApp } from '../vendor/firebase/firebase-app.js';
 import { getAuth, connectAuthEmulator, GoogleAuthProvider, signInWithPopup, signInWithCredential, signInAnonymously, signOut, onAuthStateChanged } from '../vendor/firebase/firebase-auth.js';
-import { getDatabase, connectDatabaseEmulator, ref, onValue, get, set, update } from '../vendor/firebase/firebase-database.js';
+import { getDatabase, connectDatabaseEmulator, ref, onValue, onDisconnect, get, set, update } from '../vendor/firebase/firebase-database.js';
 import { phoneText } from '../lib/staff.js';
 import { ownerView, workerView, changes, hydrate, stale, clean, ROOTS } from '../lib/sync.js';
 
@@ -16,7 +16,7 @@ export const splitAsk = a => { const m = /^(.*) · (01[\d-]+)$/.exec(a.company);
 export const codeOf = s => s.toUpperCase().replace(/[^A-Z0-9]/g, '');
 export async function start(board, { makePlan, center }) {
   const S = board.state, own = new URLSearchParams(location.hash.slice(1)), sid = own.get('s'), role = sid ? 'worker' : 'owner', tree = {}, pics = new Map(), wanted = new Set(), sent = new Set(), calls = {}; S.sites.length = 0;
-  const here = location.href, wantsIn = new URLSearchParams(location.search).has('join'); document.title = '근무자 맵'; screen('근무자 맵', '연결하고 있어요');
+  const here = location.href, wantsIn = new URLSearchParams(location.search).has('join'); document.title = '테들리 세이프'; screen('테들리 세이프', '연결하고 있어요');
   if (/KAKAOTALK/i.test(navigator.userAgent)) { screen('크롬에서 열어 주세요', '카카오톡 안에서는 위치와 마이크가 잘 안 될 수 있어요.', h('a', { className: 'main', href: `kakaotalk://web/openExternal?url=${encodeURIComponent(here)}`, textContent: '크롬으로 열기' })); return new Promise(() => {}); }
   const app = initializeApp(LOCAL ? { ...CONFIG, projectId: 'staff-map-test', databaseURL: 'http://127.0.0.1:9000?ns=staff-map-test-default-rtdb' } : CONFIG, role), auth = getAuth(app), db = getDatabase(app); if (LOCAL) { connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true }); connectDatabaseEmulator(db, '127.0.0.1', 9000); }
   const put = (path, v) => { const k = path.split('/'), last = k.pop(); let t = tree; for (const x of k) t = t[x] ??= {}; if (v === null) delete t[last]; else t[last] = v; };
@@ -36,21 +36,21 @@ export async function start(board, { makePlan, center }) {
       if (u) return done(u);
       screen(wantsIn ? '총괄 등록' : '총괄 로그인', wantsIn ? '먼저 구글 계정으로 들어와 주세요. 그다음 허가를 신청할 수 있어요.' : '구글 계정으로 들어와 주세요. 근무자는 받은 링크로 들어와야 해요.', h('button', { className: 'main', textContent: '구글로 로그인', onclick: async e => { const b = e.target; b.disabled = true; try { await (LOCAL ? signInWithCredential(auth, GoogleAuthProvider.credential(JSON.stringify(window.testUser))) : signInWithPopup(auth, new GoogleAuthProvider())); } catch (x) { b.disabled = false; $('login').querySelector('p').textContent = x.code === 'auth/unauthorized-domain' ? 'Firebase의 승인된 도메인에 이 주소가 없어요.' : x.code === 'auth/popup-blocked' ? '로그인 창이 막혔어요. 팝업을 허용하고 다시 눌러 주세요.' : '로그인하지 못했어요. 다시 눌러 주세요.'; } } }));
     }));
-    api.uid = user.uid; screen('근무자 맵', '근무지를 불러오고 있어요'); const val = async p => (await get(ref(db, p))).val();
+    api.uid = user.uid; screen('테들리 세이프', '근무지를 불러오고 있어요'); const val = async p => (await get(ref(db, p))).val();
     // 마스터가 아직 없으면 처음 로그인한 사람이 된다
     api.master = await get(ref(db, 'owner')).then(() => true, () => set(ref(db, 'owner'), user.uid).then(() => true, () => false));
     let org = 'main';
     if (!api.master) {
       org = await val(`chiefs/${user.uid}`); const mine = org && await val(`orgs/${org}`).catch(() => null);
       if (!mine || !(mine.until > Date.now())) return door(mine);
-      api.org = mine; const stop = onValue(ref(db, `orgs/${org}`), s => { if (s.exists()) api.org = s.val(); }, () => location.reload()); void stop;
+      api.org = mine; const stop = onValue(ref(db, `orgs/${org}`), s => { if (s.exists()) api.org = s.val(); }, () => { if (!api.leaving) location.reload(); }); void stop;
     }
     /** 총괄 등록: 관리자에게 신청하고, 관리자가 만들어 준 코드를 넣어야 쓸 수 있다 */
     async function door(old) {
       const f = (label, props) => { const i = h('input', props); return [i, h('label', { className: 'field' }, label, i)]; }, asked = await val(`orgAsks/${user.uid}`).catch(() => null), had = asked && splitAsk(asked);
       const [company, companyL] = f('회사 이름', { id: 'dCompany', maxLength: 22, value: had?.company ?? old?.name ?? '' }), [name, nameL] = f('총괄 이름', { id: 'dName', maxLength: 20, value: had?.name ?? old?.chiefName ?? '' }), [phone, phoneL] = f('코드를 받을 전화번호', { id: 'dPhone', type: 'tel', inputMode: 'tel', maxLength: 16, placeholder: '010-0000-0000', value: had?.phone ?? '' }), [code, codeL] = f('받은 코드', { id: 'dCode', placeholder: '예: ABCD-2345', maxLength: 12, autocapitalize: 'characters' });
       const note = h('p', { className: 'err' }), note2 = h('p', { className: 'err' }), tell = h('div', { className: 'tellBoss', hidden: true }); for (const n of [note, note2]) n.setAttribute('role', 'status');
-      const after = () => { const t = `근무자 맵 총괄 등록을 신청했어요. ${company.value.trim()} ${name.value.trim()}입니다. 허가 코드를 보내 주세요.`, link = `${location.origin}${location.pathname}?live`; tell.hidden = false; tell.replaceChildren(h('b', { textContent: '신청했어요. 관리자에게도 알려 주세요' }), h('p', { textContent: '문자나 카톡으로 알리면 더 빨리 허가받을 수 있어요. 받는 사람은 이 앱을 소개해 준 관리자를 고르세요.' }), h('a', { className: 'main', href: `sms:?body=${encodeURIComponent(`${t} ${link}`)}`, textContent: '문자로 알리기' }), ...(navigator.share ? [h('button', { className: 'plain', textContent: '카톡 등으로 알리기', onclick: () => navigator.share({ text: t, url: link }).catch(() => {}) })] : [])); };
+      const after = () => { const t = `테들리 세이프 총괄 등록을 신청했어요. ${company.value.trim()} ${name.value.trim()}입니다. 허가 코드를 보내 주세요.`, link = `${location.origin}${location.pathname}?live`; tell.hidden = false; tell.replaceChildren(h('b', { textContent: '신청했어요. 관리자에게도 알려 주세요' }), h('p', { textContent: '문자나 카톡으로 알리면 더 빨리 허가받을 수 있어요. 받는 사람은 이 앱을 소개해 준 관리자를 고르세요.' }), h('a', { className: 'main', href: `sms:?body=${encodeURIComponent(`${t} ${link}`)}`, textContent: '문자로 알리기' }), ...(navigator.share ? [h('button', { className: 'plain', textContent: '카톡 등으로 알리기', onclick: () => navigator.share({ text: t, url: link }).catch(() => {}) })] : [])); };
       const askFor = async () => { const n = name.value.trim(), c = company.value.trim().replaceAll(' · ', ' '), p = phoneText(phone.value); if (!n || !c || !p) return void (note.textContent = !c ? '회사 이름을 적어 주세요.' : !n ? '총괄 이름을 적어 주세요.' : '전화번호를 010으로 시작하는 번호로 적어 주세요.'); note.textContent = ''; try { await set(ref(db, `orgAsks/${user.uid}`), { company: `${c} · ${p}`, name: n, ...(user.email && { mail: user.email }), at: Date.now() }); after(); } catch (e) { console.warn(e?.code ?? e); note.textContent = '신청하지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.'; } };
       const useCode = async () => { const c = codeOf(code.value), n = name.value.trim(); if (c.length !== 8) return void (note2.textContent = '코드 여덟 글자를 확인해 주세요.'); if (!n) return void (note2.textContent = '위 칸에 총괄 이름을 적어 주세요.'); note2.textContent = '확인하고 있어요';
         try { const x = await val(`codes/${c}`); if (!x) throw new Error('none'); await update(ref(db), { [`orgs/${x.org}`]: { name: x.name, chief: user.uid, chiefName: n, ...(user.email && { mail: user.email }), until: Date.now() + x.days * 864e5 - 60000, code: c }, [`chiefs/${user.uid}`]: x.org, [`codes/${c}`]: null }); await set(ref(db, `orgAsks/${user.uid}`), null).catch(() => {}); location.reload(); } catch (e) { console.warn(e?.code ?? e); note2.textContent = '쓸 수 없는 코드예요. 이미 썼거나 잘못 적었을 수 있어요.'; } };
@@ -59,7 +59,7 @@ export async function start(board, { makePlan, center }) {
       return new Promise(() => {});
     }
     const open = new Map(), making = new Set(), PER = ROOTS.filter(r => r !== 'pics');
-    const watch = id => { if (open.has(id)) return open.get(id).first; const L = PER.map(r => listen(`${r}/${id}`, v => { put(`${r}/${id}`, v); fresh(); }, e => { console.warn(r, e?.code); if (open.has(id)) location.reload(); })), first = Promise.all(L.map(l => l.first)); open.set(id, { L, first }); /* 다 받기 전의 반쪽 내용으로 고쳐 쓰지 않는다 */ api.hold++; const done = () => { api.hold--; if (!api.hold && api.ready) api.push(); fresh(); }; first.then(done, done); return first; };
+    const watch = id => { if (open.has(id)) return open.get(id).first; const L = PER.map(r => listen(`${r}/${id}`, v => { put(`${r}/${id}`, v); fresh(); }, e => { console.warn(r, e?.code); if (open.has(id) && !api.leaving) location.reload(); })), first = Promise.all(L.map(l => l.first)); open.set(id, { L, first }); /* 다 받기 전의 반쪽 내용으로 고쳐 쓰지 않는다 */ api.hold++; const done = () => { api.hold--; if (!api.hold && api.ready) api.push(); fresh(); }; first.then(done, done); return first; };
     const unwatch = id => { const x = open.get(id); open.delete(id); x?.L.forEach(l => l.stop()); for (const r of PER) put(`${r}/${id}`, null); };
     const oldRules = e => { console.warn(e?.code ?? e); screen('자물쇠 규칙을 새로 넣어 주세요', api.master ? 'Firebase에 넣은 규칙이 예전 것이에요. 아래를 눌러 규칙을 다시 복사해 붙여 넣고 게시한 뒤 새로고침해 주세요.' : '연결하지 못했어요. 잠시 뒤 다시 해 주세요.', ...(api.master ? [h('a', { className: 'main', href: '../firebase/', textContent: '규칙 넣으러 가기' })] : []), h('button', { className: 'plain', textContent: '새로고침', onclick: () => location.reload() })); return new Promise(() => {}); };
     try {
@@ -77,7 +77,7 @@ export async function start(board, { makePlan, center }) {
     api.erase = async id => { unwatch(id); await update(ref(db), { ...Object.fromEntries(ROOTS.map(r => [`${r}/${id}`, null])), [`orgSites/${org}/${id}`]: null, [`siteOrg/${id}`]: null }); };
     const EMPTY = (o, id) => ({ ...Object.fromEntries(ROOTS.map(r => [`${r}/${id}`, null])), [`orgSites/${o}/${id}`]: null, [`siteOrg/${id}`]: null });
     /** 총괄이 다 쓰고 나갈 때: 근무지, 근무자, 기록, 등록까지 모두 지운다 */
-    api.finish = async () => { const mine = Object.keys(await val(`orgSites/${org}`) ?? {}); api.ready = false; for (const id of [...open.keys()]) unwatch(id); await update(ref(db), Object.assign({ [`orgs/${org}`]: null, [`chiefs/${user.uid}`]: null }, ...mine.map(id => EMPTY(org, id)))); await signOut(auth); location.href = location.pathname; };
+    api.finish = async () => { api.leaving = true; const mine = Object.keys(await val(`orgSites/${org}`) ?? {}); api.ready = false; for (const id of [...open.keys()]) unwatch(id); await update(ref(db), Object.assign({ [`orgs/${org}`]: null, [`chiefs/${user.uid}`]: null }, ...mine.map(id => EMPTY(org, id)))); await signOut(auth); location.href = location.pathname; };
     api.link = (x, e) => `${location.origin}${location.pathname}${location.search.replace('&join', '') || '?live'}#s=${x.id}${e ? `&k=${e.id}&p=${e.post}&n=${encodeURIComponent(e.name)}` : ''}`;
     if (api.master) {
       const M = api.companies = { orgs: {}, codes: {}, asks: {} }; const wiping = new Set(); for (const [k, p] of [['orgs', 'orgs'], ['codes', 'codes'], ['asks', 'orgAsks']]) listen(p, v => { M[k] = v ?? {}; api.onchange(); });
@@ -102,6 +102,10 @@ export async function start(board, { makePlan, center }) {
     await listen(`requests/${sid}/${me}`, v => { put(`requests/${sid}/${me}`, v); fresh(); }).first;
     const mine = (await get(ref(db, `members/${sid}/${me}`))).val();
     if (mine?.state === 'ok') { state = 'ok'; await enter(); put(`live/${sid}/${me}`, (await get(ref(db, `live/${sid}/${me}`))).val()); } else put(`members/${sid}/${me}`, mine);
+    // 앱을 닫거나 화면을 끄면 바로 '꺼짐'으로 표시되게 한다
+    const mark = ref(db, `live/${sid}/${me}/seen`), off = () => { if (board.find(me)?.consent) set(mark, 1).catch(() => {}); };
+    onValue(ref(db, '.info/connected'), s => { if (s.val()) onDisconnect(mark).set(1).catch(() => {}); }); addEventListener('pagehide', off); document.addEventListener('visibilitychange', () => { const w = board.find(me); if (document.visibilityState === 'hidden') off(); else if (w?.consent) { w.seen = Date.now(); api.lastPos = -Infinity; set(mark, w.seen).catch(() => {}); } });
+    api.arm = () => onDisconnect(mark).set(1).catch(() => {});
     listen(`members/${sid}/${me}`, async v => { const s = v?.state ?? null; if (s === state) return; state = s; if (s === 'ok') { try { await enter(); } catch { state = null; return; } } else { leave(); tree.members = { [sid]: v ? { [me]: v } : {} }; } fresh(); });
     load();
     api.card = own.get('k') ? { key: own.get('k'), post: own.get('p') ?? 'self', name: (own.get('n') ?? '').slice(0, 20) } : null; // 총괄이 미리 등록해 준 사람의 링크

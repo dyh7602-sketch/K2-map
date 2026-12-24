@@ -94,3 +94,5 @@ test('근무지와 포지션 이름을 바꾸면 모든 곳에서 함께 바뀐�
   b.renameSite('main', '가을 행사장'); assert.equal(approval('가을 행사장 다 승인해 줘', b.state.sites, [], site).site.id, 'main'); assert.equal(b.renamePost(post.id, '북문').error, undefined);
   b.movePost('b', { lat: 37.31, lng: 127.4 }); assert.ok(b.remaining(w.id) > 1000); const { place } = b.addPlace('main', '매표소', P[0]); assert.equal(b.state.places.length, 1); b.dropPlace(place.id); assert.equal(b.state.places.length, 0);
 });
+
+test('말 속의 장소 이름', async () => { const { placeAsked: p } = await import('../lib/staff.js'); for (const t of ['배드민턴장 가는 길 알려줘', '배드민턴장 길로 가는 길로 안내해', '배드민턴장으로 안내해 줘', '지금 배드민턴장까지 가장 빠른 길', '배드민턴장 어떻게 가?']) assert.equal(p(t), '배드민턴장', t); assert.equal(p('가는 길 알려줘'), ''); });

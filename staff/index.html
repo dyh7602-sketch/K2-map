@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<title>근무자 맵 체험판</title>
+<title>테들리 세이프 · Tetherly Safe</title>
 <link rel="icon" href="../icon.svg">
 <link rel="manifest" href="staff.webmanifest">
 <link rel="stylesheet" href="../vendor/maplibre-gl.css">
@@ -13,18 +13,22 @@
 <body data-view="tower">
 <header id="top">
   <a id="back" href="../" aria-label="내 주변 지도로 돌아가기" hidden>←</a>
-  <h1>근무자 맵 <small id="mode">체험판 · 모두 가짜예요</small></h1>
+  <h1>테들리 세이프 <small id="mode">연습 화면 · 모두 가짜예요</small></h1>
   <nav aria-label="화면 고르기"><button data-go="tower" aria-pressed="true">상황실</button><button data-go="worker" aria-pressed="false">근무자</button><button data-go="journal" aria-pressed="false">일지</button><button data-go="company" id="goCompany" aria-pressed="false" hidden>총괄등록 <b id="orgCount" hidden></b></button></nav>
 </header>
 <main>
 <section id="tower" aria-label="상황실">
-  <div class="hold"><div class="map" id="towerMap"></div><div class="jump" hidden id="jump"><button id="toMe">내 위치</button><button id="toSite">행사장</button></div><div class="kinds" role="group" aria-label="지도 종류"><button data-kind="flat">일반</button><button data-kind="solid">3D</button><button data-kind="names">장소 이름</button></div></div>
+  <div class="hold"><div class="map" id="towerMap"></div><button id="findOpen" class="pill find">행사장 찾기</button><div class="jump" hidden id="jump"><button id="toMe">내 위치</button><button id="toSite">행사장</button></div><div class="kinds" role="group" aria-label="지도 종류"><button data-kind="flat">일반</button><button data-kind="solid">3D</button><button data-kind="names">장소 이름</button></div></div>
   <label class="pill" id="siteBox"><select id="site" aria-label="근무지 고르기"></select></label>
+  <div id="crew" hidden aria-label="근무자"><p id="crewHead"></p><div id="crewList"></div><div id="crewCall" hidden></div></div>
+  <div id="find" hidden><form id="findForm" autocomplete="off"><input id="findText" maxlength="60" placeholder="예: 킨텍스 1전시장 5홀, 인천 유나이티드" aria-label="행사장 찾기"><button type="button" id="findSay">말하기</button><button>찾기</button><button type="button" id="findClose" aria-label="닫기">✕</button></form><p id="findMsg" role="status"></p><div id="findList"></div></div>
   <div id="urgent" role="alert" hidden></div>
   <div id="askCard" role="alert" hidden></div>
   <button id="placing" hidden></button>
   <aside id="panel">
     <div id="duo"><button id="toAll"><b>전체에게 말하기</b><small>근무자 모두에게 말풍선</small></button><button id="toLog"><b>기록만 하기</b><small>근무자에게 안 가요</small></button></div>
+    <div id="waitCard" role="status" hidden></div>
+    <div id="bossCard" hidden></div>
     <form id="duoForm" hidden autocomplete="off"><p></p><input maxlength="300" aria-label="할 말"><div><button type="button">취소</button><button>보내기</button></div></form>
     <p id="duoDone" role="status" hidden></p>
     <div class="tabs" role="tablist"><button data-tab="people" aria-pressed="true">근무자</button><button data-tab="talk" aria-pressed="false">메시지 <b id="openCount" hidden></b></button><button data-tab="notice" aria-pressed="false">지시</button><button data-tab="gate" aria-pressed="false">승인 <b id="askCount" hidden></b></button><button data-tab="place" aria-pressed="false">근무지</button></div>
@@ -35,12 +39,12 @@
       <div id="setup" hidden><b>새 행사장을 만들어요</b><label>행사장 이름 <input id="uName" maxlength="40" placeholder="예: 가을 도자기 축제"></label><button type="button" class="main" id="uGo">이름 정하기</button></div>
       <form id="spotForm" autocomplete="off">
         <h3><span id="spotSite"></span>에 포지션 넣기</h3><p class="hint">행사장을 걸어 다니며 그 자리에서 넣거나, 지도를 눌러 찍으세요.</p>
-        <label>포지션 이름 <input id="pName" maxlength="20" placeholder="예: 입구"></label>
+        <div id="gates"></div><label>포지션 이름 <input id="pName" maxlength="20" placeholder="예: 입구"></label>
         <label>여기 설 근무자 이름 (없어도 돼요) <input id="pWho" maxlength="20" placeholder="예: 가온"></label>
         <div class="pair"><button type="button" id="spotMe">지금 내가 서 있는 곳에</button><button class="tap">지도에서 누르기</button></div><p class="err" id="pError" role="alert"></p>
       </form>
       <form id="nameForm" autocomplete="off"><div id="hereBox"><button type="button" id="siteHere">이 근무지를 내가 있는 곳으로 옮기기</button><p class="hint">지도와 포지션이 지금 내 위치 둘레로 함께 옮겨져요. 그다음 이름과 자리를 고치세요.</p></div><h3>이름 고치기</h3><p class="hint">바꾸면 지도, 근무자, 지시, 승인, 일지에 함께 바뀌어요.</p><div id="nameList"></div><p class="err" id="nError" role="status"></p><button type="button" id="dropAll">포지션 모두 지우고 새로 넣기</button></form>
-      <form id="placeForm" autocomplete="off"><h3>지도에 장소 이름 넣기</h3><label>장소 이름 <input id="xName" maxlength="30" placeholder="예: 매표소, 주유소, 가게 이름"></label><button class="main">지도에서 자리 누르기</button><p class="err" id="xError" role="alert"></p><div id="placeList"></div></form>
+      <form id="placeForm" autocomplete="off"><h3>지도에 장소 이름 넣기</h3><label for="xName">장소 이름</label><div class="nameRow"><input id="xName" maxlength="30" placeholder="예: 매표소, 주유소"><button type="button" class="reg" id="xReg">등록</button></div><p class="hint">등록을 누르면 지금 내가 있는 곳에 들어가요.</p><button class="main">지도에서 자리 누르기</button><p class="err" id="xError" role="alert"></p><div id="placeList"></div></form>
       <div id="eraseBox" hidden><button type="button" id="erase">이 근무지와 모든 기록 지우기</button><button type="button" id="finish" hidden>사용 끝내기 · 모든 자료 지우고 나가기</button></div>
       <form id="siteForm" autocomplete="off">
         <h3>새 근무지 만들기</h3>
@@ -53,9 +57,10 @@
     <div id="gate" hidden>
     <div id="linkBox" hidden></div>
     <div id="asks"></div>
+    <button type="button" class="share" id="recheck" hidden>나갔다 들어오면 다시 허락받기</button>
     <form id="add" autocomplete="off">
       <h3 id="addTitle">내가 직접 등록하기</h3><p class="hint" id="addHint" hidden>등록하면 그 사람만의 링크가 생겨요. 그 링크를 열면 따로 허가하지 않아도 바로 들어와요. 상황실 앱이 켜져 있어야 해요.</p>
-      <label>이름 <input id="fName" maxlength="20" required></label>
+      <p class="hint">이름 앞에 <b>순찰</b>을 붙이면(예: 순찰 홍길동) 긴급 때 가까운 순서로 3명에게 자동으로 출동을 알려요.</p><label>이름 <input id="fName" maxlength="20" required></label>
       <label>전화번호 <input id="fPhone" type="tel" inputmode="tel" placeholder="010-0000-0000"></label>
       <label>포지션 <select id="fPost"></select></label>
       <button class="main">등록하고 링크 만들기</button>
@@ -63,14 +68,14 @@
       <div id="roster"></div>
       <p id="fError" role="alert"></p>
       <div id="invite" hidden></div>
-      <p class="hint" id="addDemo">체험판이라 이 화면에만 남고 어디에도 저장되지 않아요. 진짜 이름과 번호는 넣지 마세요.</p>
+      <p class="hint" id="addDemo">연습 화면이라 이 화면에만 남고 어디에도 저장되지 않아요. 진짜 이름과 번호는 넣지 마세요.</p>
     </form>
     </div>
   </aside>
 </section>
 <section id="worker" aria-label="근무자 휴대폰">
   <div class="hold"><div class="map" id="workerMap"></div><div class="kinds" role="group" aria-label="지도 종류"><button data-kind="flat">일반</button><button data-kind="solid">3D</button><button data-kind="names">장소 이름</button></div></div>
-  <label class="pill" id="whoBox">체험 <select id="who" aria-label="어느 근무자 휴대폰인지 고르기"></select></label>
+  <label class="pill" id="whoBox">연습 <select id="who" aria-label="어느 근무자 휴대폰인지 고르기"></select></label>
   <button id="exit">나가기</button>
   <p id="where" role="status"></p>
   <button id="allMap" aria-pressed="false" hidden>전체 맵 보기</button>
@@ -89,13 +94,13 @@
     <p class="off">지금부터 내 위치는 확인되지 않아요</p>
     <ul><li>상황실과 동료의 지도에서 내 이름이 사라졌어요.</li><li>오늘 이동 경로도 지웠어요.</li><li>내가 보낸 메시지와 사진은 업무 기록으로 남아요.</li></ul>
     <p class="hint">다시 들어오려면 받은 링크를 누르고 [동의하고 근무 시작]을 누르세요.</p>
-    <button class="main" id="again">링크를 다시 누른 것처럼 들어가 보기 (체험)</button>
+    <button class="main" id="again">링크를 다시 누른 것처럼 들어가 보기 (연습)</button>
   </div>
   <div id="wait" class="sheet" role="status" hidden><h2></h2><p></p></div>
   <div id="consent">
     <h2 id="cName"></h2>
     <p>근무하는 동안 상황실에서 내 위치를 볼 수 있어요.</p><p id="cLive" hidden>이 정보는 구글 Firebase의 싱가포르 서버에 보관돼요. 위치는 가장 최근 것 하나만 남고, 쉬거나 나가면 지워져요.</p>
-    <ul><li><b>모으는 것</b> 위치, 이동 경로, 남긴 메시지·사진·영상</li><li><b>쓰는 곳</b> 배치, 교대, 안전 확인, 업무 일지</li><li><b>보는 사람</b> 상황실과 총괄 팀장이 지정한 근무자</li><li><b>언제</b> [근무 시작]을 누른 뒤부터 [나가기]를 누를 때까지</li><li><b>지우는 때</b> <span id="cKeep">이동 경로는 그날 근무가 끝나면, 나머지는 행사가 끝나고 7일 뒤. 업무 일지에 옮긴 내용은 일지와 함께 보관</span></li></ul>
+    <ul><li><b>모으는 것</b> 위치, 이동 경로, 남긴 메시지·사진·영상</li><li><b>쓰는 곳</b> 배치, 교대, 안전 확인, 업무 일지</li><li><b>보는 사람</b> 상황실과 총괄 팀장이 지정한 근무자. 내가 긴급을 알리면 가까운 순찰 근무자 3명까지</li><li><b>언제</b> [근무 시작]을 누른 뒤부터 [나가기]를 누를 때까지</li><li><b>지우는 때</b> <span id="cKeep">이동 경로는 그날 근무가 끝나면, 나머지는 행사가 끝나고 7일 뒤. 업무 일지에 옮긴 내용은 일지와 함께 보관</span></li></ul>
     <p>동의하지 않아도 되고, 언제든 거둘 수 있어요.</p>
     <button class="main" id="agree">동의하고 근무 시작</button>
   </div>
@@ -104,16 +109,25 @@
     <div id="guideCard" role="status" hidden></div>
     <div id="orders"></div>
     <div id="inbox" role="status" hidden></div>
-    <button id="mic"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span id="micText">눌러서 말하기</span></button>
-    <button id="shoot"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg>사진·영상 보내기</button><input id="shot" type="file" accept="image/*,video/*" hidden>
-    <p id="heard" role="status"></p>
+
+
+
+    <div id="more" hidden>
     <div id="quick"></div>
     <form id="type"><input id="typed" maxlength="200" placeholder="글로 적어도 돼요" aria-label="메시지 적기"><button>보내기</button></form>
     <label id="goBox">가는 길 찾기 <select id="dest"></select></label>
     <div class="pair"><button id="spotOpen">내 포지션 등록·옮기기</button><button id="nameOpen">장소 이름 넣기</button></div>
-    <form id="mySpot" hidden autocomplete="off"><label id="mPickBox">있는 포지션으로 옮기기 <select id="mPick"></select></label><label><span id="mLabel"></span> <input id="mName" maxlength="20"></label><button type="button" id="mSay">말로 넣기</button><div class="acts"><button>지금 서 있는 곳에</button><button type="button" id="mTap">지도에서 고르기</button></div><p class="err" id="mError" role="alert"></p></form>
+    <form id="mySpot" hidden autocomplete="off"><button type="button" class="shut" id="mShut">✕ 닫기</button><label id="mPickBox">있는 포지션으로 옮기기 <select id="mPick"></select></label><label for="mName"><span id="mLabel"></span></label><div class="nameRow"><input id="mName" maxlength="20"><button class="reg">등록</button></div><p class="hint">등록을 누르면 지금 서 있는 곳에 들어가요.</p><div class="acts"><button type="button" id="mSay">말로 넣기</button><button type="button" id="mTap">지도에서 고르기</button></div><p class="err" id="mError" role="alert"></p></form>
     <button id="fix">내 자리가 틀리면 지도에서 바로잡기</button>
-    <div class="row"><button id="rest">잠시 쉬기</button><button id="danger">긴급</button></div>
+    <div class="row"><button id="rest">잠시 쉬기</button></div>
+    </div>
+    <p id="heard" role="status"></p>
+    <div id="shotMenu" hidden><button data-pick="camPhoto">사진 찍기</button><button data-pick="camVideo">영상 찍기</button><button data-pick="shot">앨범에서 고르기</button></div>
+    <div id="bar">
+    <button id="mic"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span id="micText">말하기</span></button>
+    <button id="shoot" aria-label="사진·영상 보내기"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg><span>사진</span></button><input id="shot" type="file" accept="image/*,video/*" hidden><input id="camPhoto" type="file" accept="image/*" capture="environment" hidden><input id="camVideo" type="file" accept="video/*" capture="environment" hidden>
+    <button id="moreOpen" aria-expanded="false">더보기</button><button id="danger">긴급</button>
+    </div>
   </div>
 </section>
 <dialog id="media" aria-label="사진·영상 보기"><p><b></b><button>닫기</button></p><div></div></dialog>
@@ -146,11 +160,12 @@
   <p class="hint">워드(.docx)와 엑셀(.xlsx)을 쓸 수 있어요. “지시사항”, “특이사항” 같은 제목 칸을 찾아 옆이나 아래 빈칸에 넣어요. 한글(.hwp)은 한글 프로그램에서 워드 파일로 저장해 올려 주세요. 양식은 이 휴대폰에만 남아요.</p>
   <button type="button" id="jDrop" hidden>이 양식 지우기</button>
   <button class="main">업무 일지 파일로 저장</button>
-  <div class="acts"><button type="button" id="jAgain">처음부터 다시 추리기</button><button type="button" id="jDemo">체험: 가짜 하루 넣기</button></div>
+  <div class="acts"><button type="button" id="jAgain">처음부터 다시 추리기</button><button type="button" id="jDemo">연습: 가짜 하루 넣기</button></div>
   <p class="err" id="jMsg" role="status"></p>
 </form></section>
 <dialog id="bye"><h2>나갈까요?</h2><p>나가면 근무가 끝나고, 그때부터 내 위치가 확인되지 않아요.</p><button class="main" id="byeYes">나가기</button><button id="byeNo">계속 근무하기</button></dialog>
 <div id="login" hidden></div>
+<p id="bareTip" role="status" hidden>지도를 두 번 누르면 단추가 다시 나와요</p>
 </main>
 <script src="../vendor/maplibre-gl.js"></script>
 <script type="module" src="staff.js"></script>
