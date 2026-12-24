@@ -22,7 +22,7 @@ if (!LIVE && !ASK.has('demo')) {
   box.append(b('main', '회사 등록하기', '처음이에요. 사업자등록번호를 넣고 사용 코드를 받을게요', 'live&join'), b('main in', '총괄 로그인', '이미 등록한 회사예요', 'live'), b('plain', '연습해 보기', '가짜 근무자로 눌러 볼게요', 'demo'), Object.assign(document.createElement('p'), { className: 'hint', textContent: '근무자는 총괄에게 받은 링크로 들어오세요.' })); $('login').replaceChildren(box); $('login').hidden = false; document.title = 'ON지기'; const stay = () => { if (!history.state?.stay) history.pushState({ stay: 1 }, ''); }; addEventListener('pointerdown', stay, true); addEventListener('popstate', () => { history.pushState({ stay: 1 }, ''); box.querySelector('.hint').textContent = '여기가 처음 화면이에요. 닫으려면 휴대폰의 홈 단추를 누르세요.'; }); await new Promise(() => {});
 }
 const board = createBoard(LIVE ? { event: '', posts: [], unique: true } : { event: '이천 도자기 축제 행사장', posts: POSTS }), S = board.state;
-const crew = LIVE ? [] : [['김하늘', 'gate'], ['이바다', 'stage'], ['박구름', 'market'], ['최나무', 'craft'], ['정별', 'parkA'], ['한솔', 'info']].map(([name, post], i) => board.add({ name, phone: `010-0000-000${i + 1}`, post }).worker);
+const crew = LIVE ? [] : [['김하늘', 'gate'], ['이바다', 'stage'], ['박구름', 'market'], ['최나무', 'craft'], ['정별', 'parkA'], ['한솔', 'info'], ['순찰1 강산', 'medic'], ['순찰2 들찬', 'gate'], ['순찰3 미르', 'parkB'], ['순찰4 새론', 'craft']].map(([name, post], i) => board.add({ name, phone: `010-0000-00${String(i < 9 ? i + 1 : i + 11).padStart(2, '0')}`, post }).worker);
 const NOBODY = { id: '', name: '', post: '', site: '', status: 'done', consent: null, pos: null, trail: [], order: null, call: null, inbox: null };
 let live = null, role = 'demo', selected = null, me = crew[0] ?? NOBODY, tab = 'people', now = Date.now(), seeAll = false, quiet = '', folded = null, hearing = null;
 if (!LIVE) board.setViewer(crew[1].id, true);
@@ -77,10 +77,10 @@ let solid = true, names = true; const tilt = () => solid ? 55 : 0;
 const NOMAP = { show() {}, look() {}, draw() {}, center() {}, map: { on() {}, once() {}, easeTo() {}, jumpTo() {}, fitBounds() {}, resize() {}, getCenter: () => at(0, 0) } };
 function makeMap(container, zoom) {
   if (role === (container === 'towerMap' ? 'worker' : 'owner')) return NOMAP;
-  const map = new maplibregl.Map({ container, center: ll(site.center ?? at(0, 10)), zoom, pitch: tilt(), maxPitch: 65, attributionControl: { compact: true }, style: { ...BASE, light: { anchor: 'viewport', position: [1.4, 210, 35], intensity: .38 }, sources: { ...BASE.sources, shops: { type: 'geojson', data: SHOPS, attribution: 'Places: Meta, Foursquare, Microsoft (Overture Maps)' }, houses: { type: 'geojson', data: HOUSES, attribution: 'Buildings: <a href="https://zenodo.org/records/8174931" target="_blank" rel="noopener">Shi et al.</a> (CC BY 4.0, 단순화함) via <a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps</a>' }, own: { type: 'geojson', data: fc([]) }, trail: { type: 'geojson', data: fc([]) }, way: { type: 'geojson', data: fc([]) }, posts: { type: 'geojson', data: fc([]) } },
+  const map = new maplibregl.Map({ container, center: ll(site.center ?? at(0, 10)), zoom, pitch: tilt(), maxPitch: 65, attributionControl: { compact: true }, style: { ...BASE, light: { anchor: 'viewport', position: [1.4, 210, 35], intensity: .38 }, sources: { ...BASE.sources, shops: { type: 'geojson', data: SHOPS, attribution: 'Places: Meta, Foursquare, Microsoft (Overture Maps)' }, houses: { type: 'geojson', data: HOUSES, attribution: 'Buildings: <a href="https://zenodo.org/records/8174931" target="_blank" rel="noopener">Shi et al.</a> (CC BY 4.0, 단순화함) via <a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps</a>' }, own: { type: 'geojson', data: fc([]) }, trail: { type: 'geojson', data: fc([]) }, way: { type: 'geojson', data: fc([]) }, rescue: { type: 'geojson', data: fc([]) }, posts: { type: 'geojson', data: fc([]) } },
     layers: [...structuredClone(BASE.layers).flatMap(l => l.type === 'fill-extrusion' ? [{ id: 'building-flat', type: 'fill', source: 'openmaptiles', 'source-layer': 'building', minzoom: 14, layout: { visibility: 'none' }, paint: FLAT }, { id: 'houses-flat', type: 'fill', source: 'houses', minzoom: 13, layout: { visibility: 'none' }, paint: FLAT }, l, { id: 'houses', type: 'fill-extrusion', source: 'houses', minzoom: 13, paint: { 'fill-extrusion-color': HOUSE, 'fill-extrusion-height': ['get', 'h'], 'fill-extrusion-opacity': .95, 'fill-extrusion-vertical-gradient': true } }] : [l]), { id: 'shops', type: 'symbol', source: 'shops', minzoom: 14.5, layout: { 'icon-image': ['get', 'icon'], 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Regular'], 'text-size': 13, 'text-anchor': 'top', 'text-offset': [0, .8], 'text-max-width': 8, 'text-optional': true }, paint: { 'text-color': '#7a3e00', 'text-halo-color': '#fff', 'text-halo-width': 1.8 } },
       { id: 'cover', type: 'background', layout: { visibility: 'none' }, paint: { 'background-color': '#e9edf4' } },
-      { id: 'trail', type: 'line', source: 'trail', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#c2410c', 'line-width': 5, 'line-opacity': .75 } }, { id: 'way', type: 'line', source: 'way', layout: { 'line-cap': 'round' }, paint: { 'line-color': '#1d4ed8', 'line-width': 5, 'line-dasharray': [.2, 2] } },
+      { id: 'trail', type: 'line', source: 'trail', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#c2410c', 'line-width': 5, 'line-opacity': .75 } }, { id: 'rescueEdge', type: 'line', source: 'rescue', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#fff', 'line-width': 9, 'line-opacity': .9 } }, { id: 'rescue', type: 'line', source: 'rescue', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#b42318', 'line-width': 5 } }, { id: 'way', type: 'line', source: 'way', layout: { 'line-cap': 'round' }, paint: { 'line-color': '#1d4ed8', 'line-width': 5, 'line-dasharray': [.2, 2] } },
       { id: 'own', type: 'symbol', source: 'own', layout: { 'icon-image': 'shop', 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Bold'], 'text-size': 13, 'text-anchor': 'top', 'text-offset': [0, .8], 'text-allow-overlap': true, 'icon-allow-overlap': true }, paint: { 'text-color': '#0b5a38', 'text-halo-color': '#fff', 'text-halo-width': 2 } },
       { id: 'spots', type: 'circle', source: 'posts', paint: { 'circle-radius': 5, 'circle-color': '#fff', 'circle-stroke-width': 3, 'circle-stroke-color': '#3b4256' } },
       { id: 'posts', type: 'symbol', source: 'posts', layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Bold'], 'text-size': 13, 'text-offset': [0, .9], 'text-anchor': 'top', 'text-allow-overlap': true }, paint: { 'text-color': '#3b4256', 'text-halo-color': '#fff', 'text-halo-width': 2 } }] }, localIdeographFontFamily: '"Apple SD Gothic Neo","Noto Sans KR",sans-serif' });
@@ -124,6 +124,7 @@ function makeMap(container, zoom) {
     }
     map.getSource('trail')?.setData(fc(trailOf.filter(w => w.trail.length > 1).map(w => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: w.trail.map(ll) } }))));
     map.getSource('way')?.setData(fc(way ? [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: way.map(ll) } }] : []));
+    map.getSource('rescue')?.setData(fc(container === 'towerMap' ? [...rescue.values()].filter(q => q.line?.length > 1 && q.to === 'go' && list.some(w => w.id === q.id)).map(q => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: q.line.map(ll) } })) : []));
   } };
 }
 const T = makeMap('towerMap', innerWidth < 1000 ? 15.3 : 16), M = makeMap('workerMap', 16);
@@ -173,6 +174,7 @@ function speakBox(hint, done, kind) {
 function be(w) {
   if (rec) rec.abort(); if (w !== me) stopGuide(); me = w; joining = seeAll = fixing = false; $('heard').textContent = ''; focusMe();
   if (w.status === 'moving' && w.order) { walks.delete(w.id); startGuide({ post: board.post(w.order.to) }, true); }
+  const q = rescue.get(w.id); if (!live && q?.to === 'go' && !q.there && w.call?.spot) { startGuide({ spot: w.call.spot }, !!w.call.done, w.call.id); } // 출동 중이던 순찰의 휴대폰에는 길 안내가 떠 있다
 }
 const focusMe = () => { const x = siteOf(me.site), spot = me.pos ?? board.post(me.post); if (x.kind === 'indoor') M.center(x); else M.map.easeTo({ center: ll(spot?.lat != null ? spot : x.center ?? at(0, 0)), zoom: 17.2, pitch: tilt(), duration: 0 }); };
 /** 상황실이 보는 근무지를 바꾼다 */
@@ -321,7 +323,7 @@ for (const src of ['shot', 'camPhoto', 'camVideo'].map($)) src.onchange = async 
   const m = board.share(who.id, media, $('typed').value, Date.now()); if (!m) return; $('typed').value = ''; $('heard').textContent = media.clip ? '상황실에 영상의 한 장면을 사진으로 보냈어요' : `상황실에 ${media.type === 'video' ? '영상' : '사진'}을 보냈어요`; if (!m.urgent) chime(); render();
 };
 /** 긴급 해결: 출동한 순찰에게도 알리고 길 표시를 지운다 */
-function solve(m) { const t = Date.now(); board.recall(m.id, t); board.resolve(m.id, t); if (bossWay?.for === m.id) bossWay = null; render(); }
+function solve(m) { const t = Date.now(); for (const w of board.recall(m.id, t)) { const q = rescue.get(w.id); if (!q) continue; if (live) { rescue.delete(w.id); continue; } if (w === me) stopGuide(); q.to = 'back'; const p = board.post(w.post); q.way = [...(q.line ?? []).slice().reverse().filter(x => distance(x, p) < distance(w.pos, p) + 5), { lat: p.lat, lng: p.lng }]; later(2000, () => { if (w.call?.over) { w.call.done = w.call.heard = true; board.say(w.id, '네, 자리로 돌아갑니다', Date.now()); fade(w); } }); } board.resolve(m.id, t); if (bossWay?.for === m.id) bossWay = null; render(); }
 /** 총괄이 있는 곳에서 그 근무자까지 빠른 길 */
 let bossWay = null;
 async function wayFromMe(w, m = null) {
@@ -357,11 +359,27 @@ function drawWait() {
   setKids($('waitCard'), [h('b', { textContent: `답 안 한 사람 ${left.length}명: ${names.slice(0, 6).join(', ')}${names.length > 6 ? ` 외 ${names.length - 6}명` : ''}` }), h('button', { textContent: '다시 부르기', onclick: () => { for (const w of unanswered().left) w.call = { ...w.call, at: Date.now() }; if (left.includes(me)) ring(); duoDone(`${left.length}명을 다시 불렀어요`); render(); } }), h('button', { ariaLabel: '숨기기', textContent: '✕', onclick: () => { waitOff = n.id; render(); } })]);
 }
 /** 순찰 자동 출동(총괄 화면에서 한 번만) */
-const sentTeams = new Map();
+const sentTeams = new Map(), rescue = new Map(); // rescue: 출동한 순찰 → 가는 길
 function patrol() {
   const u = board.emergency(); if (!u || role === 'worker' || sentTeams.has(u.id) || Date.now() - u.at > 6e5) return; if (live) { const x = board.find(u.worker)?.site, turn = live.turn(x); if (turn && Date.now() - u.at < turn * 7000) return; } /* 총괄이 여럿이면 한 사람만 출동을 보낸다 */ const team = board.dispatch(u.id, Date.now()); sentTeams.set(u.id, team.map(x => `${x.w.name} ${distanceText(x.d)}`)); if (!team.length) return;
-  $('urgent').dataset.sig = ''; duoDone(`가까운 순찰 ${team.length}명에게 출동을 알렸어요: ${team.map(x => x.w.name).join(', ')}`, 12000); if (!live) for (const { w } of team) later(2500, () => { if (!w.call?.spot) return; w.call.done = w.call.heard = true; board.say(w.id, '네, 출동합니다', Date.now()); fade(w); });
+  $('urgent').dataset.sig = ''; duoDone(`가까운 순찰 ${team.length}명에게 가는 길을 보냈어요: ${team.map(x => x.w.name).join(', ')}`, 6000);
+  for (const { w } of team) {
+    const spot = w.call.spot, q = { id: w.id, to: 'go', at: w.call.at, spot, line: null, way: null }; rescue.set(w.id, q);
+    // 저마다 자기 자리에서 가장 가까운 길
+    (async () => { let pts = null; if (siteOf(w.site).kind === 'indoor') pts = indoorWay(siteOf(w.site), { ...w.pos, f: board.floorOf(w.id) }, spot).line; else { try { pts = (await footWay(w.pos, spot))?.points; } catch { /* 곧은 방향으로 */ } } if (rescue.get(w.id) !== q || q.to !== 'go') return; q.line = [{ ...w.pos }, ...(pts ?? []), { lat: spot.lat, lng: spot.lng }]; q.way = q.line.slice(1); render(); })();
+    if (live) continue; if (w === me) { ring(); startGuide({ spot }, false, w.call.id); continue; } // 지금 보고 있는 근무자가 순찰이면 직접 눌러 본다
+    later(2500, () => { if (!w.call?.spot || w === me) return; w.call.done = w.call.heard = true; board.say(w.id, '네, 출동합니다', Date.now()); fade(w); });
+  }
 }
+/** 출동한 순찰이 어디까지 왔는지 */
+function drawRescue() {
+  for (const [id, q] of rescue) { const w = board.find(id); if (!w || live && !w.call?.spot) rescue.delete(id); } const go = [...rescue.values()].filter(q => q.to === 'go' && board.find(q.id)); $('rescueCard').hidden = !go.length || !!placing; if (!go.length) return;
+  const all = go.every(q => q.there || board.find(q.id).pos && distance(board.find(q.id).pos, q.spot) < 15);
+  setKids($('rescueCard'), [h('b', { textContent: all ? `순찰 ${go.length}명 모두 ${go[0].spot.name}에게 도착했어요` : `순찰 ${go.length}명이 ${go[0].spot.name}에게 가고 있어요` }), h('div', {}, ...go.map(q => { const w = board.find(q.id), rest = w.pos ? distance(w.pos, q.spot) : null, near = q.there || rest !== null && rest < 15, ahead = q.line && rest !== null ? Math.max(rest, leftOn(q.line, w.pos)) : rest; return h('button', { type: 'button', onclick: () => { selected = w.id; if (!live) { be(w); go2(w); return; } if (w.pos && site.kind !== 'indoor') T.map.easeTo({ center: ll(w.pos), zoom: 17 }); render(); } }, h('span', { textContent: w.name }), h('span', { textContent: near ? '도착' : ahead === null ? '위치 확인 안 됨' : `${distanceText(ahead)} · ${walkText(ahead).replace('걸어서 ', '')}` })); })), ...(live ? [] : [h('small', { textContent: '이름을 누르면 그 순찰의 휴대폰이 보여요.' })])]);
+}
+/** 길 위에서 남은 거리: 가장 가까운 꺾이는 곳부터 끝까지 */
+function leftOn(line, pos) { let best = 0, near = Infinity; line.forEach((p, i) => { const d = distance(p, pos); if (d <= near) { near = d; best = i; } }); let sum = near; for (let i = best + 1; i < line.length; i++) sum += distance(line[i - 1], line[i]); return sum; }
+const go2 = () => { go('worker'); render(); };
 function answers(m) {
   const w = board.find(m.worker), say = text => h('button', { textContent: text, onclick: () => { board.reply(m.id, text, Date.now()); if (w === me) chime(); render(); } }), box = h('div', { className: 'acts' }, h('button', { textContent: '지도에서 보기', onclick: () => { if (m.urgent) { folded = quiet = m.id; wayFromMe(w, m); } // 지도를 가리지 않게 작게 접고 사이렌을 멈춘다
     if (small()) openPanel(false); if (w.site !== site.id) setSite(siteOf(w.site)); selected = w.id; if (w.pos) T.map.easeTo({ center: ll(w.pos), zoom: site.kind === 'indoor' ? 18.5 : 16.4 }); render(); } }));
@@ -403,7 +421,7 @@ function render() {
   $('siteName').textContent = `${site.name} ▾`; drawSites();
   if ([...$('site').options].map(o => o.text).join('/') !== S.sites.map(x => x.name).join('/')) $('site').replaceChildren(...S.sites.map(x => new Option(x.name, x.id))); if (document.activeElement !== $('site')) $('site').value = site.id; $('spotSite').textContent = site.name;
   const open = S.log.filter(m => m.open && board.find(m.worker).site === site.id).length; $('openCount').hidden = !open; $('openCount').textContent = open;
-  drawMany(); if (live && !live.canMake) $('siteForm').hidden = $('newSite').hidden = $('newBox').hidden = true; patrol(); drawCast(); drawBossCard(); drawWait(); drawCrew(); document.body.style.setProperty('--panel', `${$('panel').offsetHeight}px`); const u = board.emergency(); $('urgent').hidden = !u;
+  drawMany(); drawRescue(); if (live && !live.canMake) $('siteForm').hidden = $('newSite').hidden = $('newBox').hidden = true; patrol(); drawCast(); drawBossCard(); drawWait(); drawCrew(); document.body.style.setProperty('--panel', `${$('panel').offsetHeight}px`); const u = board.emergency(); $('urgent').hidden = !u;
   if (u) { const w = board.find(u.worker), tiny = folded === u.id, sig = `${u.id}${!!u.reply}${tiny}`; $('urgent').classList.toggle('tiny', tiny); if ($('urgent').dataset.sig !== sig) { $('urgent').dataset.sig = sig; if (tiny) $('urgent').replaceChildren(h('button', { className: 'unfold', textContent: `긴급 · ${w.name}`, ariaLabel: '긴급 알림 펼치기', onclick: () => { folded = null; render(); } }), h('button', { className: 'fixed', textContent: '해결됨', onclick: () => solve(u) })); else $('urgent').replaceChildren(h('button', { className: 'fold', ariaLabel: '작게 접기', textContent: '－', onclick: () => { folded = u.id; quiet = u.id; render(); } }), h('b', { textContent: `긴급 · ${w.name} (${w.site === site.id ? '' : siteOf(w.site).name + ' '}${postName(w.post)})` }), h('span', { textContent: u.reply ? `${u.text} → ${u.reply.text}` : u.text }), ...(sentTeams.get(u.id)?.length ? [h('small', { textContent: `순찰 출동: ${sentTeams.get(u.id).join(', ')}` })] : []), answers(u)); } } else delete $('urgent').dataset.sig;
   let a = askId && board.find(askId); if (a && a.status !== 'waiting') a = askId = null; /* 다른 총괄이 먼저 처리했다 */ $('askCard').hidden = !a || !!u; $('placing').hidden = !placing; if (placing) $('placing').textContent = placing.pin ? '포지션을 넣을 자리를 누르세요 · 취소' : placing.fit ? '지금 서 있는 곳을 도면에서 누르세요 · 취소' : `지도에서 “${placing.name}” ${placing.move ? '새 ' : ''}자리를 누르세요 · 취소`;
   if (a && $('askCard').dataset.id !== a.id) { $('askCard').dataset.id = a.id; $('askCard').replaceChildren(h('b', { textContent: `${siteOf(a.site).name}에서 ${a.name}님이 사용하려고 해요. 허가할까요?` }), h('span', { textContent: `포지션 ${postName(a.post)}` }), h('div', { className: 'acts' }, h('button', { className: 'main', textContent: '허가', onclick: () => allow(a) }), h('button', { textContent: '거절', onclick: () => { board.refuse(a.id); askId = null; render(); } }), h('button', { textContent: '나중에', onclick: () => { askId = null; render(); } }))); }
@@ -467,7 +485,7 @@ function siren(m) {
   wailFor = m?.id ?? null; if (!m) return;
   const w = board.find(m.worker), horn = () => { if (rec) return; tone([[740, .22], [988, .22], [740, .22], [988, .22], [740, .22], [988, .3]], .5, 'square'); navigator.vibrate?.([300, 120, 300, 120, 300]); };
   const cycle = () => { horn(); wail = [setTimeout(horn, 1600), setTimeout(() => !rec && speakOut(`긴급. ${postName(w.post)}, ${w.name}. ${m.text}`), 3200), setTimeout(cycle, 9000)]; };
-  cycle(); if (w.pos && w.site === site.id) T.map.easeTo({ center: ll(w.pos), offset: [0, small() ? 90 : 60] });
+  cycle(); if (w.pos && w.site === site.id) T.map.easeTo({ center: ll(w.pos), zoom: Math.max(T.map.getZoom(), 16.6), offset: [0, small() ? 20 : 40] });
 }
 const stopVoice = () => window.speechSynthesis?.cancel();
 function speakOut(text) { if (!window.speechSynthesis) return; stopVoice(); speechSynthesis.speak(Object.assign(new SpeechSynthesisUtterance(text), { lang: 'ko-KR', rate: 1.05 })); }
@@ -499,7 +517,7 @@ function step(pos, queue, d) { while (d > 0 && queue.length) { const m = distanc
 function guideTick(t) {
   const g = guide; if (!g?.walking || !g.route || !me.pos) return live ? null : board.move(me.id, me.pos, t);
   if (!live) board.move(me.id, step(me.pos, g.queue, siteOf(me.site).kind === 'indoor' ? 1.2 : 2.5), t); const r = g.run.move(me.pos);
-  if (!g.straight || r.arrived) for (const c of r.cues) { g.line = cueText(c, g.name); speakOut(g.line); } if (r.arrived) { if (!live) board.move(me.id, step(me.pos, g.queue, 99), t); g.walking = false; later(5000, () => { if (guide === g) guide = null; }); } else g.title = `${g.name}까지 ${distanceText(r.left)}`;
+  if (!g.straight || r.arrived) for (const c of r.cues) { g.line = cueText(c, g.name); speakOut(g.line); } if (r.arrived) { if (!live) board.move(me.id, step(me.pos, g.queue, 99), t); g.walking = false; const q = rescue.get(me.id); if (!live && g.sos && q?.to === 'go') { q.there = true; board.say(me.id, '현장에 도착했습니다', t); fade(me); } later(5000, () => { if (guide === g) guide = null; }); } else g.title = `${g.name}까지 ${distanceText(r.left)}`;
 }
 /** 등록하지 않은 장소: 우리가 넣은 이름 → 지도에 보이는 가게·시설 → 공개 지도 검색(내 둘레 10km) 차례로 가장 가까운 곳 */
 async function findWay(q) {
@@ -952,9 +970,11 @@ if (!live) setInterval(() => {
     if (!w.pos) continue; const indoor = siteOf(w.site).kind === 'indoor';
     if (w === me) guideTick(t);
     else if (w.status === 'moving' && w.order) { const to = board.post(w.order.to); if (!walks.has(w.id)) walks.set(w.id, indoor ? indoorWay(siteOf(w.site), w.pos, to).line.slice(1) : [to]); const q = walks.get(w.id); board.move(w.id, step(w.pos, q, indoor ? 2.5 : 7), t); if (!q.length) { walks.delete(w.id); board.arrive(w.id); board.say(w.id, '도착했습니다', t); fade(w); } }
+    else if (rescue.has(w.id)) { const q = rescue.get(w.id); if (q.to === 'go' && (q.there || !q.way || !w.call?.done)) board.move(w.id, w.pos, t); else { board.move(w.id, step(w.pos, q.way, indoor ? 2 : 5), t); if (!q.way.length) { if (q.to === 'back') rescue.delete(w.id); else { q.there = true; board.say(w.id, '현장에 도착했습니다', t); fade(w); } } } }
     else { walks.delete(w.id); const p = board.post(w.post), a = t / 9000 + w.name.charCodeAt(0), k = indoor ? .25 : 1; board.move(w.id, { lat: p.lat + 5e-5 * k * Math.sin(a), lng: p.lng + 9e-5 * k * Math.cos(a * 1.3) }, t); }
   }
   render();
 }, 500);
+$('drill').hidden = LIVE; $('drill').onclick = () => { if (board.emergency()) return duoDone('지금 긴급이 울리고 있어요. [해결됨]을 누른 뒤 다시 해 보세요.'); if (site.id !== S.sites[0].id) setSite(S.sites[0]); const w = crew[2]; if (!w.pos) return; board.say(w.id, '상황 발생! 지금 도와주세요', Date.now(), true); if (small()) openPanel(false); T.map.easeTo({ center: ll(w.pos), zoom: 16.4, offset: small() ? [0, -90] : [0, 0] }); render(); };
 if (!live) later(3500, () => { board.say(crew[1].id, '나 지금 화장실 가고 싶은데 교대 좀 누가 올 수 있나요?', Date.now()); chime(); });
 T.map.on('load', render); M.map.on('load', render); render();
