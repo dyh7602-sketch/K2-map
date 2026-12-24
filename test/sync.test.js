@@ -41,9 +41,9 @@ test('읽은 그대로면 아무것도 다시 쓰지 않고, 위치는 10초에 
   const W = world(), a = W.join('ua', '가람'); W.readBoss(); W.boss.approve('ua'); W.saveBoss(); a.read(); go(a); W.readBoss(); W.saveBoss(); W.readBoss(); assert.deepEqual(changes(ownerView(W.boss.state, W.db), W.db), {});
   a.b.move('ua', { lat: 37.001, lng: 127 }, 7); const v = workerView(a.b.state, a.me()); assert.deepEqual(changes(v, W.db, { now: 5000, lastPos: 0 }), {}); assert.equal(Object.keys(changes(v, W.db, { now: 10001, lastPos: 0 })).length, 1); a.b.end('ua'); const done = Object.values(changes(workerView(a.b.state, a.me()), W.db, { now: 1, lastPos: 0 }))[0]; assert.equal(done.status, 'done'); assert.equal(done.pos, undefined); assert.equal(done.consent, undefined);
 });
-test('이름을 바꾸면 근무자에게도 바뀌고, 7일이 지난 것은 지울 목록에 든다', () => {
+test('이름을 바꾸면 근무자에게도 바뀌고, 보관 기간(30일)이 지난 것은 지울 목록에 든다', () => {
   const W = world(), a = W.join('ua', '가람'); W.readBoss(); W.boss.approve('ua'); W.boss.renamePost(W.gate.id, '동문'); const { place } = W.boss.addPlace(W.site.id, '매표소', { lat: 37, lng: 127 }); W.saveBoss(); a.read(); assert.equal(a.b.post(W.gate.id).name, '동문'); assert.equal(a.b.state.places.length, 1); W.boss.dropPlace(place.id); W.saveBoss(); a.read(); assert.equal(a.b.state.places.length, 0);
-  go(a); const m = a.b.say('ua', '생수가 부족해요', 20); a.save(); assert.equal(Object.keys(stale(W.db, 20 + 6 * 864e5)).length, 0); assert.ok(`log/${W.site.id}/${m.id}` in stale(W.db, 21 + 7 * 864e5));
+  go(a); const m = a.b.say('ua', '생수가 부족해요', 20); a.save(); assert.equal(Object.keys(stale(W.db, 20 + 29 * 864e5)).length, 0); assert.ok(`log/${W.site.id}/${m.id}` in stale(W.db, 21 + 30 * 864e5));
 });
 test('긴급은 다른 말을 해도 동료에게 계속 보이고, 해결하면 모두에게서 사라진다', () => {
   const W = world(), a = W.join('ua', '가람'), c = W.join('uc', '나래'); W.readBoss(); W.boss.approveAll(W.site.id); W.boss.setViewer('uc', true); W.saveBoss(); for (const x of [a, c]) { x.read(); go(x); } const u = a.b.say('ua', '상황 발생', 50); a.b.say('ua', '네, 알겠습니다', 51); a.save(); c.read(); assert.equal(c.b.emergency('ua').id, u.id);
