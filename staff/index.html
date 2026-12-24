@@ -56,7 +56,7 @@
     <div id="talk" hidden></div>
     <div id="notice" hidden></div>
     <div id="place" hidden>
-      <h3>등록한 행사장</h3><div id="siteRows"></div>
+      <button type="button" class="appIn wide">바탕화면에 앱 설치하기</button><h3>등록한 행사장</h3><div id="siteRows"></div>
       <div id="dutyBox"><h3>근무 시작 시간</h3><p class="hint">하나만 넣으면 모두 그 시간에 시작해요. 5분 전까지 포지션 30미터 안에 없으면 상황실과 근무자에게 알려요.</p><label class="timeRow"><span>전체</span><input type="time" id="dutyAll"></label><details><summary>포지션마다 따로 정하기</summary><div id="dutyRows"></div></details></div>
       <div id="shiftBox"></div>
       <div id="docBox"><h3>행사 서류</h3><p class="hint">안전 계획서나 행사 안내를 올리면 온이가 읽고 답해요. 한글(hwp, hwpx), 워드(docx), 엑셀, 글 파일을 읽어요. PDF는 한글이나 워드로 저장해 올려 주세요.</p><div id="docList"></div><label class="filePick">행사 서류 올리기 <input type="file" id="docFile"></label><label class="tickRow"><input type="checkbox" id="docOpen" checked><span>근무자가 물어도 이 서류로 답하기 (끄면 상황실만)</span></label><p class="err" id="docErr" role="alert"></p></div>
@@ -154,7 +154,7 @@
 
 
     <div id="more" hidden>
-    <div class="pair" id="tools"><button type="button" id="askOpen">이용 방법</button><button type="button" id="soundOpen">소리·블루투스</button><button type="button" id="todayOpen">금일 전파사항</button></div>
+    <div class="pair" id="tools"><button type="button" id="askOpen">이용 방법</button><button type="button" id="soundOpen">소리·블루투스</button><button type="button" id="todayOpen">금일 전파사항</button><button type="button" class="appIn">앱 설치</button></div>
     <div id="quick"></div>
     <form id="type"><input id="typed" maxlength="200" placeholder="글로 적어도 돼요" aria-label="메시지 적기"><button>보내기</button></form>
     <label id="goBox">가는 길 찾기 <select id="dest"></select></label>

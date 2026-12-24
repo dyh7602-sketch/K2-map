@@ -43,7 +43,8 @@ export async function start(board, { makePlan, center }) {
   const listen = (path, fn, onStop) => { let stop; const first = new Promise((ok, no) => { let turn = 0; stop = onValue(ref(db, path), s => { const raw = s.val(), now = seal.quick(raw), mine = ++turn; if (now) { fn(now[0]); return ok(); } seal.open(path, raw).then(v => { if (mine === turn) fn(v); ok(); }); }, e => { onStop?.(e); no(e); }); }); first.catch(() => {}); return { first, stop: () => stop() }; };
   const api = { role, sid, uid: null, ready: false, offline: false, trouble: '', onchange: () => {}, lastPos: -Infinity, hold: 0 };
   let dirty = false; const fresh = () => { if (!api.ready || dirty || api.hold) return; dirty = true; queueMicrotask(() => { dirty = false; load(); api.onchange(); }); };
-  const load = () => hydrate(S, tree, { self: role === 'worker' ? api.uid : null, pics, makePlan });
+  const load = () => { hydrate(S, tree, { self: role === 'worker' ? api.uid : null, pics, makePlan }); S.memos = Object.entries(tree.memo ?? {}).flatMap(([site, l]) => Object.entries(l ?? {}).filter(([, m]) => m?.text).map(([id, m]) => ({ id, site, ...m }))); };
+  /** 온이가 함께 기억하는 것 */ api.memo = async (site, id, m) => { await set(ref(db, `memo/${site}/${id}`), await seal.lock(`memo/${site}/${id}`, { ...m, w: api.uid })); }; api.dropMemo = (site, id) => set(ref(db, `memo/${site}/${id}`), null);
   const fail = what => e => { console.warn(what, e?.code ?? e); api.trouble = `${what} 보내지 못했어요. 인터넷을 확인해 주세요.`; };
   onValue(ref(db, '.info/connected'), s => { api.offline = !s.val(); if (!api.offline) api.trouble = ''; api.onchange(); });
   api.picOf = id => pics.get(id)?.url ?? '';
@@ -125,7 +126,7 @@ export async function start(board, { makePlan, center }) {
     const closeOld = async id => { const x = await val(`lobby/${id}`); if (!x || x.e) return; for (const root of ROOTS.filter(r => r !== 'pics')) { const v = await val(`${root}/${id}`); const list = units(root, id, v); if (list.length) await sendAll(Object.fromEntries(list)); } for (const m of Object.keys(await val(`log/${id}`) ?? {})) { const p = await val(`pics/${id}/${m}`).catch(() => null); if (p && !p.e) await send(`pics/${id}/${m}`, p); } };
     // 실시간 영상: 상황실은 켜져 있는 영상을 보기만 한다. 규칙이 예전 것이면 이 기능만 빠진다
     const castOf = {}, castStop = new Map(); api.casts = () => liveCasts(castOf); api.oncast = () => {};
-    const watchCast = id => { if (castStop.has(id)) return; const l = listen(`cast/${id}`, v => { castOf[id] = v; api.oncast(); }, () => { castStop.delete(id); delete castOf[id]; }); castStop.set(id, l); };
+    const memoStop = new Map(), watchCast = id => { if (castStop.has(id)) return; const l = listen(`cast/${id}`, v => { castOf[id] = v; api.oncast(); }, () => { castStop.delete(id); delete castOf[id]; }); castStop.set(id, l); };
     /** 근무자가 보낸 목소리. 1분 반 뒤에 저장소에서 지워지고, 이 휴대폰은 최근 것만 기억한다 */
     /** 근무자가 찍어 보낸 영상 가운데 조각이 다 온 것 */
     api.videosIn = () => Object.entries(castOf).flatMap(([site, people]) => Object.entries(people ?? {}).flatMap(([w, c]) => Object.keys(c?.ans ?? {}).filter(k => k[0] === 'c' && `${c.ans[k]}`[0] === '{').map(k => { const v = glue(c.ans, k.slice(1)); return v && { ...v, id: k.slice(1), w, site }; }).filter(Boolean)));
@@ -137,10 +138,10 @@ export async function start(board, { makePlan, center }) {
     const coStop = new Map(), watchCo = id => { if (!coStop.has(id)) coStop.set(id, listen(`co/${id}`, v => { coList[id] = v ?? null; if (api.ready) api.onchange(); }, () => { coStop.delete(id); delete coList[id]; })); };
     /** 행사장을 없앨 때: 영상 쪽지와 함께 맡은 총괄도 지운다 */
     const dropCasts = async ids => { await dropLive(ids); await Promise.all(ids.filter(id => coStop.has(id)).map(id => update(ref(db), { [`co/${id}`]: null, ...Object.fromEntries(Object.keys(coList[id] ?? {}).map(u => [`coOf/${u}/${id}`, null])) }).catch(() => {}))); };
-    const dropLive = ids => Promise.all(ids.flatMap(id => [set(ref(db, `cast/${id}`), null).catch(() => {}), set(ref(db, `chiefPos/${id}`), null).catch(() => {}), set(ref(db, `files/${id}`), null).catch(() => {})]));
+    const dropLive = ids => Promise.all(ids.flatMap(id => [set(ref(db, `cast/${id}`), null).catch(() => {}), set(ref(db, `chiefPos/${id}`), null).catch(() => {}), set(ref(db, `files/${id}`), null).catch(() => {}), set(ref(db, `memo/${id}`), null).catch(() => {})]));
     const open = new Map(), making = new Set(), PER = ROOTS.filter(r => r !== 'pics');
-    const watch = id => { if (open.has(id)) return open.get(id).first; watchCast(id); watchCo(id); const L = PER.map(r => listen(`${r}/${id}`, v => { put(`${r}/${id}`, v); fresh(); }, e => { console.warn(r, e?.code); if (open.has(id) && !api.leaving) location.reload(); })), first = Promise.all(L.map(l => l.first)); open.set(id, { L, first }); /* 다 받기 전의 반쪽 내용으로 고쳐 쓰지 않는다 */ api.hold++; const done = () => { api.hold--; if (!api.hold && api.ready) api.push(); fresh(); }; first.then(done, done); return first; };
-    const unwatch = id => { const x = open.get(id); open.delete(id); x?.L.forEach(l => l.stop()); castStop.get(id)?.stop(); castStop.delete(id); delete castOf[id]; for (const r of PER) put(`${r}/${id}`, null); };
+    const watch = id => { if (open.has(id)) return open.get(id).first; watchCast(id); watchCo(id); if (!memoStop.has(id)) memoStop.set(id, listen(`memo/${id}`, v => { put(`memo/${id}`, v); fresh(); }, () => memoStop.delete(id))); const L = PER.map(r => listen(`${r}/${id}`, v => { put(`${r}/${id}`, v); fresh(); }, e => { console.warn(r, e?.code); if (open.has(id) && !api.leaving) location.reload(); })), first = Promise.all(L.map(l => l.first)); open.set(id, { L, first }); /* 다 받기 전의 반쪽 내용으로 고쳐 쓰지 않는다 */ api.hold++; const done = () => { api.hold--; if (!api.hold && api.ready) api.push(); fresh(); }; first.then(done, done); return first; };
+    const unwatch = id => { memoStop.get(id)?.stop(); memoStop.delete(id); put(`memo/${id}`, null); const x = open.get(id); open.delete(id); x?.L.forEach(l => l.stop()); castStop.get(id)?.stop(); castStop.delete(id); delete castOf[id]; for (const r of PER) put(`${r}/${id}`, null); };
     const oldRules = e => { console.warn(e?.code ?? e); screen('자물쇠 규칙을 새로 넣어 주세요', api.master ? 'Firebase에 넣은 규칙이 예전 것이에요. 아래를 눌러 규칙을 다시 복사해 붙여 넣고 게시한 뒤 새로고침해 주세요.' : '연결하지 못했어요. 잠시 뒤 다시 해 주세요.', ...(api.master ? [h('a', { className: 'main', href: '../firebase/', textContent: '규칙 넣으러 가기' })] : []), h('button', { className: 'plain', textContent: '새로고침', onclick: () => location.reload() })); return new Promise(() => {}); };
     try {
     let ids = org ? Object.keys(await val(`orgSites/${org}`) ?? {}) : [];
@@ -210,8 +211,8 @@ export async function start(board, { makePlan, center }) {
     try { api.uid = (await new Promise(ok => { const off = onAuthStateChanged(auth, u => { off(); ok(u); }); }) ?? (await signInAnonymously(auth)).user).uid; } catch (e) { screen('연결하지 못했어요', '인터넷을 확인하고 다시 열어 주세요.', h('button', { className: 'main', textContent: '다시 하기', onclick: () => location.reload() })); return new Promise(() => {}); }
     const me = api.uid, inside = {}; let state = null, watching = null;
     /** 허락받은 뒤에 열리는 것들 */
-    const enter = async () => { const L = [[`map/${sid}`], [`members/${sid}`], [`to/${sid}/${me}`], [`notices/${sid}`], [`marks/${sid}`]].map(([p]) => inside[p] ??= listen(p, v => { put(p, v); fresh(); }, () => { delete inside[p]; })); await Promise.all(L.map(l => l.first)); };
-    const leave = () => { for (const k of Object.keys(inside)) { inside[k].stop(); delete inside[k]; } watching?.stop(); watching = null; for (const p of [`map/${sid}`, `to/${sid}/${me}`, `notices/${sid}`, `marks/${sid}`, `live/${sid}`]) put(p, null); };
+    const enter = async () => { const L = [[`map/${sid}`], [`members/${sid}`], [`to/${sid}/${me}`], [`notices/${sid}`], [`marks/${sid}`]].map(([p]) => inside[p] ??= listen(p, v => { put(p, v); fresh(); }, () => { delete inside[p]; })); inside[`memo/${sid}`] ??= listen(`memo/${sid}`, v => { put(`memo/${sid}`, v); fresh(); }, () => { delete inside[`memo/${sid}`]; }); /* 예전 규칙이면 없이 간다 */ await Promise.all(L.map(l => l.first)); };
+    const leave = () => { for (const k of Object.keys(inside)) { inside[k].stop(); delete inside[k]; } watching?.stop(); watching = null; for (const p of [`map/${sid}`, `to/${sid}/${me}`, `notices/${sid}`, `marks/${sid}`, `live/${sid}`, `memo/${sid}`]) put(p, null); };
     { const slot = `onj-s-${sid}`, k = own.get('e') ?? store.get(slot); if (k) { try { await seal.add(sid, un64(k)); store.set(slot, k); } catch { /* 아래에서 알린다 */ } } }
     try { await listen(`lobby/${sid}`, v => { put(`lobby/${sid}`, v); fresh(); }).first; } catch { /* 아래에서 알린다 */ }
     if (!tree.lobby?.[sid]) { screen('이 링크는 쓸 수 없어요', '근무지가 없어졌거나 주소가 잘못됐어요. 총괄 팀장에게 새 링크를 받아 주세요.'); return new Promise(() => {}); }
