@@ -1,5 +1,5 @@
 import { createBoard, phoneText, STATUS, agoText, inviteText, approval, wayTo } from '../lib/staff.js';
-import { formal, build, docx, workDay, isSpecial } from '../lib/journal.js';
+import { formal, build, docx, workDay, clock, isSpecial } from '../lib/journal.js';
 import { fillForm } from '../lib/form.js';
 import { wallGrid, findPath, toRoute } from '../lib/indoor.js';
 import { parseRoute, createGuide, roundMeters, naverUrl } from '../lib/nav.js';
@@ -418,11 +418,20 @@ function fillJoin(id = site.id) { $('jSite').replaceChildren(...S.sites.filter(x
 $('jSite').onchange = () => { fillJoin($('jSite').value); render(); };
 $('join').onsubmit = async e => { e.preventDefault(); if (live) { const name = $('jName').value.trim(), phone = phoneText($('jPhone').value); $('jError').textContent = !name ? '이름을 적어 주세요.' : $('jPhone').value.trim() && !phone ? '전화번호를 010으로 시작하는 번호로 적어 주세요.' : ''; if ($('jError').textContent) return; const b = $('join').querySelector('button'); b.disabled = true; try { await live.ask({ name, phone, post: $('jPost').value }); joining = false; } catch { $('jError').textContent = '신청하지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.'; } b.disabled = false; live.onchange(); return; } const r = board.ask({ name: $('jName').value, phone: '', post: $('jPost').value }, Date.now()); $('jError').textContent = r.error ?? ''; if (r.worker) { $('jName').value = ''; document.activeElement?.blur(); be(r.worker); askId = r.worker.id; ring(); const x = siteOf(r.worker.site); later(900, () => { if (askId === r.worker.id) speakOut(`${x.name}에서 ${r.worker.name}님이 사용 허가를 요청했어요.`); }); } render(); };
 $('dest').onchange = () => { const v = $('dest').value; $('dest').value = ''; $('dest').blur(); if (v) startGuide(v[0] === 'p' ? { post: board.post(v.slice(2)) } : { worker: board.find(v.slice(2)) }); };
-/** 근무자가 자기 포지션을 등록한다. 연결판에서는 총괄 앱이 받아 지도에 올린다 */
-let choosing = null;
-function saveSpot(name, p) { const spot = { name, lat: p.lat, lng: p.lng, at: Date.now() }; choosing = null; $('mySpot').hidden = true; $('mName').value = ''; if (live) { me.spot = spot; $('heard').textContent = `“${name}” 포지션을 보냈어요. 상황실 앱이 켜져 있으면 바로 지도에 나와요.`; } else { board.ownPost(me.id, spot); $('heard').textContent = `내 포지션을 “${name}”(으)로 등록했어요`; } render(); }
-const spotName = () => { const n = $('mName').value.trim(); $('mError').textContent = !n ? '포지션 이름을 적어 주세요.' : ''; return n; };
-$('spotOpen').onclick = () => { $('mySpot').hidden = !$('mySpot').hidden; if (!$('mySpot').hidden) $('mName').focus(); };
+/** 근무자가 직접: 자기 포지션을 등록하거나 옮기고, 건물이나 우리끼리 부르는 장소 이름을 넣는다 */
+let choosing = null, naming = 'post';
+const tell = t => { $('heard').textContent = t; };
+async function saveSpot(name, p) {
+  const spot = { name, lat: p.lat, lng: p.lng, at: Date.now() }; choosing = null; $('mySpot').hidden = true; $('mName').value = '';
+  if (naming === 'place') { const { place } = board.addPlace(me.site, name, p); place.by = me.id; if (!names) { names = true; M.look(); } if (live) { try { await live.mark(place); } catch { board.dropPlace(place.id); render(); return tell('장소 이름을 보내지 못했어요. 인터넷을 확인하고 다시 넣어 주세요.'); } } tell(`지도에 “${name}” 이름을 넣었어요. 상황실과 동료도 볼 수 있어요.`); }
+  else if (live) { me.spot = spot; tell(`내 포지션 “${name}”을(를) 보냈어요. 상황실 앱이 켜져 있으면 바로 바뀌어요.`); } else { board.ownPost(me.id, spot); tell(`내 포지션을 “${name}”(으)로 바꿨어요`); }
+  render();
+}
+const spotName = () => { const n = $('mName').value.trim(); $('mError').textContent = !n ? '이름을 적거나 말로 넣어 주세요.' : ''; return n; };
+function openSpot(kind) { const same = naming === kind && !$('mySpot').hidden; naming = kind; choosing = null; $('mySpot').hidden = same; if (same) return; $('mError').textContent = ''; $('mName').value = ''; $('mPickBox').hidden = kind !== 'post'; $('mLabel').textContent = kind === 'post' ? '새 포지션 이름' : '장소 이름'; $('mName').placeholder = kind === 'post' ? '예: 매표소 앞' : '예: 도예관, 2번 창고'; $('mPick').replaceChildren(new Option('포지션 고르기', ''), ...herePosts(me.site).filter(p => p.id !== me.post).map(p => new Option(p.name, p.id))); $('mySpot').scrollIntoView({ block: 'nearest' }); }
+$('spotOpen').onclick = () => openSpot('post'); $('nameOpen').onclick = () => openSpot('place');
+$('mPick').onchange = () => { const p = board.post($('mPick').value); $('mPick').blur(); if (p) saveSpot(p.name, p); };
+$('mSay').onclick = () => listen($('mSay'), t => { $('mName').value = t.slice(0, 20); }, t => { if (t === null) { $('mError').textContent = '마이크를 쓸 수 없어요. 글로 적어 주세요.'; $('mName').focus(); } else if (t.trim()) $('mName').value = t.trim().slice(0, 20); });
 $('mySpot').onsubmit = e => { e.preventDefault(); const n = spotName(); if (!n) return; if (!me.pos) return void ($('mError').textContent = '아직 내 위치를 못 찾았어요. 지도에서 골라 주세요.'); document.activeElement?.blur(); saveSpot(n, me.pos); };
 $('mTap').onclick = () => { const n = spotName(); if (!n) return; document.activeElement?.blur(); choosing = n; $('mError').textContent = '위쪽 지도에서 자리를 누르세요.'; };
 M.map.on('click', e => { if (!choosing) return; const x = siteOf(me.site), p = { lat: e.lngLat.lat, lng: e.lngLat.lng }; if (x.kind === 'indoor' && !inPlan(x, p)) return; saveSpot(choosing, p); });
@@ -459,6 +468,8 @@ function journal() {
   return { ...j, shots: j.shots.filter(s => !d.drop.has(s.id)) };
 }
 for (const id of Object.keys(AUTO)) $(id).oninput = () => { draft().edit[id] = $(id).value; }; for (const id of HAND) $(id).oninput = () => { draft().hand[id] = $(id).value; journal(); };
+/** 일지 칸에 말로 넣기: 보고서 말투로 바꿔 한 줄을 더한다 */
+for (const b of document.querySelectorAll('.tell')) { const id = b.dataset.for, label = b.textContent; b.onclick = () => { b.textContent = '듣고 있어요. 다 말하면 누르세요'; listen(b, t => { b.textContent = t || '듣고 있어요'; }, t => { b.textContent = label; if (t === null) { $('jMsg').textContent = '마이크를 쓸 수 없어요. 칸에 글로 적어 주세요.'; return $(id).focus(); } if (!t.trim()) return; const kind = { jOrders: 'orders', jWork: false, jSpecial: true }[id]; if (draft().edit[id] === undefined && $('jDate').value === workDay(Date.now())) { board.record($('jPlace').value, formal(t), t.trim(), kind, Date.now()); journal(); return render(); } const v = $(id).value.trimEnd(), line = `${clock(Date.now())} ${formal(t)}`; $(id).value = v ? `${v}\n${line}` : line; draft().edit[id] = $(id).value; journal(); }); }; }
 $('jPlace').onchange = $('jDate').onchange = () => { document.activeElement?.blur(); journal(); };
 $('jAgain').onclick = () => { draft().edit = {}; draft().drop.clear(); journal(); $('jMsg').textContent = '오간 내용에서 다시 추렸어요.'; };
 $('jDemo').onclick = () => {
@@ -499,7 +510,7 @@ function drawNames(force = false) {
   const sig = `${site.id}/${S.rev}/${herePosts(site.id).length}`; if (!force && $('nameList').dataset.sig === sig) return; $('nameList').dataset.sig = sig;
   const line = (label, value, save, move) => { const i = h('input', { value, maxLength: 40 }), b = h('button', { type: 'button', textContent: '바꾸기', onclick: () => { const r = save(i.value); $('nError').textContent = r.error ?? '바꿨어요. 지도에도 바로 나와요.'; if (r.error) return i.focus(); i.blur(); $('fPost').replaceChildren(...herePosts(site.id).map(p => new Option(p.name, p.id))); render(); } }); i.setAttribute('aria-label', label); i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); b.click(); } }; const row = h('div', { className: 'fixname' }, i, b); if (move) row.append(h('button', { type: 'button', textContent: '자리 옮기기', onclick: move })); return row; };
   $('nameList').replaceChildren(h('p', { className: 'lab', textContent: '근무지 이름' }), line('근무지 이름', site.name, v => board.renameSite(site.id, v)), h('p', { className: 'lab', textContent: '포지션 이름' }), ...herePosts(site.id).map(p => line(`${p.name} 이름`, p.name, v => board.renamePost(p.id, v), () => { placing = { name: p.name, move: p.id }; render(); })));
-  $('placeList').replaceChildren(...S.places.filter(x => x.site === site.id).map(x => h('div', { className: 'fixname' }, h('span', { textContent: x.name }), h('button', { type: 'button', textContent: '지우기', onclick: () => { board.dropPlace(x.id); render(); } }))));
+  $('placeList').replaceChildren(...S.places.filter(x => x.site === site.id).map(x => h('div', { className: 'fixname' }, h('span', { textContent: x.by ? `${x.name} · ${board.find(x.by)?.name ?? '근무자'}님이 넣음` : x.name }), h('button', { type: 'button', textContent: '지우기', onclick: () => { board.dropPlace(x.id); render(); } }))));
 }
 $('nameForm').onsubmit = e => e.preventDefault();
 $('placeForm').onsubmit = e => { e.preventDefault(); const name = $('xName').value.trim(); $('xError').textContent = name ? '' : '장소 이름을 적어 주세요.'; if (!name) return; document.activeElement?.blur(); placing = { name, place: true }; if (!names) { names = true; T.look(); M.look(); } render(); };

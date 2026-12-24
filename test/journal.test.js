@@ -18,3 +18,5 @@ test('상황실 기록은 근무자에게 가지 않고, 전체 전달은 모두
   const n = b.notice('main', 'all', '비 옵니다', T); b.announce(n); assert.equal(w.call.text, '비 옵니다'); assert.equal(w.call.all, true); b.readNotice(n.id, w.id, T); assert.equal(w.call.done, true);
 });
 test('워드 파일 틀', () => { const f = docx({ title: 'A & B <1>', site: '', date: '', author: '', day: '', night: '', orders: '', work: '', special: '', shots: [] }), s = new TextDecoder().decode(f); assert.equal(s.slice(0, 2), 'PK'); assert.ok(s.includes('A &amp; B &lt;1&gt;')); assert.ok(s.includes('해당 없음')); });
+
+test('일지에 말로 넣은 것은 고른 칸에 들어가고, 그 뒤 온 메시지도 계속 모인다', () => { const [b, w] = setup(); b.record('main', '순찰 강화할 것', '', 'orders', T); b.record('main', '민원 있었음', '', true, T); b.say(w.id, '생수가 부족해요', T); const j = build(b, 'main', '2026-05-02'); assert.match(j.orders, /순찰 강화/); assert.match(j.special, /민원/); assert.match(j.work, /생수/); assert.ok(!/순찰|민원/.test(j.work)); });
