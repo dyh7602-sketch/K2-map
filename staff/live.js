@@ -19,8 +19,8 @@ export async function start(board, { makePlan, posts, center }) {
   const put = (path, v) => { const k = path.split('/'), last = k.pop(); let t = tree; for (const x of k) t = t[x] ??= {}; if (v === null) delete t[last]; else t[last] = v; };
   /** 계속 듣는다. 처음 값을 받으면 끝나는 약속을 돌려준다 */
   const listen = (path, fn, onStop) => { let stop; const first = new Promise((ok, no) => { stop = onValue(ref(db, path), s => { fn(s.val()); ok(); }, e => { onStop?.(e); no(e); }); }); first.catch(() => {}); return { first, stop: () => stop() }; };
-  const api = { role, sid, uid: null, ready: false, offline: false, trouble: '', onchange: () => {}, lastPos: -Infinity };
-  let dirty = false; const fresh = () => { if (!api.ready || dirty) return; dirty = true; queueMicrotask(() => { dirty = false; load(); api.onchange(); }); };
+  const api = { role, sid, uid: null, ready: false, offline: false, trouble: '', onchange: () => {}, lastPos: -Infinity, hold: 0 };
+  let dirty = false; const fresh = () => { if (!api.ready || dirty || api.hold) return; dirty = true; queueMicrotask(() => { dirty = false; load(); api.onchange(); }); };
   const load = () => hydrate(S, tree, { self: role === 'worker' ? api.uid : null, pics, makePlan });
   const fail = what => e => { console.warn(what, e?.code ?? e); api.trouble = `${what} 보내지 못했어요. 인터넷을 확인해 주세요.`; };
   onValue(ref(db, '.info/connected'), s => { api.offline = !s.val(); if (!api.offline) api.trouble = ''; api.onchange(); });
@@ -53,7 +53,7 @@ export async function start(board, { makePlan, posts, center }) {
       return new Promise(() => {});
     }
     const open = new Map(), making = new Set(), PER = ROOTS.filter(r => r !== 'pics');
-    const watch = id => { if (open.has(id)) return open.get(id).first; const L = PER.map(r => listen(`${r}/${id}`, v => { put(`${r}/${id}`, v); fresh(); }, e => { console.warn(r, e?.code); if (open.has(id)) location.reload(); })), first = Promise.all(L.map(l => l.first)); open.set(id, { L, first }); return first; };
+    const watch = id => { if (open.has(id)) return open.get(id).first; const L = PER.map(r => listen(`${r}/${id}`, v => { put(`${r}/${id}`, v); fresh(); }, e => { console.warn(r, e?.code); if (open.has(id)) location.reload(); })), first = Promise.all(L.map(l => l.first)); open.set(id, { L, first }); /* 다 받기 전의 반쪽 내용으로 고쳐 쓰지 않는다 */ api.hold++; const done = () => { api.hold--; fresh(); }; first.then(done, done); return first; };
     const unwatch = id => { const x = open.get(id); open.delete(id); x?.L.forEach(l => l.stop()); for (const r of PER) put(`${r}/${id}`, null); };
     const oldRules = e => { console.warn(e?.code ?? e); screen('자물쇠 규칙을 새로 넣어 주세요', api.master ? 'Firebase에 넣은 규칙이 예전 것이에요. 아래를 눌러 규칙을 다시 복사해 붙여 넣고 게시한 뒤 새로고침해 주세요.' : '연결하지 못했어요. 잠시 뒤 다시 해 주세요.', ...(api.master ? [h('a', { className: 'main', href: '../firebase/', textContent: '규칙 넣으러 가기' })] : []), h('button', { className: 'plain', textContent: '새로고침', onclick: () => location.reload() })); return new Promise(() => {}); };
     try {
@@ -64,7 +64,7 @@ export async function start(board, { makePlan, posts, center }) {
     } catch (e) { return oldRules(e); }
     if (!S.sites.length) { const { site } = board.addSite({ name: api.master ? '이천 도자기 축제 행사장' : `${api.org.name} 근무지`, kind: 'outdoor', center }); if (api.master) for (const p of posts) board.addPost(site.id, p); }
     api.push = () => {
-      if (!api.ready) return; if (!api.master && !(api.org.until > Date.now())) return location.reload();
+      if (!api.ready || api.hold) return; if (!api.master && !(api.org.until > Date.now())) return location.reload();
       const c = changes(ownerView(S, tree), tree); for (const x of S.sites) if (!open.has(x.id) && !making.has(x.id)) { making.add(x.id); update(ref(db), { [`siteOrg/${x.id}`]: org, [`orgSites/${org}/${x.id}`]: true }).then(async () => { const all = changes(ownerView(S, tree), tree); await update(ref(db), Object.fromEntries(Object.entries(all).filter(([p]) => p.split('/')[1] === x.id))); await watch(x.id); making.delete(x.id); }).catch(e => { making.delete(x.id); fail('새 근무지를')(e); }); }
       const go = Object.fromEntries(Object.entries(c).filter(([p]) => open.has(p.split('/')[1]))); if (Object.keys(go).length) update(ref(db), go).catch(fail('바뀐 내용을'));
     };

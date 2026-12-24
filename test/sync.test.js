@@ -59,3 +59,7 @@ test('근무자가 넣은 장소 이름이 남고, 총괄이 지우면 사라진
   const W = world(), s = W.site.id; apply(W.db, { [`marks/${s}/x9`]: { w: 'ua', name: '도예관', lat: 37, lng: 127, at: 1 } }); W.readBoss(); assert.equal(W.boss.state.places[0].by, 'ua'); W.saveBoss(); W.readBoss(); assert.deepEqual(changes(ownerView(W.boss.state, W.db), W.db), {}); W.boss.dropPlace('x9'); W.saveBoss(); assert.equal(W.db.marks[s].x9, undefined); W.readBoss(); assert.equal(W.boss.state.places.length, 0);
 });
 test('포지션은 사람이 옮겨 가도 이름과 자리가 그대로다', () => { const W = world(), a = W.join('ua', '가람'); W.readBoss(); W.boss.approve('ua'); W.boss.ownPost('ua', { name: '매표소', lat: 37.005, lng: 127, at: 1 }); const p = W.boss.find('ua').post; W.boss.ownPost('ua', { name: '북문', lat: 1, lng: 1, at: 2 }); assert.equal(W.boss.find('ua').post, W.north.id); assert.equal(W.boss.post(p).name, '매표소'); assert.equal(W.boss.post(p).lat, 37.005); assert.equal(W.north.lat, 37.002); });
+
+test('총괄은 이름표만 먼저 받아도 포지션 자리를 잃지 않는다', () => {
+  const W = world(), s = W.site.id; W.readBoss(); hydrate(W.boss.state, structuredClone({ lobby: W.db.lobby, map: W.db.map })); assert.equal(W.boss.post(W.gate.id).lat, 37); hydrate(W.boss.state, structuredClone({ lobby: W.db.lobby })); const v = ownerView(W.boss.state, W.db); for (const [p, x] of Object.entries(v)) if (p.includes('/posts/')) assert.ok(x.lat != null, p); W.readBoss(); assert.deepEqual(changes(ownerView(W.boss.state, W.db), W.db), {}); assert.ok(W.db.map[s].posts[W.gate.id].lat);
+});
