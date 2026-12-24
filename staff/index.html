@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<title>테들리 세이프 · Tetherly Safe</title>
+<title>ON지기 · 온지기</title>
 <link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon-192.png">
 <link rel="manifest" href="staff.webmanifest">
 <link rel="stylesheet" href="../vendor/maplibre-gl.css">
@@ -13,7 +13,7 @@
 <body data-view="tower">
 <header id="top">
   <a id="back" href="../" aria-label="내 주변 지도로 돌아가기" hidden>←</a>
-  <h1>테들리 세이프 <small id="mode">연습 화면 · 모두 가짜예요</small></h1>
+  <h1>ON지기 <small id="mode">연습 화면 · 모두 가짜예요</small></h1>
   <nav aria-label="화면 고르기"><button data-go="tower" aria-pressed="true">상황실</button><button data-go="worker" aria-pressed="false">근무자</button><button data-go="journal" aria-pressed="false">일지</button><button data-go="company" id="goCompany" aria-pressed="false" hidden>총괄등록 <b id="orgCount" hidden></b></button></nav>
 </header>
 <main>
@@ -21,11 +21,13 @@
   <div class="hold"><div class="map" id="towerMap"></div><button id="findOpen" class="pill find">행사장 찾기</button><div class="jump" hidden id="jump"><button id="toMe">내 위치</button><button id="toSite">행사장</button></div><div class="kinds" role="group" aria-label="지도 종류"><button data-kind="flat">일반</button><button data-kind="solid">3D</button><button data-kind="names">장소 이름</button></div></div>
   <div class="pill" id="siteBox"><button type="button" id="siteName" aria-expanded="false"></button><select id="site" aria-label="근무지 고르기" tabindex="-1"></select></div>
   <div id="manyCard" hidden></div>
-  <div id="siteCard" hidden><form id="siteEdit" autocomplete="off"><label for="siteText">행사장 이름</label><div class="nameRow"><input id="siteText" maxlength="40"><button class="reg">바꾸기</button></div><p class="err" id="siteErr" role="status"></p></form><div id="siteList"></div><div id="coBox" hidden></div><button type="button" class="plain" id="siteShut">닫기</button></div>
+  <div id="siteCard" hidden><form id="siteEdit" autocomplete="off"><label for="siteText">행사장 이름</label><div class="nameRow"><input id="siteText" maxlength="40"><button class="reg">바꾸기</button></div><p class="err" id="siteErr" role="status"></p></form><input id="siteFind" type="search" maxlength="40" placeholder="행사장 이름으로 근무 사항 찾기" aria-label="행사장 이름으로 근무 사항 찾기" hidden><div id="siteList"></div><div id="coBox" hidden></div><button type="button" class="plain" id="siteShut">닫기</button></div>
   <div id="crew" hidden aria-label="근무자"><p id="crewHead"></p><div id="crewList"></div><div id="crewCall" hidden></div></div>
-  <div id="find" hidden><form id="findForm" autocomplete="off"><input id="findText" maxlength="60" placeholder="예: 킨텍스 1전시장 5홀, 인천 유나이티드" aria-label="행사장 찾기"><button type="button" id="findSay">말하기</button><button>찾기</button><button type="button" id="findClose" aria-label="닫기">✕</button></form><p id="findMsg" role="status"></p><div id="findList"></div></div>
+  <div id="find" hidden><form id="findForm" autocomplete="off"><input id="findText" maxlength="60" placeholder="예: 킨텍스 1전시장 5홀, 인천 유나이티드" aria-label="행사장 찾기"><button type="button" id="findSay">말하기</button><button>찾기</button><button type="button" id="findClose" aria-label="닫기">✕</button></form><p id="findMsg" role="status"></p><button type="button" class="viewFold" id="manyOpen">여러 행사장 한꺼번에 등록하기</button><div id="manyVenue" hidden><textarea id="manyLines" rows="5" aria-label="등록할 행사장 이름, 한 줄에 하나" placeholder="한 줄에 한 곳씩&#10;킨텍스 3홀 4홀&#10;잠실야구장&#10;진주남강유등축제"></textarea><button type="button" class="reg" id="manyMake">모두 등록하기</button></div><div id="findList"></div></div>
   <div id="urgent" role="alert" hidden></div>
   <div id="askCard" role="alert" hidden></div>
+  <div id="floorBar" role="group" aria-label="층 고르기" hidden></div>
+  <div id="stack" hidden aria-label="층별 3D"><canvas></canvas><p>손가락으로 밀면 돌아가요. 이름을 누르면 그 사람을 봐요. 선은 지나온 길이에요.</p></div>
   <div id="castView" hidden aria-label="실시간 영상"></div>
   <button id="placing" hidden></button>
   <aside id="panel">
@@ -48,6 +50,7 @@
         <label>여기 설 근무자 이름 (없어도 돼요) <input id="pWho" maxlength="20" placeholder="예: 가온"></label>
         <div class="pair"><button type="button" id="spotMe">지금 내가 서 있는 곳에</button><button class="tap">지도에서 누르기</button></div><p class="err" id="pError" role="alert"></p>
       </form>
+      <div id="floorBox" hidden><h3>층</h3><p class="hint">층마다 도면이 따로 있어요. 근무자가 층을 옮기면 자기 화면에서 층을 눌러요.</p><div id="floorList"></div><label for="floorName">새로 넣을 층 이름</label><div class="nameRow"><input id="floorName" maxlength="12"><button type="button" class="reg" id="floorSame">같은 도면으로</button></div><label class="filePick">이 층의 도면 사진 올리기 <input type="file" id="floorFile" accept="image/*"></label><p class="err" id="floorErr" role="status"></p></div>
       <form id="nameForm" autocomplete="off"><div id="hereBox"><button type="button" id="siteHere">이 근무지를 내가 있는 곳으로 옮기기</button><p class="hint">지도와 포지션이 지금 내 위치 둘레로 함께 옮겨져요. 그다음 이름과 자리를 고치세요.</p></div><h3>이름 고치기</h3><p class="hint">바꾸면 지도, 근무자, 지시, 승인, 일지에 함께 바뀌어요.</p><div id="nameList"></div><p class="err" id="nError" role="status"></p><button type="button" id="dropAll">포지션 모두 지우고 새로 넣기</button></form>
       <form id="placeForm" autocomplete="off"><h3>지도에 장소 이름 넣기</h3><label for="xName">장소 이름</label><div class="nameRow"><input id="xName" maxlength="30" placeholder="예: 매표소, 주유소"><button type="button" class="reg" id="xReg">등록</button></div><p class="hint">등록을 누르면 지금 내가 있는 곳에 들어가요.</p><button class="main">지도에서 자리 누르기</button><p class="err" id="xError" role="alert"></p><div id="placeList"></div></form>
       <div id="eraseBox" hidden><button type="button" id="erase">이 근무지와 모든 기록 지우기</button><button type="button" id="finish" hidden>사용 끝내기 · 모든 자료 지우고 나가기</button></div>
@@ -128,6 +131,7 @@
     <div class="row"><button id="rest">잠시 쉬기</button></div>
     </div>
     <p id="heard" role="status"></p>
+    <div id="myFloor" role="group" aria-label="내가 있는 층" hidden></div>
     <div id="castBar" hidden><video muted playsinline autoplay></video><div><b id="castText"></b><small>주변 사람의 얼굴과 말소리도 함께 나가요. 저장되지 않아요.</small><div class="acts"><button type="button" id="castFlip">카메라 바꾸기</button><button type="button" id="castEnd">영상 끝내기</button></div></div></div>
     <div id="shotMenu" hidden><button data-pick="camPhoto">사진 찍기</button><button data-pick="camVideo">영상 찍기</button><button data-pick="shot">앨범에서 고르기</button><button data-cast>실시간 영상</button></div>
     <div id="bar">
@@ -144,7 +148,7 @@
   <div id="orgAsks"></div>
   <p id="oMsg" role="status"></p><div id="orgCodes"></div>
   <h3>전화로 부탁받았을 때 바로 등록하기</h3><p class="hint">적고 누르면 코드가 만들어져요. 이어서 <b>문자</b>를 누르면 그 번호로 보낼 글이 준비돼요.</p>
-  <form id="codeForm" autocomplete="off"><label>회사 이름 <input id="oName" maxlength="40" placeholder="예: 가나 경비"></label><label>총괄 이름 <input id="oWho" maxlength="20"></label><label>총괄 전화번호 <input id="oPhone" type="tel" inputmode="tel" maxlength="16" placeholder="010-0000-0000"></label><button class="main">등록하고 코드 만들기</button></form>
+  <form id="codeForm" autocomplete="off"><label>회사 이름 <input id="oName" maxlength="40" placeholder="예: 가나 경비"></label><label>사업자등록번호 (없으면 총괄이 직접 적어요) <input id="oBiz" inputmode="numeric" maxlength="12" placeholder="000-00-00000"></label><label>총괄 이름 <input id="oWho" maxlength="20"></label><label>총괄 전화번호 <input id="oPhone" type="tel" inputmode="tel" maxlength="16" placeholder="010-0000-0000"></label><button class="main">등록하고 코드 만들기</button></form>
   <h3>등록된 총괄</h3><div id="orgList"></div>
 </div></section>
 <section id="journal" aria-label="업무 일지"><form id="jForm" autocomplete="off">

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { findVenues, splitHall, guessKind, VENUES } from '../lib/venues.js';
@@ -12,3 +13,8 @@ test('홀 크기로 도면을 만든다', () => { assert.deepEqual([hallPlan('�
 
 test('출입구와 하역장을 포지션으로 넣는다', () => { const P = hallPosts(hallPlan('킨텍스 제1전시장', '5홀')); assert.deepEqual(P.map(p => p.name), ['5홀 출입구 1', '5홀 출입구 2', '5홀 출입구 3', '5홀 출입구 4', '5홀 하역장 1', '5홀 하역장 2']); const all = hallPosts(hallPlan('킨텍스 제1전시장')); assert.equal(new Set(all.map(p => p.name)).size, all.length);
   for (const v of VENUES) for (const x of hallsOf(v.name)?.halls ?? []) for (const d of x.doors) assert.ok(Math.abs(d.at) + d.wide / 2 <= (['T', 'B'].includes(d.side) ? x.wide : x.tall) / 2, `${v.name} ${x.name} ${d.side}${d.at}`); assert.deepEqual(hallPosts(hallPlan('코엑스', 'A홀')), []); });
+
+import { hallPlans, findFestivals, placeQueries } from '../lib/venues.js';
+test('홀 여러 개를 이어서 찾는다', () => { for (const q of ['킨텍스 3홀 4홀', '킨텍스 3,4홀', '킨텍스 3홀과 4홀', '킨텍스 삼홀 사홀', '킨텍스 1전시장 3홀 4홀 연결', '킨텍스 3~4홀']) { assert.equal(splitHall(q).hall, '3홀+4홀', q); assert.equal(findVenues(q)[0].name, '킨텍스 제1전시장', q); } assert.equal(splitHall('킨텍스 3홀부터 5홀까지').hall, '3홀+4홀+5홀'); assert.equal(splitHall('코엑스 A홀 B홀').hall, 'A홀+B홀'); assert.equal(splitHall('킨텍스 1전시장 5홀').hall, '5홀'); assert.equal(findVenues('킨텍스 7홀 8홀')[0].name, '킨텍스 제2전시장');
+  const [p] = hallPlans('킨텍스 제1전시장', '3홀+4홀'); assert.deepEqual([p.size, p.list.map(x => x.open), p.apart], [[126, 171], ['R', 'L'], false]); const [s] = hallPlans('킨텍스 제2전시장', '7홀+8홀'); assert.deepEqual([s.size, s.list.map(x => x.open)], [[90, 252], ['B', 'T']]); assert.equal(hallPlans('킨텍스 제1전시장', '1홀+3홀')[0].apart, true); assert.deepEqual(hallPlans('코엑스', 'A홀+C홀').map(x => x.f), [1, 3]); assert.equal(hallPlans('킨텍스 제1전시장', '3홀+9홀'), null); });
+test('전국 축제 목록', () => { const L = JSON.parse(readFileSync(new URL('../data/festivals.json', import.meta.url))); assert.ok(L.length > 1100); const f = q => findFestivals(L, q)[0]; assert.match(f('이천 도자기축제').area, /이천/); assert.match(f('보령 머드축제').area, /보령/); assert.match(f('진주 남강 유등축제').name, /유등/); assert.deepEqual(findFestivals(L, '없는이름의행사'), []); assert.equal(placeQueries({ place: '대천해수욕장 일원', area: '충남 보령시 신흑동' })[0], '대천해수욕장'); });
