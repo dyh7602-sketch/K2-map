@@ -52,10 +52,11 @@ for (const l of BASE.layers) if (l.type === 'fill-extrusion') Object.assign(l.pa
 const FLAT = { 'fill-color': '#ecd3ae', 'fill-outline-color': '#a9803f' }, WALLS = ['houses', 'building-3d'], PLANS = ['houses-flat', 'building-flat'];
 let solid = true, names = true; const tilt = () => solid ? 55 : 0;
 function makeMap(container, zoom) {
-  const map = new maplibregl.Map({ container, center: ll(at(0, 10)), zoom, pitch: tilt(), maxPitch: 65, attributionControl: { compact: true }, style: { ...BASE, light: { anchor: 'viewport', position: [1.4, 210, 35], intensity: .38 }, sources: { ...BASE.sources, shops: { type: 'geojson', data: SHOPS, attribution: 'Places: Meta, Foursquare, Microsoft (Overture Maps)' }, houses: { type: 'geojson', data: HOUSES, attribution: 'Buildings: <a href="https://zenodo.org/records/8174931" target="_blank" rel="noopener">Shi et al.</a> (CC BY 4.0, 단순화함) via <a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps</a>' }, trail: { type: 'geojson', data: fc([]) }, way: { type: 'geojson', data: fc([]) }, posts: { type: 'geojson', data: fc([]) } },
+  const map = new maplibregl.Map({ container, center: ll(at(0, 10)), zoom, pitch: tilt(), maxPitch: 65, attributionControl: { compact: true }, style: { ...BASE, light: { anchor: 'viewport', position: [1.4, 210, 35], intensity: .38 }, sources: { ...BASE.sources, shops: { type: 'geojson', data: SHOPS, attribution: 'Places: Meta, Foursquare, Microsoft (Overture Maps)' }, houses: { type: 'geojson', data: HOUSES, attribution: 'Buildings: <a href="https://zenodo.org/records/8174931" target="_blank" rel="noopener">Shi et al.</a> (CC BY 4.0, 단순화함) via <a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps</a>' }, own: { type: 'geojson', data: fc([]) }, trail: { type: 'geojson', data: fc([]) }, way: { type: 'geojson', data: fc([]) }, posts: { type: 'geojson', data: fc([]) } },
     layers: [...structuredClone(BASE.layers).flatMap(l => l.type === 'fill-extrusion' ? [{ id: 'building-flat', type: 'fill', source: 'openmaptiles', 'source-layer': 'building', minzoom: 14, layout: { visibility: 'none' }, paint: FLAT }, { id: 'houses-flat', type: 'fill', source: 'houses', minzoom: 13, layout: { visibility: 'none' }, paint: FLAT }, l, { id: 'houses', type: 'fill-extrusion', source: 'houses', minzoom: 13, paint: { 'fill-extrusion-color': HOUSE, 'fill-extrusion-height': ['get', 'h'], 'fill-extrusion-opacity': .95, 'fill-extrusion-vertical-gradient': true } }] : [l]), { id: 'shops', type: 'symbol', source: 'shops', minzoom: 14.5, layout: { 'icon-image': ['get', 'icon'], 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Regular'], 'text-size': 13, 'text-anchor': 'top', 'text-offset': [0, .8], 'text-max-width': 8, 'text-optional': true }, paint: { 'text-color': '#7a3e00', 'text-halo-color': '#fff', 'text-halo-width': 1.8 } },
       { id: 'cover', type: 'background', layout: { visibility: 'none' }, paint: { 'background-color': '#e9edf4' } },
       { id: 'trail', type: 'line', source: 'trail', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#c2410c', 'line-width': 5, 'line-opacity': .75 } }, { id: 'way', type: 'line', source: 'way', layout: { 'line-cap': 'round' }, paint: { 'line-color': '#1d4ed8', 'line-width': 5, 'line-dasharray': [.2, 2] } },
+      { id: 'own', type: 'symbol', source: 'own', layout: { 'icon-image': 'shop', 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Bold'], 'text-size': 13, 'text-anchor': 'top', 'text-offset': [0, .8], 'text-allow-overlap': true, 'icon-allow-overlap': true }, paint: { 'text-color': '#0b5a38', 'text-halo-color': '#fff', 'text-halo-width': 2 } },
       { id: 'spots', type: 'circle', source: 'posts', paint: { 'circle-radius': 6, 'circle-color': '#fff', 'circle-stroke-width': 3, 'circle-stroke-color': '#3b4256' } },
       { id: 'posts', type: 'symbol', source: 'posts', layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Bold'], 'text-size': 15, 'text-offset': [0, 1.1], 'text-anchor': 'top', 'text-allow-overlap': true }, paint: { 'text-color': '#3b4256', 'text-halo-color': '#fff', 'text-halo-width': 2 } }] }, localIdeographFontFamily: '"Apple SD Gothic Neo","Noto Sans KR",sans-serif' });
   const pins = new Map(); let ready = false, shown = '';
@@ -63,10 +64,11 @@ function makeMap(container, zoom) {
   map.on('load', () => document.querySelector(`#${container} .maplibregl-ctrl-attrib`)?.classList.remove('maplibregl-compact-show'));
   return { map, center(x, zoom) { x.kind === 'indoor' ? map.fitBounds([ll(metres(x.center, -x.wide / 2, -x.tall / 2)), ll(metres(x.center, x.wide / 2, x.tall / 2))], { padding: { top: 70, bottom: container === 'workerMap' ? 34 : 24, left: 16, right: 16 }, duration: 0, pitch: 0, bearing: 0 }) : map.jumpTo({ center: ll(x.center ?? at(0, 10)), zoom, pitch: tilt() }); },
   /** 일반(건물 바닥 모양)·3D(세운 건물)와 장소 이름 켜고 끄기 */
-  look() { if (!ready) return; const set = (id, on) => { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'); }; WALLS.forEach(id => set(id, solid)); PLANS.forEach(id => set(id, !solid)); set('shops', names); for (const l of map.getStyle().layers) if (/^poi_/.test(l.id)) set(l.id, names); },
+  look() { if (!ready) return; const set = (id, on) => { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'); }; WALLS.forEach(id => set(id, solid)); PLANS.forEach(id => set(id, !solid)); set('shops', names); set('own', names); for (const l of map.getStyle().layers) if (/^poi_/.test(l.id)) set(l.id, names); },
   /** 이 근무지의 바탕(실내면 그림)과 포지션을 깐다 */
   show(x) {
-    const key = `${x.id}/${herePosts(x.id).length}`; if (!ready || shown === key) return; const moved = shown.split('/')[0] !== x.id; shown = key;
+    const key = `${x.id}/${herePosts(x.id).length}/${S.rev}`; if (!ready || shown === key) return; const moved = shown.split('/')[0] !== x.id; shown = key;
+    map.getSource('own').setData(fc(S.places.filter(p => p.site === x.id).map(p => ({ type: 'Feature', properties: { name: p.name }, geometry: { type: 'Point', coordinates: ll(p) } }))));
     map.getSource('posts').setData(fc(herePosts(x.id).map(p => ({ type: 'Feature', properties: { name: p.name }, geometry: { type: 'Point', coordinates: ll(p) } })))); if (!moved) return;
     if (map.getLayer('plan')) map.removeLayer('plan'); if (map.getSource('plan')) map.removeSource('plan');
     map.setLayoutProperty('cover', 'visibility', x.kind === 'indoor' ? 'visible' : 'none');
@@ -242,14 +244,15 @@ function render() {
   now = Date.now();
   for (const b of document.querySelectorAll('[data-tab]')) b.setAttribute('aria-pressed', b.dataset.tab === tab);
   for (const id of ['people', 'talk', 'notice', 'gate', 'place']) $(id).hidden = id !== tab;
+  if (tab === 'place') drawNames();
   if (tab === 'gate') setKids($('asks'), gate()); if (tab === 'notice') setKids($('notice'), notices());
   if (tab === 'people') setKids($('people'), people()); if (tab === 'talk') setKids($('talk'), talk());
   const pend = board.waiting().length; $('askCount').hidden = !pend; $('askCount').textContent = pend;
-  if ($('site').options.length !== S.sites.length) $('site').replaceChildren(...S.sites.map(x => new Option(x.name, x.id))); if (document.activeElement !== $('site')) $('site').value = site.id; $('spotSite').textContent = site.name;
+  if ([...$('site').options].map(o => o.text).join('/') !== S.sites.map(x => x.name).join('/')) $('site').replaceChildren(...S.sites.map(x => new Option(x.name, x.id))); if (document.activeElement !== $('site')) $('site').value = site.id; $('spotSite').textContent = site.name;
   const open = S.log.filter(m => m.open && board.find(m.worker).site === site.id).length; $('openCount').hidden = !open; $('openCount').textContent = open;
   const u = board.emergency(); $('urgent').hidden = !u;
   if (u) { const w = board.find(u.worker), sig = `${u.id}${!!u.reply}`; if ($('urgent').dataset.sig !== sig) { $('urgent').dataset.sig = sig; $('urgent').replaceChildren(h('b', { textContent: `긴급 · ${w.name} (${w.site === site.id ? '' : siteOf(w.site).name + ' '}${postName(w.post)})` }), h('span', { textContent: u.reply ? `${u.text} → ${u.reply.text}` : u.text }), answers(u)); } } else delete $('urgent').dataset.sig;
-  const a = askId && board.find(askId); $('askCard').hidden = !a || !!u; $('placing').hidden = !placing; if (placing) $('placing').textContent = `지도에서 “${placing.name}” 자리를 누르세요 · 취소`;
+  const a = askId && board.find(askId); $('askCard').hidden = !a || !!u; $('placing').hidden = !placing; if (placing) $('placing').textContent = `지도에서 “${placing.name}” ${placing.move ? '새 ' : ''}자리를 누르세요 · 취소`;
   if (a && $('askCard').dataset.id !== a.id) { $('askCard').dataset.id = a.id; $('askCard').replaceChildren(h('b', { textContent: `${siteOf(a.site).name}에서 ${a.name}님이 사용하려고 해요. 허가할까요?` }), h('span', { textContent: `포지션 ${postName(a.post)}` }), h('div', { className: 'acts' }, h('button', { className: 'main', textContent: '허가', onclick: () => allow(a) }), h('button', { textContent: '거절', onclick: () => { board.refuse(a.id); askId = null; render(); } }), h('button', { textContent: '나중에', onclick: () => { askId = null; render(); } }))); }
   siren(u && !u.reply && quiet !== u.id ? u : null);
   document.querySelectorAll('.kinds').forEach((b, i) => { b.hidden = (i ? siteOf(me.site) : site).kind === 'indoor'; for (const x of b.children) x.setAttribute('aria-pressed', { flat: !solid, solid, names }[x.dataset.kind]); });
@@ -399,7 +402,7 @@ $('duoForm').onsubmit = e => { e.preventDefault(); sayDuo($('duoForm').querySele
 const drafts = new Map(), AUTO = { jOrders: 'orders', jWork: 'work', jSpecial: 'special' }, HAND = ['jTitle', 'jAuthor', 'jDay', 'jNight'];
 const draft = () => { const k = `${$('jPlace').value}/${$('jDate').value}`; if (!drafts.has(k)) drafts.set(k, { hand: {}, edit: {}, drop: new Set() }); return drafts.get(k); };
 function journal() {
-  if ($('jPlace').options.length !== S.sites.length) { const v = $('jPlace').value || site.id; $('jPlace').replaceChildren(...S.sites.map(x => new Option(x.name, x.id))); $('jPlace').value = v; } if (!$('jDate').value) $('jDate').value = workDay(Date.now());
+  if ([...$('jPlace').options].map(o => o.text).join('/') !== S.sites.map(x => x.name).join('/')) { const v = $('jPlace').value || site.id; $('jPlace').replaceChildren(...S.sites.map(x => new Option(x.name, x.id))); $('jPlace').value = v; } if (!$('jDate').value) $('jDate').value = workDay(Date.now());
   const d = draft(), j = build(board, $('jPlace').value, $('jDate').value); for (const [id, k] of Object.entries(AUTO)) { const v = d.edit[id] ?? j[k]; if (document.activeElement !== $(id) && $(id).value !== v) $(id).value = v; }
   for (const id of HAND) if (document.activeElement !== $(id)) $(id).value = d.hand[id] ?? '';
   const a = $('jDay').value, b = $('jNight').value; $('jSum').textContent = a || b ? `총 인원 ${Number(a || 0) + Number(b || 0)}명 (주간 ${a || 0} · 야간 ${b || 0})` : '총 인원은 주간과 야간을 적으면 더해져요';
@@ -431,9 +434,20 @@ $('siteForm').onsubmit = async e => {
   if (r.error) return void ($('sError').textContent = r.error); e.target.reset(); $('sIndoor').hidden = true; setSite(r.site); $('spotForm').scrollIntoView();
 };
 $('spotForm').onsubmit = e => { e.preventDefault(); const name = $('pName').value.trim(), dup = herePosts(site.id).some(p => p.name.replace(/\s/g, '') === name.replace(/\s/g, '')); $('pError').textContent = !name ? '포지션 이름을 적어 주세요.' : dup ? '같은 이름의 포지션이 있어요.' : ''; if (!name || dup) return; document.activeElement?.blur(); placing = { name, who: $('pWho').value.trim() }; render(); };
+/** 근무지·포지션 이름 고치기, 자리 옮기기, 넣은 장소 지우기 */
+function drawNames(force = false) {
+  const sig = `${site.id}/${S.rev}/${herePosts(site.id).length}`; if (!force && $('nameList').dataset.sig === sig) return; $('nameList').dataset.sig = sig;
+  const line = (label, value, save, move) => { const i = h('input', { value, maxLength: 40 }), b = h('button', { type: 'button', textContent: '바꾸기', onclick: () => { const r = save(i.value); $('nError').textContent = r.error ?? '바꿨어요. 지도에도 바로 나와요.'; if (r.error) return i.focus(); i.blur(); $('fPost').replaceChildren(...herePosts(site.id).map(p => new Option(p.name, p.id))); render(); } }); i.setAttribute('aria-label', label); i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); b.click(); } }; const row = h('div', { className: 'fixname' }, i, b); if (move) row.append(h('button', { type: 'button', textContent: '자리 옮기기', onclick: move })); return row; };
+  $('nameList').replaceChildren(h('p', { className: 'lab', textContent: '근무지 이름' }), line('근무지 이름', site.name, v => board.renameSite(site.id, v)), h('p', { className: 'lab', textContent: '포지션 이름' }), ...herePosts(site.id).map(p => line(`${p.name} 이름`, p.name, v => board.renamePost(p.id, v), () => { placing = { name: p.name, move: p.id }; render(); })));
+  $('placeList').replaceChildren(...S.places.filter(x => x.site === site.id).map(x => h('div', { className: 'fixname' }, h('span', { textContent: x.name }), h('button', { type: 'button', textContent: '지우기', onclick: () => { board.dropPlace(x.id); render(); } }))));
+}
+$('nameForm').onsubmit = e => e.preventDefault();
+$('placeForm').onsubmit = e => { e.preventDefault(); const name = $('xName').value.trim(); $('xError').textContent = name ? '' : '장소 이름을 적어 주세요.'; if (!name) return; document.activeElement?.blur(); placing = { name, place: true }; if (!names) { names = true; T.look(); M.look(); } render(); };
 $('placing').onclick = () => { placing = null; render(); };
 T.map.on('click', e => {
   if (!placing) return; const p = { lat: e.lngLat.lat, lng: e.lngLat.lng }; if (site.kind === 'indoor' && !inPlan(site, p)) return;
+  if (placing.move) { board.movePost(placing.move, p); placing = null; return render(); }
+  if (placing.place) { board.addPlace(site.id, placing.name, p); placing = null; $('xName').value = ''; return render(); }
   const { post } = board.addPost(site.id, { name: placing.name, ...p }); if (placing.who) { const { worker: w } = board.add({ name: placing.who, phone: '', post: post.id }), t = Date.now(); board.consent(w.id, t); board.start(w.id); board.move(w.id, p, t); }
   placing = null; $('pName').value = $('pWho').value = ''; $('fPost').append(new Option(post.name, post.id)); render();
 });

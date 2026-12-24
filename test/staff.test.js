@@ -87,3 +87,10 @@ test('사진과 영상은 말풍선으로 뜨고, 허락받은 사람만 연다'
   assert.equal(b.share(a.id, v, '', 1), null); for (const w of [a, c, d]) { b.consent(w.id, 1); b.start(w.id); } const m = b.share(a.id, v, '', 2); assert.equal(m.kind, '영상'); assert.equal(m.open, true); assert.equal(a.bubble, m.id);
   assert.deepEqual([a, c, d].map(w => b.canOpen(w.id, m.id)), [true, false, false]); b.setAllViewers(true); assert.deepEqual([a, c, d].map(w => b.canOpen(w.id, m.id)), [true, true, false]); assert.equal(b.share(a.id, v, '상황 발생', 3).urgent, true);
 });
+
+test('근무지와 포지션 이름을 바꾸면 모든 곳에서 함께 바뀐다', () => {
+  const [b, site, post] = two(), w = b.add({ name: '가람', phone: '', post: 'gate' }).worker; b.consent(w.id, 1); b.start(w.id); b.move(w.id, P[0], 2);
+  assert.ok(b.renamePost('gate', '주차장b').error); assert.ok(b.renameSite('main', '실내전시장').error); assert.ok(b.renamePost('gate', ' ').error); assert.deepEqual(b.renamePost('b', '북문'), {}); assert.equal(b.call(w.id, '북문으로 이동해 주세요', 3).kind, '이동'); assert.equal(w.order.to, 'b');
+  b.renameSite('main', '가을 행사장'); assert.equal(approval('가을 행사장 다 승인해 줘', b.state.sites, [], site).site.id, 'main'); assert.equal(b.renamePost(post.id, '북문').error, undefined);
+  b.movePost('b', { lat: 37.31, lng: 127.4 }); assert.ok(b.remaining(w.id) > 1000); const { place } = b.addPlace('main', '매표소', P[0]); assert.equal(b.state.places.length, 1); b.dropPlace(place.id); assert.equal(b.state.places.length, 0);
+});
