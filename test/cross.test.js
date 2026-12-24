@@ -1,0 +1,9 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import { cellsOn, ask, crossings, onRoute, crossCue, crossSum } from '../lib/cross.js'; import { linesOf, cells } from '../lib/read.js';
+const P = (lat, lng, m) => ({ lat, lng, m }), route = [P(37.28, 127.44, 0), P(37.281, 127.44, 111.3), P(37.281, 127.441, 199.9)], N = (id, lat, lon, tags) => ({ type: 'node', id, lat, lon, tags });
+test('길 위의 횡단보도만 순서대로', () => {
+  const l = crossings({ elements: [N(1, 37.2805, 127.44002, { highway: 'crossing', crossing: 'traffic_signals' }), N(2, 37.281, 127.4405, { highway: 'crossing', crossing: 'uncontrolled' }), N(3, 37.2805, 127.442, { highway: 'crossing' }), N(4, 37.28052, 127.44005, { highway: 'traffic_signals' }), N(5, 37.2807, 127.44, { highway: 'crossing', crossing: 'no' })] }), on = onRoute(route, l);
+  assert.equal(on.length, 2); assert.deepEqual(on.map(c => c.s), [1, 0]); assert.ok(Math.abs(on[0].m - 55.6) < 3); assert.equal(crossSum(on), '횡단보도 2곳(신호등 1곳)'); assert.equal(crossSum([]), '');
+});
+test('가까워지면 한 번만 알리고, 색은 말하지 않는다', () => { const told = new Set(), l = [{ m: 50, s: 1, c: 1 }, { m: 150, s: 0, c: 1 }]; assert.equal(crossCue(l, 0, told), null); assert.match(crossCue(l, 22, told), /30미터 앞 횡단보도에 신호등이 있어요/); assert.equal(crossCue(l, 24, told), null); assert.match(crossCue(l, 125, told), /횡단보도가 있어요/); });
+test('내 위치가 아니라 네모 칸으로만 묻는다', () => { const k = cellsOn(route); assert.equal(k.length, 1); const q = ask(k); assert.ok(!q.includes('127.4405')); assert.match(q, /\(37\.280,127\.440,37\.300,127\.460\)/); });
+test('PDF·사진 조각을 줄과 칸으로', () => { const W = (t, x, y, w = 40) => ({ t, x, y, w, h: 12 }); assert.deepEqual(linesOf([W('010-0000-0001', 200, 11, 90), W('정문', 0, 10), W('김하늘', 100, 10)]), [['정문', '김하늘', '010-0000-0001']]); assert.deepEqual(linesOf([W('이', 0, 10, 12), W('가', 17, 10, 12), W('람', 34, 10, 12)], true), [['이가람']]); assert.deepEqual(cells([['정문 김하늘 010 0000 0001']]), [['정문', '김하늘', '010-0000-0001']]); });
