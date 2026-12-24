@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createBoard, findPost, classify, phoneText, newKey, agoText, inviteText } from '../lib/staff.js';
+import { approval, findSite, wayTo, createBoard, findPost, classify, phoneText, newKey, agoText, inviteText } from '../lib/staff.js';
 const P = [{ id: 'gate', name: '정문', lat: 37.3, lng: 127.4 }, { id: 'b', name: '주차장 B', lat: 37.303, lng: 127.4 }];
 const make = () => { const b = createBoard({ event: '축제', posts: P }), { worker: w } = b.add({ name: '김하늘', phone: '01012345678', post: 'gate' }); return [b, w.id, w]; };
 test('동의 전, 쉬는 중, 근무 끝에는 위치를 받지 않는다', () => {
@@ -50,4 +50,34 @@ test('긴급은 해결할 때까지 남고, 다른 말을 해도 사라지지 �
 });
 test('장소를 묻기만 하면 이동 지시가 아니다', () => {
   const [b, id] = make(); b.consent(id, 1); b.start(id); assert.equal(b.call(id, '주차장 B에 사람이 많은가요?', 2).kind, '호출'); assert.equal(b.call(id, '주차장 B로 가', 3).kind, '이동'); assert.equal(classify('비상구가 어디예요').urgent, false);
+});
+
+const two = () => { const b = createBoard({ event: '이천 도자기 축제 행사장', posts: P.map(p => ({ ...p })) }), { site } = b.addSite({ name: '실내 전시장', kind: 'indoor' }), { post } = b.addPost(site.id, { name: '입구', lat: 37.3, lng: 127.41 }); return [b, site, post]; };
+test('허락 전에는 동의도 위치도 말도 안 되고, 거두면 다시 막힌다', () => {
+  const [b] = two(), { worker: w } = b.ask({ name: '가람', phone: '', post: 'gate' }, 1); b.consent(w.id, 2); b.start(w.id); assert.equal(b.move(w.id, P[0], 3), false); assert.equal(b.say(w.id, '안녕', 3), null); assert.deepEqual(b.visibleTo(w.id), []);
+  b.notice('main', 'all', '10시 집합', 3); assert.equal(b.noticesFor(w.id).length, 0); b.approve(w.id); b.consent(w.id, 4); b.start(w.id); assert.equal(b.move(w.id, P[0], 5), true); assert.equal(b.noticesFor(w.id).length, 1);
+  b.block(w.id); assert.equal(w.pos, null); b.consent(w.id, 6); b.start(w.id); assert.equal(b.move(w.id, P[0], 7), false);
+});
+test('근무지 하나만 한 번에 승인하고 되돌린다', () => {
+  const [b, site, post] = two(); for (let i = 0; i < 100; i++) b.ask({ name: `사람${i}`, phone: '', post: 'gate' }, 1); const { worker: x } = b.ask({ name: '하람', phone: '', post: post.id }, 1);
+  const ids = b.approveAll('main'); assert.equal(ids.length, 100); assert.equal(x.status, 'waiting'); b.undo(ids); assert.equal(b.waiting('main').length, 100); b.refuse(x.id); assert.equal(b.waiting(site.id).length, 0);
+});
+test('말로 승인: 근무지와 이름을 알아듣고 헷갈리면 하지 않는다', () => {
+  const [b, site] = two(), S = b.state.sites, W = [{ name: '가람' }, { name: '나래' }], ap = t => approval(t, S, W, S[0]);
+  for (const t of ['이천 도자기 축제 행사장 다 승인해 줘', '지금 여기 근무지에서 승인 요청하는 사람들 다 승인해줘', '모두 허락해 주세요']) assert.equal(ap(t).site?.id, 'main', t);
+  assert.equal(ap('실내 전시장 전부 승인해').site.id, site.id); assert.equal(ap('가람 승인해 줘').worker.name, '가람'); assert.ok(ap('킨텍스 다 승인해 줘').unsure); assert.ok(ap('승인해 줘').unsure);
+  for (const t of ['다 승인하지 마', '모두 거절해', '아직 허락 안 돼', '전체 승인 취소']) assert.equal(ap(t), null, t); assert.equal(findSite('행사', S), null);
+});
+test('지시사항은 받는 사람에게만 가고 확인한 사람이 보인다', () => {
+  const [b, , post] = two(), a = b.add({ name: '가람', phone: '', post: 'gate' }).worker, c = b.add({ name: '나래', phone: '', post: 'gate' }).worker, d = b.add({ name: '다온', phone: '', post: post.id }).worker;
+  const n = b.notice('main', 'all', '물 챙기세요', 1); b.notice('main', a.id, '열쇠 받아 가세요', 2); assert.deepEqual([a, c, d].map(w => b.noticesFor(w.id).length), [2, 1, 0]);
+  b.readNotice(n.id, a.id, 3); b.readNotice(n.id, d.id, 3); assert.deepEqual(b.readers(n).left.map(w => w.name), ['나래']); assert.equal(b.notice('main', 'all', '  ', 4), null);
+});
+test('다른 근무지 사람은 전체 맵을 허락받아도 안 보인다', () => {
+  const [b, , post] = two(), a = b.add({ name: '가람', phone: '', post: 'gate' }).worker, d = b.add({ name: '다온', phone: '', post: post.id }).worker; for (const w of [a, d]) { b.consent(w.id, 1); b.start(w.id); b.move(w.id, P[0], 2); }
+  b.setAllViewers(true, 'main'); assert.deepEqual(b.visibleTo(a.id).map(w => w.name), ['가람']); assert.equal(d.viewer, false);
+});
+test('길을 묻는 말', () => {
+  const W = [{ name: '김하늘' }, { name: '이바다' }]; assert.equal(wayTo('지금 김하늘로 이동하려고 하는데 가장 가까운 경로로 안내해서 줘', P, W).worker.name, '김하늘'); assert.equal(wayTo('주차장 비 가는 길 알려줘', P, W).post.id, 'b');
+  assert.ok(wayTo('화장실 가는 길 알려줘', P, W).unsure); assert.equal(wayTo('정문에 사람이 많아요', P, W), null); assert.equal(wayTo('상황 발생 길 안내해 줘', P, W), null);
 });

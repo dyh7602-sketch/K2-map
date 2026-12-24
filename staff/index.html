@@ -6,24 +6,47 @@
 <meta name="robots" content="noindex">
 <title>근무자 맵 체험판</title>
 <link rel="icon" href="../icon.svg">
+<link rel="manifest" href="staff.webmanifest">
 <link rel="stylesheet" href="../vendor/maplibre-gl.css">
 <link rel="stylesheet" href="staff.css">
 </head>
 <body data-view="tower">
 <header id="top">
-  <a href="../" aria-label="내 주변 지도로 돌아가기">←</a>
+  <a id="back" href="../" aria-label="내 주변 지도로 돌아가기" hidden>←</a>
   <h1>근무자 맵 <small>체험판 · 모두 가짜예요</small></h1>
   <nav aria-label="화면 고르기"><button data-go="tower" aria-pressed="true">상황실</button><button data-go="worker" aria-pressed="false">근무자</button></nav>
 </header>
 <main>
 <section id="tower" aria-label="상황실">
   <div class="map" id="towerMap"></div>
+  <label class="pill" id="siteBox"><select id="site" aria-label="근무지 고르기"></select></label>
   <div id="urgent" role="alert" hidden></div>
+  <div id="askCard" role="alert" hidden></div>
+  <button id="placing" hidden></button>
   <aside id="panel">
-    <div class="tabs" role="tablist"><button data-tab="people" aria-pressed="true">근무자</button><button data-tab="talk" aria-pressed="false">메시지 <b id="openCount" hidden></b></button><button data-tab="add" aria-pressed="false">등록</button></div>
+    <div class="tabs" role="tablist"><button data-tab="people" aria-pressed="true">근무자</button><button data-tab="talk" aria-pressed="false">메시지 <b id="openCount" hidden></b></button><button data-tab="notice" aria-pressed="false">지시</button><button data-tab="gate" aria-pressed="false">승인 <b id="askCount" hidden></b></button><button data-tab="place" aria-pressed="false">근무지</button></div>
     <div id="people"></div>
     <div id="talk" hidden></div>
-    <form id="add" hidden autocomplete="off">
+    <div id="notice" hidden></div>
+    <div id="place" hidden>
+      <form id="siteForm" autocomplete="off">
+        <h3>새 근무지 만들기</h3>
+        <label>근무지 이름 <input id="sName" maxlength="40" placeholder="예: 가을 행사장"></label>
+        <label>종류 <select id="sKind"><option value="outdoor">야외 (도로 지도 위에)</option><option value="indoor">실내 (내가 그린 지도 올리기)</option></select></label>
+        <div id="sIndoor" hidden><label>그린 지도 사진 <input id="sFile" type="file" accept="image/*"></label><label>지도의 실제 가로 길이(미터) <input id="sWide" type="number" inputmode="numeric" min="5" max="2000" value="100"></label><p class="hint">벽은 검고 굵게, 문은 비워서 그리면 벽을 피해 길을 찾아요. 그림은 이 휴대폰 밖으로 나가지 않아요.</p></div>
+        <button class="main">근무지 만들기</button><p class="err" id="sError" role="alert"></p>
+      </form>
+      <form id="spotForm" autocomplete="off">
+        <h3><span id="spotSite"></span>에 점 찍기</h3>
+        <label>포지션 이름 <input id="pName" maxlength="20" placeholder="예: 입구"></label>
+        <label>여기 설 근무자 이름 (없어도 돼요) <input id="pWho" maxlength="20" placeholder="예: 가온"></label>
+        <button class="main">지도에서 자리 누르기</button><p class="err" id="pError" role="alert"></p>
+      </form>
+    </div>
+    <div id="gate" hidden>
+    <div id="asks"></div>
+    <form id="add" autocomplete="off">
+      <h3>내가 직접 등록하기</h3>
       <label>이름 <input id="fName" maxlength="20" required></label>
       <label>전화번호 <input id="fPhone" type="tel" inputmode="tel" placeholder="010-0000-0000"></label>
       <label>포지션 <select id="fPost"></select></label>
@@ -32,13 +55,23 @@
       <div id="invite" hidden></div>
       <p class="hint">체험판이라 이 화면에만 남고 어디에도 저장되지 않아요. 진짜 이름과 번호는 넣지 마세요.</p>
     </form>
+    </div>
   </aside>
 </section>
 <section id="worker" aria-label="근무자 휴대폰">
   <div class="map" id="workerMap"></div>
-  <label id="whoBox">체험 <select id="who" aria-label="어느 근무자 휴대폰인지 고르기"></select></label>
+  <label class="pill" id="whoBox">체험 <select id="who" aria-label="어느 근무자 휴대폰인지 고르기"></select></label>
   <button id="allMap" aria-pressed="false" hidden>전체 맵 보기</button>
   <div id="callCard" role="alert" hidden></div>
+  <form id="join" class="sheet" hidden autocomplete="off">
+    <h2>사용 허가 신청</h2>
+    <p>총괄 팀장이 허락해야 쓸 수 있어요.</p>
+    <label>근무지 <select id="jSite"></select></label>
+    <label>이름 <input id="jName" maxlength="20" placeholder="가짜 이름을 적어 주세요"></label>
+    <label>포지션 <select id="jPost"></select></label>
+    <button class="main">허가 신청하기</button><p class="err" id="jError" role="alert"></p>
+  </form>
+  <div id="wait" class="sheet" role="status" hidden><h2></h2><p></p></div>
   <div id="consent">
     <h2 id="cName"></h2>
     <p>근무하는 동안 상황실에서 내 위치를 볼 수 있어요.</p>
@@ -48,11 +81,15 @@
   </div>
   <div id="phone" hidden>
     <div id="orderCard" hidden></div>
+    <div id="guideCard" role="status" hidden></div>
+    <div id="orders"></div>
     <div id="inbox" role="status" hidden></div>
     <button id="mic"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span id="micText">눌러서 말하기</span></button>
     <p id="heard" role="status"></p>
     <div id="quick"></div>
     <form id="type"><input id="typed" maxlength="200" placeholder="글로 적어도 돼요" aria-label="메시지 적기"><button>보내기</button></form>
+    <label id="goBox">가는 길 찾기 <select id="dest"></select></label>
+    <button id="fix">내 자리가 틀리면 지도에서 바로잡기</button>
     <div class="row"><button id="rest">잠시 쉬기</button><button id="end">근무 끝</button><button id="danger">긴급</button></div>
   </div>
 </section>

@@ -1,4 +1,6 @@
-import { createBoard, STATUS, agoText, inviteText } from '../lib/staff.js';
+import { createBoard, STATUS, agoText, inviteText, approval, wayTo } from '../lib/staff.js';
+import { wallGrid, findPath, toRoute } from '../lib/indoor.js';
+import { parseRoute, createGuide, roundMeters } from '../lib/nav.js';
 import { distanceText, walkText, distance } from '../lib/geo.js';
 
 // 체험판: 이천 예스파크의 실제 도로 지도 위에 지어낸 포지션과 가짜 근무자를 올린다. 아무것도 저장하거나 보내지 않는다(말하기를 쓰면 휴대폰의 음성 인식 서비스가 소리를 듣는다).
@@ -6,10 +8,36 @@ const $ = id => document.getElementById(id), O = { lat: 37.2917, lng: 127.3822 }
 const at = (x, y) => ({ lat: O.lat + y / 111195, lng: O.lng + x / (111195 * Math.cos(O.lat * Math.PI / 180)) }), ll = p => [p.lng, p.lat];
 const POSTS = [['gate', '정문', 40, -150], ['info', '안내소', -125, 0], ['medic', '의무실', -20, -70], ['market', '판매 구역', 80, -45], ['craft', '체험관', 182, -25], ['stage', '중앙 무대', -30, 75], ['parkA', '주차장 A', -139, -100], ['parkB', '주차장 B', 168, -185]].map(([id, name, x, y]) => ({ id, name, ...at(x, y) }));
 const COLOR = { invited: '#64748b', ready: '#64748b', placed: '#1d4ed8', moving: '#c2410c', rest: '#64748b', done: '#64748b' };
-const board = createBoard({ event: '도자기 축제 (체험)', posts: POSTS }), S = board.state;
+const board = createBoard({ event: '이천 도자기 축제 행사장', posts: POSTS }), S = board.state;
 const crew = [['김하늘', 'gate'], ['이바다', 'stage'], ['박구름', 'market'], ['최나무', 'craft'], ['정별', 'parkA'], ['한솔', 'info']].map(([name, post], i) => board.add({ name, phone: `010-0000-000${i + 1}`, post }).worker);
 let selected = null, me = crew[0], tab = 'people', now = Date.now(), seeAll = false, quiet = '';
 board.setViewer(crew[1].id, true);
+let site = S.sites[0], noticeTo = 'all', lastOk = null, askId = null, placing = null, fixing = false, joining = false, guide = null; const walks = new Map();
+const here = () => S.workers.filter(w => w.site === site.id), herePosts = id => S.posts.filter(p => p.site === id), siteOf = id => S.sites.find(x => x.id === id);
+const metres = (o, x, y) => ({ lat: o.lat + y / 111195, lng: o.lng + x / (111195 * Math.cos(o.lat * Math.PI / 180)) });
+// ---- 실내 지도: 그림 한 장을 실제 크기로 깔고, 검은 선을 벽으로 읽는다 ----
+function planFrom(draw, w, h) {
+  const k = Math.min(1, 1600 / Math.max(w, h)), c = Object.assign(document.createElement('canvas'), { width: Math.round(w * k), height: Math.round(h * k) }), x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); draw(x, c.width, c.height);
+  const s = 640 / Math.max(c.width, c.height), g = Object.assign(document.createElement('canvas'), { width: Math.round(c.width * s), height: Math.round(c.height * s) }), y = g.getContext('2d'); y.drawImage(c, 0, 0, g.width, g.height);
+  const d = y.getImageData(0, 0, g.width, g.height).data, lum = new Uint8Array(g.width * g.height); for (let i = 0; i < lum.length; i++) lum[i] = d[i * 4] * .3 + d[i * 4 + 1] * .59 + d[i * 4 + 2] * .11;
+  return { url: c.toDataURL('image/jpeg', .85), ratio: c.height / c.width, grid: wallGrid(lum, g.width, g.height) };
+}
+function addIndoor(name, center, wide, plan) { return board.addSite({ name, kind: 'indoor', center, wide, tall: wide * plan.ratio, plan }); }
+const inPlan = (x, p) => Math.abs((p.lat - x.center.lat) * 111195) <= x.tall / 2 && Math.abs((p.lng - x.center.lng) * 111195 * Math.cos(x.center.lat * Math.PI / 180)) <= x.wide / 2;
+/** 실내에서 벽을 피해 가는 길. 못 찾으면 직선 */
+function indoorWay(x, a, b) {
+  const g = x.plan.grid, cos = 111195 * Math.cos(x.center.lat * Math.PI / 180), cell = p => [((p.lng - x.center.lng) * cos / x.wide + .5) * g.cols - .5, (.5 - (p.lat - x.center.lat) * 111195 / x.tall) * g.rows - .5];
+  const path = findPath(g, cell(a), cell(b)); if (!path) return { line: [a, b], straight: true };
+  const mid = path.slice(1, -1).map(([u, v]) => metres(x.center, ((u + .5) / g.cols - .5) * x.wide, (.5 - (v + .5) / g.rows) * x.tall)); return { line: [a, ...mid, b], straight: false };
+}
+const HALL = planFrom((x, w, h) => {
+  x.strokeStyle = '#111'; x.lineWidth = 12; const l = (...p) => { x.beginPath(); p.forEach(([a, b], i) => x[i ? 'lineTo' : 'moveTo'](a * w, b * h)); x.stroke(); };
+  l([.44, .98], [.01, .98], [.01, .02], [.99, .02], [.99, .98], [.56, .98]); l([.01, .62], [.2, .62]); l([.28, .62], [.7, .62]); l([.78, .62], [.99, .62]); l([.5, .02], [.5, .42]); l([.5, .54], [.5, .62]);
+  x.fillStyle = '#dbe6fb'; for (const [a, b] of [[.1, .14], [.27, .14], [.1, .36], [.27, .36], [.6, .14], [.78, .14], [.6, .36], [.78, .36]]) x.fillRect(a * w, b * h, .1 * w, .12 * h);
+}, 1200, 800);
+{ const C = metres(O, 0, 2600), { site: hall } = addIndoor('실내 전시장', C, 120, HALL), P = {}; for (const [k, name, x, y] of [['in', '입구', 0, -32], ['desk', '접수대', -30, -20], ['a', 'A홀', -28, 10], ['b', 'B홀', 30, 10], ['store', '창고', 42, -22]]) P[k] = board.addPost(hall.id, { name, ...metres(C, x, y) }).post.id;
+  for (const [i, [name, k]] of [['강별', 'in'], ['윤솔', 'desk'], ['도담', 'a'], ['하람', 'b']].entries()) crew.push(board.add({ name, phone: `010-0000-001${i}`, post: P[k] }).worker);
+  for (const [name, p] of [['가람', 'gate'], ['나래', 'info'], ['다온', 'market'], ['라온', 'parkB'], ['마루', P.store]]) board.ask({ name, phone: '', post: p }, now); }
 crew.slice(1).forEach(w => { board.consent(w.id, now); board.start(w.id); const p = board.post(w.post); board.move(w.id, { lat: p.lat + 5e-5, lng: p.lng + 5e-5 }, now); });
 
 // ---- 지도 ----
@@ -17,13 +45,24 @@ const fc = features => ({ type: 'FeatureCollection', features });
 const BASE = await fetch('https://tiles.openfreemap.org/styles/liberty', { signal: AbortSignal.timeout(6000) }).then(r => r.json()).catch(() => ({ version: 8, glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf', sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#eef1ea' } }] }));
 for (const l of BASE.layers) if (JSON.stringify(l.layout?.['text-field'] ?? '').includes('name')) l.layout['text-field'] = ['coalesce', ['get', 'name:ko'], ['get', 'name']];
 function makeMap(container, zoom) {
-  const map = new maplibregl.Map({ container, center: ll(at(0, -40)), zoom, attributionControl: { compact: true }, style: { ...BASE, sources: { ...BASE.sources, trail: { type: 'geojson', data: fc([]) }, way: { type: 'geojson', data: fc([]) }, posts: { type: 'geojson', data: fc(POSTS.map(p => ({ type: 'Feature', properties: { name: p.name }, geometry: { type: 'Point', coordinates: ll(p) } }))) } },
+  const map = new maplibregl.Map({ container, center: ll(at(0, 10)), zoom, attributionControl: { compact: true }, style: { ...BASE, sources: { ...BASE.sources, trail: { type: 'geojson', data: fc([]) }, way: { type: 'geojson', data: fc([]) }, posts: { type: 'geojson', data: fc([]) } },
     layers: [...structuredClone(BASE.layers),
+      { id: 'cover', type: 'background', layout: { visibility: 'none' }, paint: { 'background-color': '#e9edf4' } },
       { id: 'trail', type: 'line', source: 'trail', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#c2410c', 'line-width': 5, 'line-opacity': .75 } }, { id: 'way', type: 'line', source: 'way', layout: { 'line-cap': 'round' }, paint: { 'line-color': '#1d4ed8', 'line-width': 5, 'line-dasharray': [.2, 2] } },
+      { id: 'spots', type: 'circle', source: 'posts', paint: { 'circle-radius': 6, 'circle-color': '#fff', 'circle-stroke-width': 3, 'circle-stroke-color': '#3b4256' } },
       { id: 'posts', type: 'symbol', source: 'posts', layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Bold'], 'text-size': 15, 'text-offset': [0, 1.1], 'text-anchor': 'top', 'text-allow-overlap': true }, paint: { 'text-color': '#3b4256', 'text-halo-color': '#fff', 'text-halo-width': 2 } }] }, localIdeographFontFamily: '"Apple SD Gothic Neo","Noto Sans KR",sans-serif' });
-  const pins = new Map();
+  const pins = new Map(); let ready = false, shown = '';
+  map.on('style.load', () => { ready = true; render(); });
   map.on('load', () => document.querySelector(`#${container} .maplibregl-ctrl-attrib`)?.classList.remove('maplibregl-compact-show'));
-  return { map, draw(list, trailOf, way) {
+  return { map, center(x, zoom) { x.kind === 'indoor' ? map.fitBounds([ll(metres(x.center, -x.wide / 2, -x.tall / 2)), ll(metres(x.center, x.wide / 2, x.tall / 2))], { padding: { top: 70, bottom: container === 'workerMap' ? 34 : 24, left: 16, right: 16 }, duration: 0 }) : map.jumpTo({ center: ll(x.center ?? at(0, 10)), zoom }); },
+  /** 이 근무지의 바탕(실내면 그림)과 포지션을 깐다 */
+  show(x) {
+    const key = `${x.id}/${herePosts(x.id).length}`; if (!ready || shown === key) return; const moved = shown.split('/')[0] !== x.id; shown = key;
+    map.getSource('posts').setData(fc(herePosts(x.id).map(p => ({ type: 'Feature', properties: { name: p.name }, geometry: { type: 'Point', coordinates: ll(p) } })))); if (!moved) return;
+    if (map.getLayer('plan')) map.removeLayer('plan'); if (map.getSource('plan')) map.removeSource('plan');
+    map.setLayoutProperty('cover', 'visibility', x.kind === 'indoor' ? 'visible' : 'none');
+    if (x.kind === 'indoor') { const [w, h] = [x.wide / 2, x.tall / 2]; map.addSource('plan', { type: 'image', url: x.plan.url, coordinates: [[-w, h], [w, h], [w, -h], [-w, -h]].map(p => ll(metres(x.center, ...p))) }); map.addLayer({ id: 'plan', type: 'raster', source: 'plan', paint: { 'raster-fade-duration': 0 } }, 'trail'); }
+  }, draw(list, trailOf, way) {
     for (const w of S.workers) {
       const show = list.includes(w) && w.pos;
       let m = pins.get(w.id);
@@ -52,10 +91,10 @@ const postName = id => board.post(id).name;
 /** 정문으로, 안내소로 */
 const toward = id => { const n = postName(id), c = (n.charCodeAt(n.length - 1) - 0xac00) % 28; return n + (/[가-힣]$/.test(n) && c && c !== 8 ? '으로' : '로'); };
 function people() {
-  const all = S.workers.every(w => w.viewer), share = h('button', { className: 'share', textContent: '모든 근무자에게 전체 맵 보여주기', onclick: () => { board.setAllViewers(!all); render(); } }); share.setAttribute('aria-pressed', all);
-  return [share, ...S.workers.map(w => {
+  const crewHere = here().filter(w => w.status !== 'waiting' && w.status !== 'refused'), all = crewHere.length > 0 && crewHere.every(w => w.viewer), share = h('button', { className: 'share', textContent: '모든 근무자에게 전체 맵 보여주기', onclick: () => { board.setAllViewers(!all, site.id); render(); } }); share.setAttribute('aria-pressed', all);
+  return [share, ...crewHere.map(w => {
     const left = board.remaining(w.id), open = w.id === selected;
-    const head = h('button', { onclick: () => { selected = open ? null : w.id; if (!open && w.pos) T.map.easeTo({ center: ll(w.pos) }); render(); } },
+    const head = h('button', { onclick: () => { selected = open ? null : w.id; if (!open && w.pos && site.kind !== 'indoor') T.map.easeTo({ center: ll(w.pos) }); render(); } },
       h('span', { className: 'dot' }), h('span', { className: 'who' }, h('b', { textContent: w.name }), h('span', { textContent: (w.order ? `${postName(w.post)} → ${postName(w.order.to)}` : postName(w.post)) + (w.viewer ? ' · 전체 맵' : '') })),
       h('span', { className: 'state' }, w.order && !w.order.departed ? '지시 보냄' : STATUS[w.status], h('span', { className: 'when', textContent: left !== null && w.order.departed ? `${distanceText(left)} 남음` : agoText(w.seen, now) })));
     head.setAttribute('aria-expanded', open);
@@ -64,13 +103,14 @@ function people() {
       const acts = h('div', { className: 'acts' }), on = ['placed', 'moving'].includes(w.status);
       if (on) {
         row.append(h('p', { className: 'lab', textContent: `${w.name}님에게 지시하기` }), speakBox(`예: 주차장 B로 이동해 주세요`, text => callWorker(w, text), ''));
-        const pick = h('select', {}, new Option('포지션 골라 보내기', ''), ...S.posts.filter(p => p.id !== w.post).map(p => new Option(p.name, p.id))); pick.setAttribute('aria-label', '이동할 포지션');
+        const pick = h('select', {}, new Option('포지션 골라 보내기', ''), ...herePosts(w.site).filter(p => p.id !== w.post).map(p => new Option(p.name, p.id))); pick.setAttribute('aria-label', '이동할 포지션');
         pick.onchange = () => { if (pick.value) { const to = pick.value; pick.blur(); callWorker(w, `${toward(to)} 이동해 주세요`); } }; acts.append(pick);
       }
       const view = h('button', { className: 'share', textContent: '이 사람에게 전체 맵 보여주기', onclick: () => { board.setViewer(w.id, !w.viewer); render(); } }); view.setAttribute('aria-pressed', w.viewer);
       if (w.phone) acts.append(h('a', { href: `tel:${w.phone}`, textContent: `전화 ${w.phone}`, onclick: e => e.preventDefault() }));
-      if (w.status === 'invited') acts.append(h('button', { textContent: '근무자 링크', onclick: () => { tab = 'add'; showInvite(w); render(); } }));
+      if (w.status === 'invited') acts.append(h('button', { textContent: '근무자 링크', onclick: () => { tab = 'gate'; showInvite(w); render(); $('invite').scrollIntoView(); } }));
       acts.append(h('button', { textContent: '이 사람 휴대폰 보기', onclick: () => { be(w); go('worker'); } }));
+      acts.append(w.status === 'blocked' ? h('button', { textContent: '다시 허락하기', onclick: () => { board.approve(w.id); render(); } }) : h('button', { textContent: '사용 허가 거두기', onclick: () => { board.block(w.id); if (w === me) stopGuide(); render(); } }));
       row.append(acts, view);
       if (on) row.append(h('p', { className: 'lab', textContent: `내가 ${w.name}이라면 (체험)` }), speakBox('예: 화장실 가고 싶어요, 상황 발생', text => { be(w); send(text); }, 'self'));
     }
@@ -83,17 +123,52 @@ function speakBox(hint, done, kind) {
   input.setAttribute('aria-label', hint); mic.onclick = () => listen(mic, text => { input.value = text; }, text => { if (text === null) { input.placeholder = '마이크를 쓸 수 없어요. 적어 주세요'; input.focus(); } else { input.value = ''; if (text.trim()) done(text); } });
   return f;
 }
-function be(w) { if (rec) rec.abort(); me = w; seeAll = false; $('heard').textContent = ''; M.map.jumpTo({ center: ll(w.pos ?? board.post(w.post)) }); }
+function be(w) {
+  if (rec) rec.abort(); if (w !== me) stopGuide(); me = w; joining = seeAll = fixing = false; $('heard').textContent = ''; focusMe();
+  if (w.status === 'moving' && w.order) { walks.delete(w.id); startGuide({ post: board.post(w.order.to) }, true); }
+}
+const focusMe = () => { const x = siteOf(me.site); x.kind === 'indoor' ? M.center(x) : M.map.jumpTo({ center: ll(me.pos ?? board.post(me.post)), zoom: 16 }); };
+/** 상황실이 보는 근무지를 바꾼다 */
+function setSite(x) { site = x; selected = null; placing = null; $('fPost').replaceChildren(...herePosts(x.id).map(p => new Option(p.name, p.id))); render(); T.center(x, innerWidth < 1000 ? 15.3 : 16); }
+/** 허가 요청이 모두 모이는 곳. 말 한마디로 근무지 전체를 승인할 수 있다 */
+const okay = (ids, text) => { lastOk = { ids, text }; if (S.workers.every(w => w.id !== askId || w.status !== 'waiting')) askId = null; speakOut(text); render(); };
+const bulk = x => { const ids = board.approveAll(x.id); okay(ids, ids.length ? `${x.name} 근무자 ${ids.length}명을 승인했어요` : `${x.name}에는 기다리는 사람이 없어요`); };
+const allow = w => { board.approve(w.id); okay([w.id], `${w.name}님을 승인했어요`); };
+function gate() {
+  const all = board.waiting(), out = [h('p', { className: 'lab', textContent: '말로 승인하기' }), speakBox(`예: ${site.name} 다 승인해 줘`, text => {
+    const a = approval(text, S.sites, all, site); if (a?.site) return bulk(a.site); if (a?.worker) return allow(a.worker);
+    lastOk = { ids: [], text: a ? `“${text}” 누구를 승인할지 헷갈려서 아무도 승인하지 않았어요. 근무지 이름까지 말해 주세요.` : `“${text}” 승인하는 말이 아니라서 그대로 두었어요.` }; render();
+  }, 'self')];
+  if (lastOk) { const undo = lastOk.ids.filter(id => board.find(id).status !== 'waiting'), e = h('div', { className: 'done' }, h('span', { textContent: lastOk.text })); if (undo.length) e.append(h('button', { textContent: '되돌리기', onclick: () => { board.undo(undo); lastOk = null; render(); } })); out.push(e); }
+  if (!all.length) out.push(h('p', { className: 'empty', textContent: '기다리는 사람이 없어요. 누가 쓰겠다고 하면 여기로 와요.' }));
+  for (const x of S.sites) { const list = board.waiting(x.id); if (!list.length) continue; out.push(h('h3', { textContent: x.name }), h('button', { className: 'bulk', textContent: `${list.length}명 모두 승인`, onclick: () => bulk(x) }),
+    ...list.map(w => h('div', { className: 'ask' }, h('span', {}, h('b', { textContent: w.name }), h('small', { textContent: `${postName(w.post)} · ${agoText(w.asked, now)}` })), h('button', { className: 'yes', textContent: '허락', onclick: () => allow(w) }), h('button', { textContent: '거절', onclick: () => { board.refuse(w.id); if (askId === w.id) askId = null; render(); } })))); }
+  out.push(h('div', { className: 'acts' }, h('button', { textContent: '시험: 가짜 신청 100명 넣기', onclick: () => { const posts = herePosts(site.id); if (!posts.length) return; const n = S.workers.length; for (let i = 0; i < 100; i++) board.ask({ name: `근무자${n + i}`, phone: '', post: posts[i % posts.length].id }, Date.now()); render(); } })));
+  return out;
+}
+/** 지시사항·업무 공유 */
+function notices() {
+  const list = S.notices.filter(n => n.site === site.id).reverse(), crewHere = here().filter(w => !['waiting', 'refused', 'blocked'].includes(w.status));
+  if (noticeTo !== 'all' && !crewHere.some(w => w.id === noticeTo)) noticeTo = 'all';
+  const to = h('select', { className: 'to', onchange: () => { noticeTo = to.value; to.blur(); render(); } }, new Option(`${site.name} 모두에게`, 'all', noticeTo === 'all'), ...crewHere.map(w => new Option(`${w.name}님에게만`, w.id, noticeTo === w.id))); to.setAttribute('aria-label', '받는 사람');
+  return [h('p', { className: 'lab', textContent: '지시사항·업무 공유 보내기' }), to, speakBox('예: 12시에 교대합니다', text => sendNotice(text), ''), ...(list.length ? list.map(n => { const { all, left } = board.readers(n); return h('div', { className: 'msg' }, h('span', { className: 'kind', textContent: n.to === 'all' ? '모두' : board.find(n.to).name }), ' ', h('span', { className: 'when', textContent: agoText(n.at, now) }), h('p', { textContent: n.text }), h('span', { className: 'when', textContent: left.length ? `확인 ${all.length - left.length}/${all.length}명 · 아직: ${left.slice(0, 5).map(w => w.name).join(', ')}${left.length > 5 ? ` 외 ${left.length - 5}명` : ''}` : `${all.length}명 모두 확인했어요` })); }) : [h('p', { className: 'empty', textContent: '아직 보낸 지시사항이 없어요.' })])];
+}
+function sendNotice(text) {
+  const n = board.notice(site.id, noticeTo, text, Date.now()); if (!n) return;
+  if (board.noticesFor(me.id).includes(n)) { ring(); later(900, () => { if (!n.read[me.id]) speakOut(`${n.to === 'all' ? '전체' : me.name + '님'} 지시사항. ${n.text}`); }); }
+  board.readers(n).all.filter(w => w !== me && w.consent).forEach((w, i) => later(2500 + (i % 8) * 700, () => { if (w !== me) board.readNotice(n.id, w.id, Date.now()); }));
+  render();
+}
 /** 상황실 → 근무자: 호출음, 음성, 말풍선을 함께 */
 function callWorker(w, text) {
-  const m = board.call(w.id, text, Date.now()); if (!m) return;
+  const m = board.call(w.id, text, Date.now()); if (!m) return; walks.delete(w.id);
   if (w === me) { ring(); later(900, () => { if (w.call?.id === m.id && !w.call.heard) speakOut(`상황실입니다. ${m.text}`); }); }
   else later(2600, () => { if (w.call?.id !== m.id) return; w.call.done = true; board.heard(w.id); const go = w.order && !w.order.departed; board.say(w.id, go ? `네, ${postName(w.order.to)} 쪽으로 가겠습니다` : '네, 알겠습니다', Date.now()); if (go) board.depart(w.id, Date.now()); fade(w); });
   render();
 }
 const fade = w => { const id = w.bubble; setTimeout(() => { if (w.bubble === id) { w.bubble = null; render(); } }, 6000); };
 function talk() {
-  const list = [...S.log].reverse();
+  const list = S.log.filter(m => board.find(m.worker).site === site.id).reverse();
   return list.length ? list.map(m => {
     const w = board.find(m.worker), e = h('div', { className: `msg${m.urgent ? ' urgent' : ''}` }, h('span', { className: 'kind', textContent: m.kind }), m.from === 'tower' ? ` 상황실 → ${w.name} ` : ` ${w.name} · ${postName(w.post)} `, h('span', { className: 'when', textContent: agoText(m.at, now) }), h('p', { textContent: m.text }));
     if (m.reply) e.append(h('p', { className: 'answer', textContent: `상황실: ${m.reply.text}` }));
@@ -102,9 +177,9 @@ function talk() {
   }) : [h('p', { className: 'empty', textContent: '아직 메시지가 없어요. 근무자가 말하면 여기와 지도에 함께 떠요.' })];
 }
 function answers(m) {
-  const w = board.find(m.worker), say = text => h('button', { textContent: text, onclick: () => { board.reply(m.id, text, Date.now()); if (w === me) chime(); render(); } }), box = h('div', { className: 'acts' }, h('button', { textContent: '지도에서 보기', onclick: () => { selected = w.id; if (w.pos) T.map.easeTo({ center: ll(w.pos), zoom: 16.4 }); render(); } }));
+  const w = board.find(m.worker), say = text => h('button', { textContent: text, onclick: () => { board.reply(m.id, text, Date.now()); if (w === me) chime(); render(); } }), box = h('div', { className: 'acts' }, h('button', { textContent: '지도에서 보기', onclick: () => { if (w.site !== site.id) setSite(siteOf(w.site)); selected = w.id; if (w.pos) T.map.easeTo({ center: ll(w.pos), zoom: site.kind === 'indoor' ? 18.5 : 16.4 }); render(); } }));
   if (m.kind === '교대') box.append(h('button', { className: 'main', textContent: '가까운 사람 보내기', onclick: () => {
-    const free = S.workers.filter(x => x !== w && x !== me && x.status === 'placed' && x.pos && !x.order).sort((a, b) => distance(a.pos, w.pos ?? board.post(w.post)) - distance(b.pos, w.pos ?? board.post(w.post)))[0];
+    const free = S.workers.filter(x => x.site === w.site && x !== w && x !== me && x.status === 'placed' && x.pos && !x.order).sort((a, b) => distance(a.pos, w.pos ?? board.post(w.post)) - distance(b.pos, w.pos ?? board.post(w.post)))[0];
     if (!free) return board.reply(m.id, '지금 갈 수 있는 사람을 찾고 있어요', Date.now()), render();
     board.order(free.id, w.post, Date.now()); board.reply(m.id, `${free.name}님이 교대하러 가요`, Date.now()); if (w === me) chime();
     later(1400, () => { board.say(free.id, `${toward(free.order.to)} 교대 가겠습니다`, Date.now()); board.depart(free.id, Date.now()); }); render();
@@ -115,7 +190,7 @@ function answers(m) {
   return box;
 }
 function showInvite(w) {
-  const url = new URL(`#${w.id}`, location.href).href, text = inviteText(w, S.event, url), note = h('p', { className: 'hint' });
+  const url = new URL(`#${w.id}`, location.href).href, text = inviteText(w, siteOf(w.site).name, url), note = h('p', { className: 'hint' });
   $('invite').hidden = false;
   $('invite').replaceChildren(h('b', { textContent: `${w.name}님 전용 링크` }), h('code', { textContent: url }), h('div', { className: 'acts' },
     h('button', { type: 'button', textContent: '안내문 복사', onclick: async () => { try { await navigator.clipboard.writeText(text); note.textContent = '복사했어요. 문자나 카톡에 붙여넣으면 돼요.'; } catch { note.textContent = text; } } }),
@@ -125,23 +200,35 @@ function showInvite(w) {
 let pressing = false;
 addEventListener('click', () => { pressing = false; }, true);
 for (const [e, on] of [['pointerdown', true], ['pointerup', false], ['pointercancel', false]]) addEventListener(e, () => { if (on) pressing = true; else setTimeout(() => { pressing = false; }, 350); }, true);
-const busy = el => pressing || el.contains(document.activeElement) && ['SELECT', 'INPUT'].includes(document.activeElement.tagName) || !!el.querySelector('.on');
+const busy = el => pressing || el.contains(document.activeElement) && ['SELECT', 'INPUT'].includes(document.activeElement.tagName) || !!el.querySelector('button.on') || [...el.querySelectorAll('.speak input')].some(i => i.value);
 const setKids = (el, kids) => { const sig = kids.map(k => k.outerHTML).join(''); if (el._sig === sig || busy(el)) return; el._sig = sig; const y = el.scrollTop; el.replaceChildren(...kids); el.scrollTop = y; };
 function render() {
   now = Date.now();
   for (const b of document.querySelectorAll('[data-tab]')) b.setAttribute('aria-pressed', b.dataset.tab === tab);
-  for (const id of ['people', 'talk', 'add']) $(id).hidden = id !== tab;
+  for (const id of ['people', 'talk', 'notice', 'gate', 'place']) $(id).hidden = id !== tab;
+  if (tab === 'gate') setKids($('asks'), gate()); if (tab === 'notice') setKids($('notice'), notices());
   if (tab === 'people') setKids($('people'), people()); if (tab === 'talk') setKids($('talk'), talk());
-  const open = S.log.filter(m => m.open).length; $('openCount').hidden = !open; $('openCount').textContent = open;
+  const pend = board.waiting().length; $('askCount').hidden = !pend; $('askCount').textContent = pend;
+  if ($('site').options.length !== S.sites.length) $('site').replaceChildren(...S.sites.map(x => new Option(x.name, x.id))); if (document.activeElement !== $('site')) $('site').value = site.id; $('spotSite').textContent = site.name;
+  const open = S.log.filter(m => m.open && board.find(m.worker).site === site.id).length; $('openCount').hidden = !open; $('openCount').textContent = open;
   const u = board.emergency(); $('urgent').hidden = !u;
-  if (u) { const w = board.find(u.worker), sig = `${u.id}${!!u.reply}`; if ($('urgent').dataset.sig !== sig) { $('urgent').dataset.sig = sig; $('urgent').replaceChildren(h('b', { textContent: `긴급 · ${w.name} (${postName(w.post)})` }), h('span', { textContent: u.reply ? `${u.text} → ${u.reply.text}` : u.text }), answers(u)); } } else delete $('urgent').dataset.sig;
+  if (u) { const w = board.find(u.worker), sig = `${u.id}${!!u.reply}`; if ($('urgent').dataset.sig !== sig) { $('urgent').dataset.sig = sig; $('urgent').replaceChildren(h('b', { textContent: `긴급 · ${w.name} (${w.site === site.id ? '' : siteOf(w.site).name + ' '}${postName(w.post)})` }), h('span', { textContent: u.reply ? `${u.text} → ${u.reply.text}` : u.text }), answers(u)); } } else delete $('urgent').dataset.sig;
+  const a = askId && board.find(askId); $('askCard').hidden = !a || !!u; $('placing').hidden = !placing; if (placing) $('placing').textContent = `지도에서 “${placing.name}” 자리를 누르세요 · 취소`;
+  if (a && $('askCard').dataset.id !== a.id) { $('askCard').dataset.id = a.id; $('askCard').replaceChildren(h('b', { textContent: `${siteOf(a.site).name}에서 ${a.name}님이 사용하려고 해요. 허가할까요?` }), h('span', { textContent: `포지션 ${postName(a.post)}` }), h('div', { className: 'acts' }, h('button', { className: 'main', textContent: '허가', onclick: () => allow(a) }), h('button', { textContent: '거절', onclick: () => { board.refuse(a.id); askId = null; render(); } }), h('button', { textContent: '나중에', onclick: () => { askId = null; render(); } }))); }
   siren(u && !u.reply && quiet !== u.id ? u : null);
   phone(); drawMaps();
-  if (me.pos && me.status === 'moving' && !seeAll) M.map.easeTo({ center: ll(me.pos), duration: 450 });
+  if (me.pos && me.status === 'moving' && !seeAll && siteOf(me.site).kind !== 'indoor') M.map.easeTo({ center: ll(me.pos), duration: 450 });
 }
-function drawMaps() { T.draw(S.workers, S.workers.filter(w => w.status === 'moving'), null); M.draw(seeAll ? board.visibleTo(me.id) : [me], me.status === 'moving' ? [me] : [], me.order && me.pos ? [me.pos, board.post(me.order.to)] : null); }
+function drawMaps() {
+  T.show(site); M.show(siteOf(joining ? $('jSite').value || site.id : me.site));
+  T.draw(here(), here().filter(w => w.status === 'moving'), null);
+  M.draw(joining ? [] : seeAll ? board.visibleTo(me.id) : [me], me.status === 'moving' ? [me] : [], guide?.route ? [me.pos ?? guide.route.points[0], ...guide.route.points.filter(p => p.m > guide.run.progress)] : me.order && me.pos ? [me.pos, board.post(me.order.to)] : null);
+}
 function phone() {
-  if ($('who').options.length !== S.workers.length) $('who').replaceChildren(...S.workers.map(w => new Option(w.name, w.id))); if (document.activeElement !== $('who')) $('who').value = me.id;
+  if ($('who').options.length !== S.workers.length + 1) $('who').replaceChildren(new Option('+ 처음 온 사람', 'new'), ...S.workers.map(w => new Option(w.name, w.id))); if (document.activeElement !== $('who')) $('who').value = joining ? 'new' : me.id;
+  const shut = { waiting: ['허가를 기다리고 있어요', '총괄 팀장이 허락하면 바로 시작할 수 있어요.'], refused: ['허가를 받지 못했어요', '총괄 팀장에게 물어봐 주세요.'], blocked: ['사용할 수 없어요', '총괄 팀장이 사용 허가를 거두었어요. 위치와 이동 경로는 지웠어요.'] }[me.status];
+  $('join').hidden = !joining; $('wait').hidden = joining || !shut; if (shut) { $('wait').children[0].textContent = shut[0]; $('wait').children[1].textContent = `${siteOf(me.site).name} · ${me.name}님. ${shut[1]}`; }
+  if (joining || shut) { for (const id of ['consent', 'phone', 'allMap', 'callCard']) $(id).hidden = true; seeAll = false; return; }
   $('cName').textContent = `${me.name}님, 안녕하세요`; const on = !!me.consent && me.status !== 'done';
   $('consent').hidden = on; $('phone').hidden = !on; $('agree').textContent = me.status === 'done' ? '다시 근무 시작' : '동의하고 근무 시작';
   $('rest').textContent = me.status === 'rest' ? '다시 근무하기' : '잠시 쉬기';
@@ -149,9 +236,13 @@ function phone() {
   const all = on && board.canSeeAll(me.id); if (!all && seeAll) { seeAll = false; }
   $('allMap').hidden = !all || !$('callCard').hidden; $('allMap').setAttribute('aria-pressed', seeAll); $('allMap').textContent = seeAll ? '내 위치만 보기' : '전체 맵 보기';
   const c = on && me.call && !me.call.heard ? me.call : null; $('callCard').hidden = !c;
-  if (c && $('callCard').dataset.id !== c.id) { $('callCard').dataset.id = c.id; $('callCard').replaceChildren(h('b', { textContent: '상황실에서 부릅니다' }), h('p', { textContent: c.text }), h('div', { className: 'acts' }, h('button', { textContent: '네, 알겠습니다', onclick: () => { board.heard(me.id); me.call.done = true; stopVoice(); const g = me.order && !me.order.departed; board.say(me.id, g ? `네, ${postName(me.order.to)} 쪽으로 가겠습니다` : '네, 알겠습니다', Date.now()); if (g) board.depart(me.id, Date.now()); fade(me); render(); } }), h('button', { textContent: '다시 듣기', onclick: () => speakOut(`상황실입니다. ${c.text}`) }))); }
+  if (c && $('callCard').dataset.id !== c.id) { $('callCard').dataset.id = c.id; $('callCard').replaceChildren(h('b', { textContent: '상황실에서 부릅니다' }), h('p', { textContent: c.text }), h('div', { className: 'acts' }, h('button', { textContent: '네, 알겠습니다', onclick: () => { board.heard(me.id); me.call.done = true; stopVoice(); const g = me.order && !me.order.departed; board.say(me.id, g ? `네, ${postName(me.order.to)} 쪽으로 가겠습니다` : '네, 알겠습니다', Date.now()); if (g) { board.depart(me.id, Date.now()); startGuide({ post: board.post(me.order.to) }, true); } fade(me); render(); } }), h('button', { textContent: '다시 듣기', onclick: () => speakOut(`상황실입니다. ${c.text}`) }))); }
+  setKids($('orders'), board.noticesFor(me.id).filter(n => !n.read[me.id] || now - n.read[me.id] < 6e5).slice(-4).reverse().map(n => h('div', { className: 'order' }, h('span', {}, h('small', { textContent: n.to === 'all' ? '전체 지시사항' : '나에게 온 지시사항' }), n.text), n.read[me.id] ? h('small', { textContent: '확인함' }) : h('button', { textContent: '확인', onclick: () => { board.readNotice(n.id, me.id, Date.now()); stopVoice(); render(); } }))));
+  const goals = [new Option('어디로 갈까요?', ''), ...herePosts(me.site).map(p => new Option(p.name, `p:${p.id}`)), ...S.workers.filter(w => w !== me && w.site === me.site && w.consent && w.status !== 'done').map(w => new Option(`${w.name}님 (${postName(w.post)})`, `w:${w.id}`))], gs = goals.map(o => o.text).join(); if ($('dest').dataset.sig !== gs && document.activeElement !== $('dest')) { $('dest').dataset.sig = gs; $('dest').replaceChildren(...goals); }
+  $('fix').className = fixing ? 'on' : ''; $('fix').textContent = fixing ? '지금 서 있는 곳을 지도에서 누르세요 · 취소' : '내 자리가 틀리면 지도에서 바로잡기';
+  $('phone').classList.toggle('guiding', !!guide); $('guideCard').hidden = !guide; if (guide) { const g = guide, sig = `${g.title}${g.line}${!!g.route}${g.walking}`; if ($('guideCard').dataset.sig !== sig) { $('guideCard').dataset.sig = sig; const acts = h('div', { className: 'acts' }); if (g.route && !g.walking) acts.append(h('button', { textContent: '출발', onclick: () => { g.walking = true; render(); } })); if (g.route) acts.append(h('button', { textContent: '다시 듣기', onclick: () => speakOut(g.line) })); acts.append(h('button', { textContent: '안내 끝', onclick: () => { stopGuide(); render(); } })); $('guideCard').replaceChildren(h('b', { textContent: g.title }), h('span', { textContent: g.line }), acts); } } else delete $('guideCard').dataset.sig;
   $('orderCard').hidden = !me.order;
-  if (me.order) { const left = board.remaining(me.id) ?? 0, sig = `${me.order.at}${!!me.order.departed}`; if ($('orderCard').dataset.sig !== sig) { $('orderCard').dataset.sig = sig; $('orderCard').replaceChildren(h('b', { textContent: `${toward(me.order.to)} 이동해 주세요` }), h('span'), h('button', { className: 'main', textContent: me.order.departed ? '도착했어요' : '출발', onclick: () => { me.order.departed ? board.arrive(me.id) : board.depart(me.id, Date.now()); render(); } })); } $('orderCard').children[1].textContent = `${distanceText(left)} · ${walkText(left)}`; } else delete $('orderCard').dataset.sig;
+  if (me.order) { const left = board.remaining(me.id) ?? 0, sig = `${me.order.at}${!!me.order.departed}`; if ($('orderCard').dataset.sig !== sig) { $('orderCard').dataset.sig = sig; $('orderCard').replaceChildren(h('b', { textContent: `${toward(me.order.to)} 이동해 주세요` }), h('span'), h('button', { className: 'main', textContent: me.order.departed ? '도착했어요' : '출발', onclick: () => { me.order.departed ? (board.arrive(me.id), stopGuide()) : (board.depart(me.id, Date.now()), startGuide({ post: board.post(me.order.to) }, true)); render(); } })); } $('orderCard').children[1].textContent = `${distanceText(left)} · ${walkText(left)}`; } else delete $('orderCard').dataset.sig;
 }
 
 // ---- 소리 ----
@@ -165,17 +256,47 @@ function siren(m) {
   wailFor = m?.id ?? null; if (!m) return;
   const w = board.find(m.worker), horn = () => { tone([[740, .22], [988, .22], [740, .22], [988, .22], [740, .22], [988, .3]], .5, 'square'); navigator.vibrate?.([300, 120, 300, 120, 300]); };
   const cycle = () => { horn(); wail = [setTimeout(horn, 1600), setTimeout(() => speakOut(`긴급. ${postName(w.post)}, ${w.name}. ${m.text}`), 3200), setTimeout(cycle, 9000)]; };
-  cycle(); if (w.pos) T.map.easeTo({ center: ll(w.pos), offset: [0, innerWidth < 1000 ? 150 : 60] });
+  cycle(); if (w.pos && w.site === site.id) T.map.easeTo({ center: ll(w.pos), offset: [0, innerWidth < 1000 ? 150 : 60] });
 }
 const stopVoice = () => window.speechSynthesis?.cancel();
 function speakOut(text) { if (!window.speechSynthesis) return; stopVoice(); speechSynthesis.speak(Object.assign(new SpeechSynthesisUtterance(text), { lang: 'ko-KR', rate: 1.05 })); }
 const later = (ms, f) => setTimeout(() => { f(); render(); }, ms);
-function send(text, urgent = false) { const m = board.say(me.id, text, Date.now(), urgent); if (!m) return; $('heard').textContent = `상황실에 보냈어요: “${m.text}”`; $('typed').value = ''; if (!m.urgent) { chime(); if (!m.open) fade(me); } render(); }
+// ---- 가는 길: 실내는 그림의 벽을 피해서, 야외는 걷는 길로 ----
+const TURN = { left: '왼쪽으로 도세요', right: '오른쪽으로 도세요', slightLeft: '왼쪽 길로 가세요', slightRight: '오른쪽 길로 가세요', uturn: '뒤로 도세요' };
+const cueText = (c, end) => c.type === 'arrive' ? `도착했어요. ${end}` : c.type === 'now' ? `여기서 ${TURN[c.turn]}` : c.turn ? `${roundMeters(c.meters)}미터 앞에서 ${TURN[c.turn]}` : `${roundMeters(c.meters)}미터 곧장 가세요`;
+/** 찾은 길 전체가 보이게 */
+function showWay() { if (!guide?.route || guide.walking) return; const b = new maplibregl.LngLatBounds(); for (const p of guide.route.points) b.extend(ll(p)); M.map.fitBounds(b, { padding: { top: 80, bottom: 45, left: 45, right: 45 }, maxZoom: 20, duration: 0 }); }
+M.map.on('resize', () => { if (joining) return; if (guide?.route && !guide.walking) showWay(); else if (siteOf(me.site).kind === 'indoor') M.center(siteOf(me.site)); });
+function stopGuide() { if (guide) stopVoice(); guide = null; }
+let lastAsk = 0;
+async function footWay(a, b) {
+  const wait = lastAsk + 1100 - Date.now(); lastAsk = Date.now() + Math.max(0, wait); if (wait > 0) await new Promise(f => setTimeout(f, wait));
+  const p = q => `${q.lng.toFixed(6)},${q.lat.toFixed(6)}`; return parseRoute(await (await fetch(`https://routing.openstreetmap.de/routed-foot/route/v1/foot/${p(a)};${p(b)}?overview=full&geometries=geojson&steps=true`, { signal: AbortSignal.timeout(9000) })).json());
+}
+/** 동료의 지금 위치는 전체 맵을 허락받은 사람만 쓴다. 아니면 그 동료의 포지션으로 안내한다 */
+async function startGuide(goal, walking = false) {
+  if (!me.pos) return; const who = goal.worker, live = who && board.canSeeAll(me.id) && who.pos, end = live || board.post(who ? who.post : goal.post.id), x = siteOf(me.site), name = who ? `${who.name}님${live ? '' : ` 포지션(${postName(who.post)})`}` : goal.post.name;
+  const g = guide = { title: `${name} 가는 길`, line: '길을 찾고 있어요', name, walking: false, route: null }; render(); let route = null, straight = false;
+  if (x.kind === 'indoor') { const r = indoorWay(x, me.pos, end); route = toRoute(r.line); straight = r.straight; } else { try { route = await footWay(me.pos, end); } catch { /* 아래에서 직선으로 */ } if (!route) { route = toRoute([me.pos, end]); straight = true; } }
+  if (guide !== g) return; g.route = route; g.run = createGuide(route, x.kind === 'indoor' ? 4 : 15); g.queue = route.points.slice(1); g.walking = walking; g.title = `${name}까지 ${distanceText(route.total)} · ${walkText(route.total)}`;
+  const first = route.turns[0]; g.line = straight ? '길을 알 수 없어 곧은 방향만 보여 드려요. 벽이나 찻길을 조심하세요.' : first ? `${roundMeters(first.m)}미터 앞에서 ${TURN[first.turn]}` : '곧장 가면 돼요'; g.straight = straight; speakOut(`${name}까지 ${roundMeters(route.total)}미터예요. ${g.line}`); render(); showWay();
+}
+/** 점들을 따라 d미터 나아간다 */
+function step(pos, queue, d) { while (d > 0 && queue.length) { const m = distance(pos, queue[0]); if (m <= d) { const q = queue.shift(); pos = { lat: q.lat, lng: q.lng }; d -= m; } else { const k = d / m; pos = { lat: pos.lat + (queue[0].lat - pos.lat) * k, lng: pos.lng + (queue[0].lng - pos.lng) * k }; d = 0; } } return pos; }
+function guideTick(t) {
+  const g = guide; if (!g?.walking || !g.route || !me.pos) return board.move(me.id, me.pos, t);
+  board.move(me.id, step(me.pos, g.queue, siteOf(me.site).kind === 'indoor' ? 1.2 : 2.5), t); const r = g.run.move(me.pos);
+  if (!g.straight || r.arrived) for (const c of r.cues) { g.line = cueText(c, g.name); speakOut(g.line); } if (r.arrived) { board.move(me.id, step(me.pos, g.queue, 99), t); g.walking = false; later(5000, () => { if (guide === g) guide = null; }); } else g.title = `${g.name}까지 ${distanceText(r.left)}`;
+}
+function send(text, urgent = false) {
+  const way = !urgent && wayTo(text, herePosts(me.site), S.workers.filter(w => w !== me && w.site === me.site));
+  if (way) { $('typed').value = ''; $('heard').textContent = way.unsure ? '어디로 갈지 못 찾았어요. 포지션이나 동료 이름을 넣어 말해 주세요.' : `“${text}”`; if (!way.unsure) startGuide(way); return render(); }
+  const m = board.say(me.id, text, Date.now(), urgent); if (!m) return; $('heard').textContent = `상황실에 보냈어요: “${m.text}”`; $('typed').value = ''; if (!m.urgent) { chime(); if (!m.open) fade(me); } render(); }
 
 // ---- 근무자 화면 ----
-$('agree').onclick = () => { const t = Date.now(); board.consent(me.id, t); board.start(me.id); board.move(me.id, { ...at(0, 0), lat: board.post(me.post).lat, lng: board.post(me.post).lng }, t); M.map.easeTo({ center: ll(board.post(me.post)) }); render(); };
+$('agree').onclick = () => { const t = Date.now(); board.consent(me.id, t); board.start(me.id); board.move(me.id, { ...at(0, 0), lat: board.post(me.post).lat, lng: board.post(me.post).lng }, t); focusMe(); render(); };
 $('rest').onclick = () => { me.status === 'rest' ? (board.start(me.id), board.move(me.id, { lat: board.post(me.post).lat, lng: board.post(me.post).lng }, Date.now())) : board.rest(me.id); render(); };
-$('end').onclick = () => { board.end(me.id); render(); };
+$('end').onclick = () => { stopGuide(); board.end(me.id); render(); };
 for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => { try { audio ??= new AudioContext(); audio.resume?.(); } catch { /* 소리 없이도 쓴다 */ } }, { once: true });
 $('danger').onclick = () => send('상황 발생! 지금 도와주세요', true);
 $('type').onsubmit = e => { e.preventDefault(); send($('typed').value); };
@@ -202,22 +323,45 @@ function micMe() {
   });
 }
 $('mic').onclick = micMe;
-$('who').onchange = () => { be(board.find($('who').value)); $('who').blur(); render(); };
-$('allMap').onclick = () => { seeAll = !seeAll; M.map.easeTo(seeAll ? { center: ll(at(10, 0)), zoom: 15 } : { center: ll(me.pos), zoom: 16 }); render(); };
+$('who').onchange = () => { if ($('who').value === 'new') { stopGuide(); joining = true; fillJoin(); } else be(board.find($('who').value)); $('who').blur(); render(); };
+function fillJoin(id = site.id) { $('jSite').replaceChildren(...S.sites.filter(x => herePosts(x.id).length).map(x => new Option(x.name, x.id))); $('jSite').value = id; if (!$('jSite').value) $('jSite').selectedIndex = 0; $('jPost').replaceChildren(...herePosts($('jSite').value).map(p => new Option(p.name, p.id))); M.show(siteOf($('jSite').value)); M.center(siteOf($('jSite').value), 15.6); }
+$('jSite').onchange = () => { fillJoin($('jSite').value); render(); };
+$('join').onsubmit = e => { e.preventDefault(); const r = board.ask({ name: $('jName').value, phone: '', post: $('jPost').value }, Date.now()); $('jError').textContent = r.error ?? ''; if (r.worker) { $('jName').value = ''; document.activeElement?.blur(); be(r.worker); askId = r.worker.id; ring(); const x = siteOf(r.worker.site); later(900, () => { if (askId === r.worker.id) speakOut(`${x.name}에서 ${r.worker.name}님이 사용 허가를 요청했어요.`); }); } render(); };
+$('dest').onchange = () => { const v = $('dest').value; $('dest').value = ''; $('dest').blur(); if (v) startGuide(v[0] === 'p' ? { post: board.post(v.slice(2)) } : { worker: board.find(v.slice(2)) }); };
+$('fix').onclick = () => { fixing = !fixing; render(); };
+M.map.on('click', e => { if (!fixing || !me.pos) return; const x = siteOf(me.site), p = { lat: e.lngLat.lat, lng: e.lngLat.lng }; if (x.kind === 'indoor' && !inPlan(x, p)) return; fixing = false; stopGuide(); board.move(me.id, p, Date.now()); $('heard').textContent = '내 자리를 바로잡았어요'; render(); });
+$('allMap').onclick = () => { seeAll = !seeAll; const x = siteOf(me.site); if (x.kind === 'indoor' || (seeAll && x.center)) M.center(x, 15.6); else M.map.easeTo(seeAll ? { center: ll(at(10, 0)), zoom: 15 } : { center: ll(me.pos), zoom: 16 }); render(); };
 // ---- 상황실 화면 ----
-function go(view) { document.body.dataset.view = view; for (const b of document.querySelectorAll('[data-go]')) b.setAttribute('aria-pressed', b.dataset.go === view); requestAnimationFrame(() => { T.map.resize(); M.map.resize(); if (view === 'worker') M.map.jumpTo({ center: ll(me.pos ?? board.post(me.post)) }); }); }
+function go(view) { document.body.dataset.view = view; for (const b of document.querySelectorAll('[data-go]')) b.setAttribute('aria-pressed', b.dataset.go === view); requestAnimationFrame(() => { T.map.resize(); M.map.resize(); if (view === 'worker' && !joining) focusMe(); if (view === 'worker' && joining) M.center(siteOf($('jSite').value), 15.6); if (view === 'tower' && site.kind === 'indoor') T.center(site); }); }
 document.querySelectorAll('[data-go]').forEach(b => { b.onclick = () => go(b.dataset.go); });
 document.querySelectorAll('[data-tab]').forEach(b => { b.onclick = () => { tab = b.dataset.tab; render(); }; });
-$('fPost').append(...POSTS.map(p => new Option(p.name, p.id)));
+$('site').onchange = () => { $('site').blur(); setSite(siteOf($('site').value)); };
+$('sKind').onchange = () => { $('sIndoor').hidden = $('sKind').value !== 'indoor'; };
+$('siteForm').onsubmit = async e => {
+  e.preventDefault(); const name = $('sName').value, c = T.map.getCenter(), center = { lat: c.lat, lng: c.lng }, indoor = $('sKind').value === 'indoor', file = $('sFile').files[0], wide = Number($('sWide').value); $('sError').textContent = ''; let r;
+  if (indoor && !file) return void ($('sError').textContent = '그린 지도 사진을 골라 주세요.'); if (indoor && !(wide >= 5 && wide <= 2000)) return void ($('sError').textContent = '가로 길이를 5~2000미터로 적어 주세요.');
+  if (indoor && name.trim()) { let img; try { img = await createImageBitmap(file); } catch { return void ($('sError').textContent = '이 사진은 열 수 없어요. JPG나 PNG로 골라 주세요.'); } r = addIndoor(name, center, wide, planFrom((x, w, h) => x.drawImage(img, 0, 0, w, h), img.width, img.height)); } else r = board.addSite({ name, kind: 'outdoor', center });
+  if (r.error) return void ($('sError').textContent = r.error); e.target.reset(); $('sIndoor').hidden = true; setSite(r.site); $('spotForm').scrollIntoView();
+};
+$('spotForm').onsubmit = e => { e.preventDefault(); const name = $('pName').value.trim(), dup = herePosts(site.id).some(p => p.name.replace(/\s/g, '') === name.replace(/\s/g, '')); $('pError').textContent = !name ? '포지션 이름을 적어 주세요.' : dup ? '같은 이름의 포지션이 있어요.' : ''; if (!name || dup) return; document.activeElement?.blur(); placing = { name, who: $('pWho').value.trim() }; render(); };
+$('placing').onclick = () => { placing = null; render(); };
+T.map.on('click', e => {
+  if (!placing) return; const p = { lat: e.lngLat.lat, lng: e.lngLat.lng }; if (site.kind === 'indoor' && !inPlan(site, p)) return;
+  const { post } = board.addPost(site.id, { name: placing.name, ...p }); if (placing.who) { const { worker: w } = board.add({ name: placing.who, phone: '', post: post.id }), t = Date.now(); board.consent(w.id, t); board.start(w.id); board.move(w.id, p, t); }
+  placing = null; $('pName').value = $('pWho').value = ''; $('fPost').append(new Option(post.name, post.id)); render();
+});
+$('fPost').append(...herePosts(site.id).map(p => new Option(p.name, p.id)));
+$('back').hidden = !(document.referrer.startsWith(location.origin) && !document.referrer.includes('/staff'));
 $('add').onsubmit = e => { e.preventDefault(); const r = board.add({ name: $('fName').value, phone: $('fPhone').value, post: $('fPost').value }); $('fError').textContent = r.error ?? ''; if (r.worker) { showInvite(r.worker); $('fName').value = $('fPhone').value = ''; } render(); };
 
-// ---- 가짜 움직임: 걷는 속도의 10배 ----
+// ---- 가짜 움직임: 야외는 걷는 속도의 10배, 안내를 따라갈 때는 말이 들리게 천천히 ----
 setInterval(() => {
   const t = Date.now();
   for (const w of S.workers) {
-    if (!w.pos) continue;
-    if (w.status === 'moving' && w.order) { const to = board.post(w.order.to), d = distance(w.pos, to), k = Math.min(1, 7 / d); board.move(w.id, { lat: w.pos.lat + (to.lat - w.pos.lat) * k, lng: w.pos.lng + (to.lng - w.pos.lng) * k }, t); if (d < 9 && w !== me) { board.arrive(w.id); board.say(w.id, '도착했습니다', t); fade(w); } }
-    else if (w !== me) { const p = board.post(w.post), a = t / 9000 + w.name.charCodeAt(0); board.move(w.id, { lat: p.lat + 5e-5 * Math.sin(a), lng: p.lng + 9e-5 * Math.cos(a * 1.3) }, t); } else board.move(w.id, w.pos, t);
+    if (!w.pos) continue; const indoor = siteOf(w.site).kind === 'indoor';
+    if (w === me) guideTick(t);
+    else if (w.status === 'moving' && w.order) { const to = board.post(w.order.to); if (!walks.has(w.id)) walks.set(w.id, indoor ? indoorWay(siteOf(w.site), w.pos, to).line.slice(1) : [to]); const q = walks.get(w.id); board.move(w.id, step(w.pos, q, indoor ? 2.5 : 7), t); if (!q.length) { walks.delete(w.id); board.arrive(w.id); board.say(w.id, '도착했습니다', t); fade(w); } }
+    else { walks.delete(w.id); const p = board.post(w.post), a = t / 9000 + w.name.charCodeAt(0), k = indoor ? .25 : 1; board.move(w.id, { lat: p.lat + 5e-5 * k * Math.sin(a), lng: p.lng + 9e-5 * k * Math.cos(a * 1.3) }, t); }
   }
   render();
 }, 500);
