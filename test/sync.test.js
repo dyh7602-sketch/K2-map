@@ -1,0 +1,51 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createBoard } from '../lib/staff.js';
+import { ownerView, workerView, changes, hydrate, stale, clean } from '../lib/sync.js';
+// 저장소 흉내: 경로에 쓰면 나무가 바뀐다
+const apply = (tree, ups) => { for (const [p, v] of Object.entries(ups)) { const k = p.split('/'), last = k.pop(); let t = tree; for (const x of k) t = t[x] ??= {}; if (v === null) delete t[last]; else t[last] = structuredClone(v); } return tree; };
+const pack = ({ worker, id, from, ...m }) => clean({ w: worker, text: m.text, at: m.at, kind: m.kind, place: m.place, urgent: m.urgent, open: m.open, pic: m.media?.type });
+const world = () => {
+  const db = {}, boss = createBoard({ event: '', posts: [], unique: true }); boss.state.sites.length = 0; const { site } = boss.addSite({ name: '가을 행사장', kind: 'outdoor', center: { lat: 37, lng: 127 } }), { post: gate } = boss.addPost(site.id, { name: '정문', lat: 37, lng: 127 }), { post: b } = boss.addPost(site.id, { name: '북문', lat: 37.002, lng: 127 });
+  const saveBoss = () => apply(db, changes(ownerView(boss.state, db), db)); saveBoss(); const readBoss = () => hydrate(boss.state, structuredClone(db));
+  const join = (uid, name) => { apply(db, { [`requests/${site.id}/${uid}`]: { name, phone: '', post: gate.id, at: 1 } }); const w = createBoard({ event: '', posts: [], unique: true }); w.state.sites.length = 0; const sent = new Set();
+    const read = () => { const s = site.id, ok = db.members?.[s]?.[uid]?.state === 'ok', view = ok && db.members[s][uid].viewer; hydrate(w.state, structuredClone({ lobby: { [s]: db.lobby[s] }, requests: { [s]: { [uid]: db.requests[s][uid] } }, members: { [s]: ok ? db.members[s] : { ...(db.members?.[s]?.[uid] && { [uid]: db.members[s][uid] }) } }, ...(ok && { map: { [s]: db.map[s] }, notices: { [s]: db.notices?.[s] ?? {} }, to: { [s]: { [uid]: db.to?.[s]?.[uid] ?? {} } }, live: { [s]: view ? db.live?.[s] ?? {} : { ...(db.live?.[s]?.[uid] && { [uid]: db.live[s][uid] }) } } }) }), { self: uid }); };
+    const save = () => { const me = w.find(uid); apply(db, changes(workerView(w.state, me), db)); for (const m of w.state.log) if (m.worker === uid && m.from === 'worker' && !m.loose && !sent.has(m.id)) { sent.add(m.id); apply(db, { [`log/${site.id}/${m.id}`]: pack(m) }); } }; return { b: w, read, save, uid, me: () => w.find(uid) }; };
+  return { db, boss, site, gate, north: b, saveBoss, readBoss, join };
+};
+const go = x => { x.b.consent(x.uid, 5); x.b.start(x.uid); x.b.move(x.uid, { lat: 37, lng: 127 }, 6); x.save(); };
+test('신청 → 허락 → 근무 → 막기가 두 휴대폰 사이에서 이어진다', () => {
+  const W = world(), a = W.join('ua', '가람'); a.read(); assert.equal(a.me().status, 'waiting'); W.readBoss(); assert.equal(W.boss.waiting().length, 1); W.boss.approve('ua'); W.saveBoss(); a.read(); assert.equal(a.me().status, 'invited'); go(a); W.readBoss(); assert.equal(W.boss.find('ua').status, 'placed'); assert.equal(W.boss.find('ua').pos.lat, 37);
+  W.boss.block('ua'); W.saveBoss(); assert.equal(W.db.live[W.site.id].ua, undefined); a.read(); assert.equal(a.me().status, 'blocked'); assert.equal(a.me().pos, null); assert.deepEqual(workerView(a.b.state, a.me()), {});
+});
+test('이동 지시: 호출 → 출발 → 도착, 다시 읽어도 되살아나지 않는다', () => {
+  const W = world(), a = W.join('ua', '가람'); W.readBoss(); W.boss.approve('ua'); W.saveBoss(); a.read(); go(a); W.readBoss(); W.boss.call('ua', '북문으로 이동해 주세요', 10); W.saveBoss(); a.read(); assert.equal(a.me().call.text, '북문으로 이동해 주세요'); assert.equal(a.me().order.to, W.north.id);
+  a.b.heard('ua'); a.b.depart('ua', 11); a.save(); a.read(); assert.equal(a.me().order.departed, 11); W.readBoss(); assert.equal(W.boss.find('ua').status, 'moving'); assert.equal(W.boss.find('ua').call.heard, true); W.saveBoss();
+  a.b.arrive('ua'); a.save(); a.read(); assert.equal(a.me().order, null); assert.equal(a.me().post, W.north.id); W.readBoss(); assert.equal(W.boss.find('ua').order, null); assert.equal(W.boss.find('ua').post, W.north.id); W.saveBoss(); assert.equal(W.db.to[W.site.id].ua.order, undefined); a.read(); assert.equal(a.me().status, 'placed');
+});
+test('말풍선, 답, 긴급 해결이 오가고 지운 말풍선이 되살아나지 않는다', () => {
+  const W = world(), a = W.join('ua', '가람'); W.readBoss(); W.boss.approve('ua'); W.saveBoss(); a.read(); go(a); const m = a.b.say('ua', '생수가 부족해요', 20); a.save(); W.readBoss(); assert.equal(W.boss.find('ua').bubble, m.id); assert.equal(W.boss.message(m.id).open, true);
+  W.boss.reply(m.id, '보냅니다', 21); W.saveBoss(); W.readBoss(); assert.equal(W.boss.message(m.id).open, false); assert.equal(W.boss.find('ua').bubble, null); a.read(); assert.equal(a.me().bubble, null); assert.equal(a.me().inbox.text, '보냅니다'); a.save(); W.readBoss(); assert.equal(W.boss.find('ua').bubble, null);
+  const u = a.b.say('ua', '상황 발생', 22); a.save(); W.readBoss(); assert.equal(W.boss.emergency().id, u.id); W.boss.resolve(u.id, 23); W.saveBoss(); W.readBoss(); assert.equal(W.boss.emergency(), null); a.read(); assert.equal(a.me().bubble, null);
+});
+test('지정된 사람만 동료 위치와 말풍선을 받는다. 전화번호는 아무에게도 안 간다', () => {
+  const W = world(), a = W.join('ua', '가람'), c = W.join('uc', '나래'); W.readBoss(); W.boss.approveAll(W.site.id); W.saveBoss(); for (const x of [a, c]) { x.read(); go(x); } a.b.say('ua', '생수가 부족해요', 20); a.save(); c.read(); assert.equal(c.b.find('ua').pos, null); assert.equal(c.b.find('ua').name, '가람');
+  W.readBoss(); W.boss.setViewer('uc', true); W.saveBoss(); c.read(); assert.equal(c.b.canSeeAll('uc'), true); assert.equal(c.b.visibleTo('uc').length, 2); assert.equal(c.b.message(c.b.find('ua').bubble).text, '생수가 부족해요'); assert.equal(c.b.find('ua').phone, '');
+});
+test('전체 전달과 한 명 지시', () => {
+  const W = world(), a = W.join('ua', '가람'), c = W.join('uc', '나래'); W.readBoss(); W.boss.approveAll(W.site.id); W.saveBoss(); for (const x of [a, c]) { x.read(); go(x); } W.readBoss(); W.boss.announce(W.boss.notice(W.site.id, 'all', '비 옵니다', 30)); const one = W.boss.notice(W.site.id, 'ua', '열쇠 받으세요', 31); W.boss.record(W.site.id, '비밀 기록', '비밀 기록', false, 32); W.saveBoss();
+  a.read(); c.read(); assert.equal(c.me().call.all, true); assert.equal(a.b.noticesFor('ua').length, 2); assert.equal(c.b.noticesFor('uc').length, 1); assert.ok(!JSON.stringify(c.b.state).includes('열쇠')); assert.ok(!JSON.stringify(a.b.state).includes('비밀'));
+  apply(W.db, { [`read/${W.site.id}/${one.id}/ua`]: 40 }); W.readBoss(); assert.equal(W.boss.readers(W.boss.state.notices.find(n => n.id === one.id)).left.length, 0); assert.equal(W.boss.state.records.length, 1);
+});
+test('읽은 그대로면 아무것도 다시 쓰지 않고, 위치는 10초에 한 번만 보낸다', () => {
+  const W = world(), a = W.join('ua', '가람'); W.readBoss(); W.boss.approve('ua'); W.saveBoss(); a.read(); go(a); W.readBoss(); W.saveBoss(); W.readBoss(); assert.deepEqual(changes(ownerView(W.boss.state, W.db), W.db), {});
+  a.b.move('ua', { lat: 37.001, lng: 127 }, 7); const v = workerView(a.b.state, a.me()); assert.deepEqual(changes(v, W.db, { now: 5000, lastPos: 0 }), {}); assert.equal(Object.keys(changes(v, W.db, { now: 10001, lastPos: 0 })).length, 1); a.b.end('ua'); const done = Object.values(changes(workerView(a.b.state, a.me()), W.db, { now: 1, lastPos: 0 }))[0]; assert.equal(done.status, 'done'); assert.equal(done.pos, undefined); assert.equal(done.consent, undefined);
+});
+test('이름을 바꾸면 근무자에게도 바뀌고, 7일이 지난 것은 지울 목록에 든다', () => {
+  const W = world(), a = W.join('ua', '가람'); W.readBoss(); W.boss.approve('ua'); W.boss.renamePost(W.gate.id, '동문'); const { place } = W.boss.addPlace(W.site.id, '매표소', { lat: 37, lng: 127 }); W.saveBoss(); a.read(); assert.equal(a.b.post(W.gate.id).name, '동문'); assert.equal(a.b.state.places.length, 1); W.boss.dropPlace(place.id); W.saveBoss(); a.read(); assert.equal(a.b.state.places.length, 0);
+  go(a); const m = a.b.say('ua', '생수가 부족해요', 20); a.save(); assert.equal(Object.keys(stale(W.db, 20 + 6 * 864e5)).length, 0); assert.ok(`log/${W.site.id}/${m.id}` in stale(W.db, 21 + 7 * 864e5));
+});
+test('긴급은 다른 말을 해도 동료에게 계속 보이고, 해결하면 모두에게서 사라진다', () => {
+  const W = world(), a = W.join('ua', '가람'), c = W.join('uc', '나래'); W.readBoss(); W.boss.approveAll(W.site.id); W.boss.setViewer('uc', true); W.saveBoss(); for (const x of [a, c]) { x.read(); go(x); } const u = a.b.say('ua', '상황 발생', 50); a.b.say('ua', '네, 알겠습니다', 51); a.save(); c.read(); assert.equal(c.b.emergency('ua').id, u.id);
+  W.readBoss(); W.boss.resolve(u.id, 52); W.saveBoss(); a.read(); assert.equal(a.b.emergency('ua'), null); a.save(); c.read(); assert.equal(c.b.emergency('ua'), null);
+});

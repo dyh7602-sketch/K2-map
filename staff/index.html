@@ -13,7 +13,7 @@
 <body data-view="tower">
 <header id="top">
   <a id="back" href="../" aria-label="내 주변 지도로 돌아가기" hidden>←</a>
-  <h1>근무자 맵 <small>체험판 · 모두 가짜예요</small></h1>
+  <h1>근무자 맵 <small id="mode">체험판 · 모두 가짜예요</small></h1>
   <nav aria-label="화면 고르기"><button data-go="tower" aria-pressed="true">상황실</button><button data-go="worker" aria-pressed="false">근무자</button><button data-go="journal" aria-pressed="false">일지</button></nav>
 </header>
 <main>
@@ -34,6 +34,7 @@
     <div id="place" hidden>
       <form id="nameForm" autocomplete="off"><h3>이름 고치기</h3><p class="hint">바꾸면 지도, 근무자, 지시, 승인, 일지에 함께 바뀌어요.</p><div id="nameList"></div><p class="err" id="nError" role="status"></p></form>
       <form id="placeForm" autocomplete="off"><h3>지도에 장소 이름 넣기</h3><label>장소 이름 <input id="xName" maxlength="30" placeholder="예: 매표소, 주유소, 가게 이름"></label><button class="main">지도에서 자리 누르기</button><p class="err" id="xError" role="alert"></p><div id="placeList"></div></form>
+      <div id="eraseBox" hidden><button type="button" id="erase">이 근무지와 모든 기록 지우기</button></div>
       <form id="siteForm" autocomplete="off">
         <h3>새 근무지 만들기</h3>
         <label>근무지 이름 <input id="sName" maxlength="40" placeholder="예: 가을 행사장"></label>
@@ -49,6 +50,7 @@
       </form>
     </div>
     <div id="gate" hidden>
+    <div id="linkBox" hidden></div>
     <div id="asks"></div>
     <form id="add" autocomplete="off">
       <h3>내가 직접 등록하기</h3>
@@ -75,6 +77,7 @@
     <p>총괄 팀장이 허락해야 쓸 수 있어요.</p>
     <label>근무지 <select id="jSite"></select></label>
     <label>이름 <input id="jName" maxlength="20" placeholder="가짜 이름을 적어 주세요"></label>
+    <label id="jPhoneBox" hidden>전화번호 <input id="jPhone" type="tel" inputmode="tel" maxlength="20" placeholder="010-0000-0000"></label>
     <label>포지션 <select id="jPost"></select></label>
     <button class="main">허가 신청하기</button><p class="err" id="jError" role="alert"></p>
   </form>
@@ -88,8 +91,8 @@
   <div id="wait" class="sheet" role="status" hidden><h2></h2><p></p></div>
   <div id="consent">
     <h2 id="cName"></h2>
-    <p>근무하는 동안 상황실에서 내 위치를 볼 수 있어요.</p>
-    <ul><li><b>모으는 것</b> 위치, 이동 경로, 남긴 메시지·사진·영상</li><li><b>쓰는 곳</b> 배치, 교대, 안전 확인, 업무 일지</li><li><b>보는 사람</b> 상황실과 총괄 팀장이 지정한 근무자</li><li><b>언제</b> [근무 시작]을 누른 뒤부터 [나가기]를 누를 때까지</li><li><b>지우는 때</b> 이동 경로는 그날 근무가 끝나면, 나머지는 행사가 끝나고 7일 뒤. 업무 일지에 옮긴 내용은 일지와 함께 보관</li></ul>
+    <p>근무하는 동안 상황실에서 내 위치를 볼 수 있어요.</p><p id="cLive" hidden>이 정보는 구글 Firebase의 싱가포르 서버에 보관돼요. 위치는 가장 최근 것 하나만 남고, 쉬거나 나가면 지워져요.</p>
+    <ul><li><b>모으는 것</b> 위치, 이동 경로, 남긴 메시지·사진·영상</li><li><b>쓰는 곳</b> 배치, 교대, 안전 확인, 업무 일지</li><li><b>보는 사람</b> 상황실과 총괄 팀장이 지정한 근무자</li><li><b>언제</b> [근무 시작]을 누른 뒤부터 [나가기]를 누를 때까지</li><li><b>지우는 때</b> <span id="cKeep">이동 경로는 그날 근무가 끝나면, 나머지는 행사가 끝나고 7일 뒤. 업무 일지에 옮긴 내용은 일지와 함께 보관</span></li></ul>
     <p>동의하지 않아도 되고, 언제든 거둘 수 있어요.</p>
     <button class="main" id="agree">동의하고 근무 시작</button>
   </div>
@@ -127,6 +130,7 @@
   <p class="err" id="jMsg" role="status"></p>
 </form></section>
 <dialog id="bye"><h2>나갈까요?</h2><p>나가면 근무가 끝나고, 그때부터 내 위치가 확인되지 않아요.</p><button class="main" id="byeYes">나가기</button><button id="byeNo">계속 근무하기</button></dialog>
+<div id="login" hidden></div>
 </main>
 <script src="../vendor/maplibre-gl.js"></script>
 <script type="module" src="staff.js"></script>
