@@ -12,49 +12,51 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body class="intro">
-<div id="map" role="application" aria-label="지도"></div>
+<div id="map" role="application" data-a="aMap" aria-label="지도"></div>
 
 <section id="welcome">
-  <h1>지금 어디쯤<br>계신가요?</h1>
-  <p>지구에서 내 위치까지 내려가 주변을 보여드려요.</p>
-  <button id="go" class="big">내 위치 보기</button>
+  <h1><span data-t="hello1">지금 어디쯤</span><br><span data-t="hello2">계신가요?</span></h1>
+  <p data-t="intro">지구에서 내 위치까지 내려가 주변을 보여드려요.</p>
+  <button id="go" class="big" data-t="go">내 위치 보기</button>
   <p id="problem" role="alert" hidden></p>
-  <small>위치는 저장하지 않아요. 지도와 동네 이름을 불러올 때 보고 있는 곳의 좌표가 지도 서비스에 전달돼요.</small>
+  <small data-t="privacy">위치는 저장하지 않아요. 지도와 동네 이름을 불러올 때 보고 있는 곳의 좌표가 지도 서비스에 전달돼요.</small>
 </section>
 
+<label id="language"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><select id="lang" data-a="aLang" aria-label="언어"></select></label>
+
 <div id="tools" hidden>
-<button id="compass" aria-label="나침반. 누르면 북쪽이 위로 와요">
+<button id="compass" data-a="aCompass" aria-label="나침반">
   <span id="dial"><i class="n">북<small>N</small></i><i class="e">동<small>E</small></i><i class="s">남<small>S</small></i><i class="w">서<small>W</small></i><b id="needle" hidden></b></span>
 </button>
-<button id="tilt" aria-pressed="false" aria-label="건물을 입체로 보기">3D</button>
-<button id="bell" aria-pressed="false" aria-label="사고 많은 곳 알림">
+<button id="tilt" aria-pressed="false" data-a="aTilt" aria-label="건물을 입체로 보기">3D</button>
+<button id="bell" aria-pressed="false" data-a="aBell" aria-label="사고 많은 곳 알림">
   <svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></svg>
 </button>
-<button id="recenter" aria-label="내 위치로 돌아가기">
+<button id="recenter" data-a="aRecenter" aria-label="내 위치로 돌아가기">
   <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
 </button>
 </div>
 
 <dialog id="help" aria-labelledby="helpTitle">
-  <h2 id="helpTitle">도움이 필요하세요?</h2>
+  <h2 id="helpTitle" data-t="helpTitle">도움이 필요하세요?</h2>
   <p id="helpPlace"></p>
-  <a class="call" href="tel:112"><b>112</b> 경찰 Police</a>
-  <a class="call" href="tel:119"><b>119</b> 소방·구급 Fire · Ambulance</a>
-  <button id="send">내 위치 보내기 <small>Send my location</small></button>
+  <a class="call" href="tel:112"><b>112</b> <span data-t="police">경찰</span></a>
+  <a class="call" href="tel:119"><b>119</b> <span data-t="fire">소방·구급</span></a>
+  <button id="send" data-t="send">내 위치 보내기</button>
   <p id="sent" role="status"></p>
-  <button id="helpClose">닫기</button>
+  <button id="helpClose" data-t="close">닫기</button>
 </dialog>
 
 <section id="alert" role="alert" hidden><b id="alertTitle"></b><span id="alertDetail"></span></section>
 
 <main id="sheet" hidden>
   <header>
-    <div aria-live="polite"><h2 id="area">위치를 찾는 중</h2><p id="english" lang="en"></p><p id="near"></p><p id="facing"></p><p id="watching"></p></div>
-    <button id="close" hidden>닫기</button>
-    <button id="sos" aria-label="긴급 도움">긴급<small>SOS</small></button>
+    <div aria-live="polite"><h2 id="area" data-t="finding">위치를 찾는 중</h2><p id="english"></p><p id="near"></p><p id="facing"></p><p id="watching"></p></div>
+    <button id="close" data-t="close" hidden>닫기</button>
+    <button id="sos"><span data-t="sos">긴급</span><small>SOS</small></button>
   </header>
   <a id="venue" target="_blank" rel="noopener" hidden></a>
-  <nav id="chips" aria-label="주변 찾기"></nav>
+  <nav id="chips" data-a="aChips" aria-label="주변 찾기"></nav>
   <ol id="list" hidden></ol>
 </main>
 
