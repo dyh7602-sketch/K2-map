@@ -16,6 +16,8 @@
   <h1>ON지기 <small id="mode">연습 화면 · 모두 가짜예요</small></h1>
   <nav aria-label="화면 고르기"><button data-go="tower" aria-pressed="true">상황실</button><button data-go="worker" aria-pressed="false">근무자</button><button data-go="journal" aria-pressed="false">일지</button><button data-go="company" id="goCompany" aria-pressed="false" hidden>회사등록 <b id="orgCount" hidden></b></button></nav>
 </header>
+<div id="scope" role="group" aria-label="보는 범위" hidden><button type="button" id="scopeAll" aria-pressed="false"><b>전체 관리 <i id="scopeCount" hidden></i></b><small>모든 행사장</small></button><button type="button" id="scopeOne" aria-pressed="true"><b>지정 관리</b><small></small></button></div>
+<div id="offUrgent" role="alert" hidden></div>
 <main>
 <section id="tower" aria-label="상황실">
   <div class="hold"><div class="map" id="towerMap"></div><button id="findOpen" class="pill find">+ 행사장 등록</button><button id="pinAdd" class="pill">+ 포지션</button><button id="drill" class="pill" hidden>긴급 연습</button><div class="jump" hidden id="jump"><button id="toMe">내 위치</button><button id="toSite">행사장</button></div><div class="kinds" role="group" aria-label="지도 종류"><button data-kind="flat">일반</button><button data-kind="solid">3D</button><button data-kind="names">장소 이름</button></div></div>
@@ -33,6 +35,7 @@
   <div id="castView" hidden aria-label="실시간 영상"></div>
   <button id="placing" hidden></button>
   <aside id="panel">
+    <div id="feed" aria-label="모든 행사장에서 온 말" hidden></div>
     <div id="duo"><button id="toAll"><b>전체에게 말하기</b><small>근무자 모두에게 말풍선</small></button><button id="toLog"><b>기록만 하기</b><small>근무자에게 안 가요</small></button></div>
     <div id="waitCard" role="status" hidden></div>
     <div id="rescueCard" role="status" hidden></div>
