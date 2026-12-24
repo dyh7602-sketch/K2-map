@@ -69,3 +69,9 @@ test('on AI 업무 일지: 전문 용어와 완성된 문장', () => {
   const r = report(b, 'main', '2026-12-24'); console.log(Object.values(r).slice(0, 5).filter(x => typeof x === 'string').join('\n---\n')); assert.match(r.head, /2026년 12월 24일 이천 행사장.*긴급 상황은 1건 발생하여 모두 조치 완료함/); assert.match(r.work, /정문 근무자 박구름이 인파 밀집을 보고함/); assert.match(r.special, /부상자 발생을 긴급 보고함.*14:11 상황이 종료됨\(소요 시간 8분\)/); assert.match(r.special, /민원/); assert.match(r.orders, /전체 근무자에게 안전장구 착용을 지시함/); assert.match(r.talk, /정문 박구름: 사람이 너무 많이 몰려요/);
   assert.equal(termOf('안녕하세요'), null); assert.equal(own('오늘 업무 일지 정리해줘').do, 'report'); assert.equal(album(Array.from({ length: 30 }, (_, i) => ({ id: i, at: i, text: i === 7 ? '파손' : 'x' }))).length, 8);
 });
+import { smallTalk, sums, koNumber } from '../lib/chat.js'; import { weatherText } from '../lib/weather.js';
+test('일상 이야기와 날씨', () => {
+  const now = new Date(2026, 11, 24, 14, 5).getTime(); assert.match(smallTalk('지금 몇 시야?', now), /오후 2시 5분/); assert.match(smallTalk('오늘 며칠이야', now), /12월 24일 목요일/); assert.match(smallTalk('크리스마스까지 며칠 남았어', now), /1일 남았어요/); assert.equal(sums('1200 곱하기 3은?'), '답은 3,600이에요!'); assert.equal(koNumber('만오천'), 15000); assert.ok(smallTalk('너무 힘들어', now, () => 0)); assert.equal(smallTalk('정문 근무 몇 시 시작이야', now), null); assert.equal(answer('안녕', { role: 'owner', site: sites[0], posts, workers: [] }).cheer, true);
+  const ts = Array.from({ length: 48 }, (_, i) => ({ time: new Date(now - 3e5 + i * 36e5).toISOString(), data: { instant: { details: { air_temperature: i < 10 ? 2 - i : -7, wind_speed: 3 } }, next_1_hours: { summary: { symbol_code: i > 14 && i < 20 ? 'snow' : 'cloudy' }, details: { precipitation_amount: i > 14 && i < 20 ? 1 : 0 } } } })); const j = { properties: { timeseries: ts } };
+  assert.match(weatherText(j, 0, now, '이천'), /이천은 지금 흐림, 2도예요.*비나 눈 소식은 없어요/); assert.match(weatherText(j, 1, now), /내일.*눈 소식.*미끄러우니/); assert.equal(weatherText({}, 0, now), null);
+});

@@ -1,4 +1,5 @@
 // 여러 휴대폰을 잇는 부분. 연습 화면에서는 불러오지 않는다
+import { glue } from '../lib/reel.js';
 import { initializeApp } from '../vendor/firebase/firebase-app.js';
 import { getAuth, connectAuthEmulator, GoogleAuthProvider, signInWithPopup, signInWithCredential, signInAnonymously, signOut, onAuthStateChanged } from '../vendor/firebase/firebase-auth.js';
 import { getDatabase, connectDatabaseEmulator, ref, onValue, onDisconnect, get, set, update } from '../vendor/firebase/firebase-database.js';
@@ -112,6 +113,8 @@ export async function start(board, { makePlan, center }) {
     const castOf = {}, castStop = new Map(); api.casts = () => liveCasts(castOf); api.oncast = () => {};
     const watchCast = id => { if (castStop.has(id)) return; const l = listen(`cast/${id}`, v => { castOf[id] = v; api.oncast(); }, () => { castStop.delete(id); delete castOf[id]; }); castStop.set(id, l); };
     /** 근무자가 보낸 목소리. 1분 반 뒤에 저장소에서 지워지고, 이 휴대폰은 최근 것만 기억한다 */
+    /** 근무자가 찍어 보낸 영상 가운데 조각이 다 온 것 */
+    api.videosIn = () => Object.entries(castOf).flatMap(([site, people]) => Object.entries(people ?? {}).flatMap(([w, c]) => Object.keys(c?.ans ?? {}).filter(k => k[0] === 'c' && `${c.ans[k]}`[0] === '{').map(k => { const v = glue(c.ans, k.slice(1)); return v && { ...v, id: k.slice(1), w, site }; }).filter(Boolean)));
     api.clipOf = (site, who, id) => castOf[site]?.[who]?.ans?.[`v${id}`] ?? null;
     /** 상황실 목소리: 모두에게는 행사장 칸 하나, 한 사람에게는 그 사람 칸 하나. 새것이 앞의 것을 덮는다 */
     api.sendVoice = (site, who, id, url) => { const p = who ? `to/${site}/${who}/voice` : `map/${site}/voice`; clearTimeout(api.sendVoice[p]); api.sendVoice[p] = setTimeout(() => set(ref(db, p), null).catch(() => {}), 12e4); return send(p, { id, url, at: Date.now() }).catch(fail('목소리를')); };
@@ -196,6 +199,8 @@ export async function start(board, { makePlan, center }) {
     let castWatch = null; const castRef = ref(db, `cast/${sid}/${me}`);
     api.castOn = async onAsk => { await set(castRef, null); await set(ref(db, `cast/${sid}/${me}/on`), { at: Date.now() }); onDisconnect(castRef).remove().catch(() => {}); castWatch?.stop(); castWatch = listen(`cast/${sid}/${me}/ask`, v => onAsk(v ?? {}), () => {}); };
     api.castAnswer = (rid, sdp) => send(`cast/${sid}/${me}/ans/${rid}`, sdp);
+    /** 찍은 영상: 조각으로 나눠 올리고 2분 뒤에 지운다 */
+    api.sendVideo = async (id, { head, parts }) => { const at = k => `cast/${sid}/${me}/ans/c${id}${k}`, keys = [...parts.keys()].map(i => `_${i}`).concat(''), wipe = () => Promise.all(keys.map(k => set(ref(db, at(k)), null).catch(() => {}))); try { for (const [i, p] of parts.entries()) { onDisconnect(ref(db, at(`_${i}`))).remove().catch(() => {}); await send(at(`_${i}`), p); } onDisconnect(ref(db, at(''))).remove().catch(() => {}); await send(at(''), head); } catch (e) { await wipe(); throw e; } setTimeout(wipe, 12e4); };
     api.castOff = () => { castWatch?.stop(); castWatch = null; onDisconnect(castRef).cancel().catch(() => {}); return set(castRef, null).catch(() => {}); };
     api.arm = () => onDisconnect(mark).set(1).catch(() => {});
     listen(`members/${sid}/${me}`, async v => { const s = v?.state ?? null; if (s === state) return; if (state === 'ok' && !s) return location.reload(); /* 행사가 끝나 등록이 지워졌다 */ state = s; if (s === 'ok') { try { await enter(); } catch { state = null; return; } } else { leave(); tree.members = { [sid]: v ? { [me]: v } : {} }; } fresh(); });
