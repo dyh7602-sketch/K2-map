@@ -29,3 +29,4 @@ test('주소 글: 영어는 작은 곳부터, 한자는 큰 곳부터', () => {
   setLang('ja'); assert.equal(placeName({ address: { suburb: '明洞', borough: '中区' } }).area, '中区 明洞');
 });
 test('긴급 글에는 언제나 한글 주소가 들어간다', () => { setLang('en'); const s = helpText({ lat: 37.5, lng: 127, accuracy: 10 }, 'Myeong-dong', '중구 명동'); assert.match(s, /This is where I am: Myeong-dong/); assert.match(s, /중구 명동/); });
+test('이/가를 받침에 맞춘다', () => { setLang('ko'); assert.match(t('offer', { far: '80 미터', name: 'ㄱ', kind: '카페·빵집' }), /빵집이 있어요/); assert.match(t('offer', { far: '', name: '', kind: '역사·명소' }), /명소가 있어요/); assert.match(t('arrived', { name: 'GS25' }), /GS25가/); assert.match(t('arrived', { name: '명동성당' }), /명동성당이/); });

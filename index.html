@@ -32,6 +32,7 @@
 <button id="bell" aria-pressed="false" data-a="aBell" aria-label="사고 많은 곳 알림">
   <svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></svg>
 </button>
+<button id="sos2" data-t="sos">긴급</button>
 <button id="recenter" data-a="aRecenter" aria-label="내 위치로 돌아가기">
   <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
 </button>
@@ -56,9 +57,24 @@
     <button id="sos"><span data-t="sos">긴급</span><small>SOS</small></button>
   </header>
   <a id="venue" target="_blank" rel="noopener" hidden></a>
+  <form id="find" role="search"><input id="findText" type="search" enterkeyhint="search" autocomplete="off"><button type="button" id="findMic"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button data-t="search">찾기</button></form>
   <nav id="chips" data-a="aChips" aria-label="주변 찾기"></nav>
   <ol id="list" hidden></ol>
 </main>
+
+<section id="plan" hidden>
+  <header><div><h2 id="planName"></h2><p id="planInfo" role="status"></p></div><button id="planClose" data-t="close">닫기</button></header>
+  <button class="wide" id="planWalk" data-t="byWalk"></button>
+  <div class="two"><a id="planCar" target="_blank" rel="noopener" data-t="byCar"></a><a id="planTransit" target="_blank" rel="noopener" data-t="byTransit"></a></div>
+  <p class="ask" data-t="likes"></p><div id="tastes"></div>
+  <small><span data-t="credit"></span> · <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener" data-t="fixMap"></a></small>
+</section>
+
+<section id="guide" hidden>
+  <div id="turn" role="status"><svg id="arrow" viewBox="0 0 24 24" width="54" height="54" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21V4M5 11l7-7 7 7"/></svg><div><b id="turnFar"></b><span id="turnText"></span></div></div>
+  <div id="offer" hidden><p id="offerText"></p><div class="two"><button id="offerYes"></button><button id="offerNo"></button></div></div>
+  <footer><div><b id="leftFar"></b><span id="leftTime"></span></div><button id="talkBtn"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span data-t="talk"></span></button><button id="stopBtn" data-t="stop"></button><p id="heard" role="status"></p></footer>
+</section>
 
 <script src="vendor/maplibre-gl.js"></script>
 <script type="module" src="app.js"></script>

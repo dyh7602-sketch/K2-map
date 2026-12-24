@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { distance, distanceText, walkText } from '../lib/geo.js';
-import { CATEGORIES, nearby, routeUrl, venueNear } from '../lib/places.js';
+import { CATEGORIES, nearby, venueNear } from '../lib/places.js';
 import { placeName, shouldLookup } from '../lib/name.js';
 const COEX = { lat: 37.5116, lng: 127.0594 };
 const f = (cls, sub, name, lat, lng) => ({ properties: { class: cls, subclass: sub, name }, geometry: { type: 'Point', coordinates: [lng, lat] } });
@@ -28,11 +28,6 @@ test('이름 없는 화장실은 종류 이름으로 보이고, 이름 없는 �
   assert.equal(nearby([T], COEX, 'toilets', 5)[0].name, '화장실'); assert.equal(nearby([R], COEX, 'food', 5).length, 0);
 });
 test('결과가 없으면 빈 목록', () => { for (const c of CATEGORIES) assert.deepEqual(nearby([], COEX, c.id, 5), []); });
-test('쉼표와 특수문자가 든 이름도 길찾기 주소가 깨지지 않는다', () => {
-  const u = new URL(routeUrl({ name: 'A, B/<b>&?', lat: 37.5, lng: 127 }));
-  assert.equal(u.host, 'map.kakao.com'); assert.equal(u.pathname.split('/').length, 4); assert.equal(u.search, '');
-  assert.equal(u.pathname.split(',').length, 3);
-});
 test('코엑스 안에서는 코엑스 안내, 멀면 없음', () => {
   assert.equal(venueNear(COEX).name, '코엑스'); assert.equal(venueNear({ lat: 37.668, lng: 126.7455 }).name, '킨텍스'); assert.equal(venueNear({ lat: 35.1, lng: 129 }), null);
 });
