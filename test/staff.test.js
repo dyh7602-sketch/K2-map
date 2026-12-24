@@ -96,3 +96,10 @@ test('근무지와 포지션 이름을 바꾸면 모든 곳에서 함께 바뀐�
 });
 
 test('말 속의 장소 이름', async () => { const { placeAsked: p } = await import('../lib/staff.js'); for (const t of ['배드민턴장 가는 길 알려줘', '배드민턴장 길로 가는 길로 안내해', '배드민턴장으로 안내해 줘', '지금 배드민턴장까지 가장 빠른 길', '배드민턴장 어떻게 가?']) assert.equal(p(t), '배드민턴장', t); assert.equal(p('가는 길 알려줘'), ''); });
+
+test('포지션 이름을 먼저 등록해 둔다', () => { const b = createBoard({ event: '행사', posts: [{ id: 'g', name: '정문', lat: 37, lng: 127 }] }), s = b.state.sites[0].id; b.state.posts[0].site ??= s; assert.deepEqual(b.keepNames(s, '5주차장, 6주차장,정문').added, ['5주차장', '6주차장']); assert.ok(b.keepNames(s, '5 주차장').error); assert.ok(b.keepNames(s, ' ').error); b.dropName(s, '6주차장'); assert.deepEqual(b.state.sites[0].names, ['5주차장']); });
+
+test('꺼져 있거나 나간 사람에게도 말을 남긴다', () => { const [b, id, w] = make(); assert.equal(b.leave(id, ' ', 1), null); assert.ok(b.leave(id, '정문으로 와 주세요', 2)); assert.equal(w.call.text, '정문으로 와 주세요'); b.consent(id, 3); b.start(id); b.end(id); assert.equal(w.call, null); assert.ok(b.leave(id, '다시 와 주세요', 4)); assert.equal(w.call.heard, false); b.block(id); assert.equal(b.leave(id, '안 됨', 5), null); });
+
+test('행사가 끝나면 등록된 사람을 모두 지운다. 포지션은 남는다', () => { const [b, id] = make(), site = b.find(id).site, posts = b.state.posts.length; b.consent(id, 1); b.start(id); b.say(id, '물이 없어요', 2); b.enroll({ name: '이가을', phone: '', post: 'gate' }); assert.equal(b.clearPeople(site), 1); assert.deepEqual([b.state.workers.length, b.state.log.length, b.state.roster.length, b.state.posts.length], [0, 0, 0, posts]); });
+test('전체 맵 허락은 나갔다 와도 총괄이 정한 대로다', () => { const [b, id, w] = make(); b.setViewer(id, true); b.consent(id, 1); b.start(id); b.end(id); assert.equal(w.viewer, true); b.withdraw(id); assert.equal(w.viewer, true); assert.equal(b.canSeeAll(id), false); });

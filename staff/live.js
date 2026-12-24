@@ -75,6 +75,8 @@ export async function start(board, { makePlan, center }) {
       const go = Object.fromEntries(Object.entries(c).filter(([p]) => open.has(p.split('/')[1]))); if (Object.keys(go).length) update(ref(db), go).catch(fail('바뀐 내용을'));
     };
     api.erase = async id => { unwatch(id); await update(ref(db), { ...Object.fromEntries(ROOTS.map(r => [`${r}/${id}`, null])), [`orgSites/${org}/${id}`]: null, [`siteOrg/${id}`]: null }); };
+    /** 등록된 사람만 모두 지운다. 근무자 휴대폰은 바로 연결이 끊긴다 */
+    api.clearPeople = async id => { board.clearPeople(id); await update(ref(db), Object.fromEntries([...['requests', 'members', 'to', 'notices', 'live', 'log', 'pics', 'read', 'answers'].map(r => `${r}/${id}`), `office/${id}/roster`, `office/${id}/calls`].map(p => [p, null]))); };
     const EMPTY = (o, id) => ({ ...Object.fromEntries(ROOTS.map(r => [`${r}/${id}`, null])), [`orgSites/${o}/${id}`]: null, [`siteOrg/${id}`]: null });
     /** 총괄이 다 쓰고 나갈 때: 근무지, 근무자, 기록, 등록까지 모두 지운다 */
     api.finish = async () => { api.leaving = true; const mine = Object.keys(await val(`orgSites/${org}`) ?? {}); api.ready = false; for (const id of [...open.keys()]) unwatch(id); await update(ref(db), Object.assign({ [`orgs/${org}`]: null, [`chiefs/${user.uid}`]: null }, ...mine.map(id => EMPTY(org, id)))); await signOut(auth); location.href = location.pathname; };
@@ -106,7 +108,7 @@ export async function start(board, { makePlan, center }) {
     const mark = ref(db, `live/${sid}/${me}/seen`), off = () => { if (board.find(me)?.consent) set(mark, 1).catch(() => {}); };
     onValue(ref(db, '.info/connected'), s => { if (s.val()) onDisconnect(mark).set(1).catch(() => {}); }); addEventListener('pagehide', off); document.addEventListener('visibilitychange', () => { const w = board.find(me); if (document.visibilityState === 'hidden') off(); else if (w?.consent) { w.seen = Date.now(); api.lastPos = -Infinity; set(mark, w.seen).catch(() => {}); } });
     api.arm = () => onDisconnect(mark).set(1).catch(() => {});
-    listen(`members/${sid}/${me}`, async v => { const s = v?.state ?? null; if (s === state) return; state = s; if (s === 'ok') { try { await enter(); } catch { state = null; return; } } else { leave(); tree.members = { [sid]: v ? { [me]: v } : {} }; } fresh(); });
+    listen(`members/${sid}/${me}`, async v => { const s = v?.state ?? null; if (s === state) return; if (state === 'ok' && !s) return location.reload(); /* 행사가 끝나 등록이 지워졌다 */ state = s; if (s === 'ok') { try { await enter(); } catch { state = null; return; } } else { leave(); tree.members = { [sid]: v ? { [me]: v } : {} }; } fresh(); });
     load();
     api.card = own.get('k') ? { key: own.get('k'), post: own.get('p') ?? 'self', name: (own.get('n') ?? '').slice(0, 20) } : null; // 총괄이 미리 등록해 준 사람의 링크
     api.ask = info => { const q = { name: info.name.trim(), phone: info.phone, post: api.card ? `${api.card.post}~${api.card.key}`.slice(0, 40) : info.post, at: Date.now() }; put(`requests/${sid}/${me}`, q); return set(ref(db, `requests/${sid}/${me}`), q); };

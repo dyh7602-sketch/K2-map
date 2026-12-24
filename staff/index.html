@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>테들리 세이프 · Tetherly Safe</title>
-<link rel="icon" href="../icon.svg">
+<link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon-192.png">
 <link rel="manifest" href="staff.webmanifest">
 <link rel="stylesheet" href="../vendor/maplibre-gl.css">
 <link rel="stylesheet" href="staff.css">
@@ -19,7 +19,8 @@
 <main>
 <section id="tower" aria-label="상황실">
   <div class="hold"><div class="map" id="towerMap"></div><button id="findOpen" class="pill find">행사장 찾기</button><div class="jump" hidden id="jump"><button id="toMe">내 위치</button><button id="toSite">행사장</button></div><div class="kinds" role="group" aria-label="지도 종류"><button data-kind="flat">일반</button><button data-kind="solid">3D</button><button data-kind="names">장소 이름</button></div></div>
-  <label class="pill" id="siteBox"><select id="site" aria-label="근무지 고르기"></select></label>
+  <div class="pill" id="siteBox"><button type="button" id="siteName" aria-expanded="false"></button><select id="site" aria-label="근무지 고르기" tabindex="-1"></select></div>
+  <div id="siteCard" hidden><form id="siteEdit" autocomplete="off"><label for="siteText">행사장 이름</label><div class="nameRow"><input id="siteText" maxlength="40"><button class="reg">바꾸기</button></div><p class="err" id="siteErr" role="status"></p></form><div id="siteList"></div><button type="button" class="plain" id="siteShut">닫기</button></div>
   <div id="crew" hidden aria-label="근무자"><p id="crewHead"></p><div id="crewList"></div><div id="crewCall" hidden></div></div>
   <div id="find" hidden><form id="findForm" autocomplete="off"><input id="findText" maxlength="60" placeholder="예: 킨텍스 1전시장 5홀, 인천 유나이티드" aria-label="행사장 찾기"><button type="button" id="findSay">말하기</button><button>찾기</button><button type="button" id="findClose" aria-label="닫기">✕</button></form><p id="findMsg" role="status"></p><div id="findList"></div></div>
   <div id="urgent" role="alert" hidden></div>
@@ -40,7 +41,7 @@
       <div id="setup" hidden><b>새 행사장을 만들어요</b><label>행사장 이름 <input id="uName" maxlength="40" placeholder="예: 가을 도자기 축제"></label><button type="button" class="main" id="uGo">이름 정하기</button></div>
       <form id="spotForm" autocomplete="off">
         <h3><span id="spotSite"></span>에 포지션 넣기</h3><p class="hint">행사장을 걸어 다니며 그 자리에서 넣거나, 지도를 눌러 찍으세요.</p>
-        <div id="gates"></div><label>포지션 이름 <input id="pName" maxlength="20" placeholder="예: 입구"></label>
+        <div id="gates"></div><label for="pName">포지션 이름</label><div class="nameRow"><input id="pName" maxlength="60" placeholder="예: 5주차장"><button type="button" class="reg" id="pReg">등록</button></div><p class="hint">등록하면 위 이름 줄에 올라가요. 쉼표로 여러 개도 돼요. 이름을 누르고 아래에서 자리를 정하세요.</p>
         <label>여기 설 근무자 이름 (없어도 돼요) <input id="pWho" maxlength="20" placeholder="예: 가온"></label>
         <div class="pair"><button type="button" id="spotMe">지금 내가 서 있는 곳에</button><button class="tap">지도에서 누르기</button></div><p class="err" id="pError" role="alert"></p>
       </form>
@@ -58,6 +59,7 @@
     <div id="gate" hidden>
     <div id="linkBox" hidden></div>
     <div id="asks"></div>
+    <button type="button" class="viewFold" id="wipePeople" hidden>행사 끝 · 등록된 사람 모두 지우기</button>
     <button type="button" class="share" id="recheck" hidden>나갔다 들어오면 다시 허락받기</button>
     <form id="add" autocomplete="off">
       <h3 id="addTitle">내가 직접 등록하기</h3><p class="hint" id="addHint" hidden>등록하면 그 사람만의 링크가 생겨요. 그 링크를 열면 따로 허가하지 않아도 바로 들어와요. 상황실 앱이 켜져 있어야 해요.</p>
@@ -91,7 +93,7 @@
     <button class="main">허가 신청하기</button><p class="err" id="jError" role="alert"></p>
   </form>
   <div id="left" class="sheet" role="status" hidden>
-    <h2>나갔어요</h2>
+    <h2>나갔어요</h2><p class="memo" hidden></p>
     <p class="off">지금부터 내 위치는 확인되지 않아요</p>
     <ul><li>상황실과 동료의 지도에서 내 이름이 사라졌어요.</li><li>오늘 이동 경로도 지웠어요.</li><li>내가 보낸 메시지와 사진은 업무 기록으로 남아요.</li></ul>
     <p class="hint">다시 들어오려면 받은 링크를 누르고 [동의하고 근무 시작]을 누르세요.</p>
@@ -99,9 +101,9 @@
   </div>
   <div id="wait" class="sheet" role="status" hidden><h2></h2><p></p></div>
   <div id="consent">
-    <h2 id="cName"></h2>
+    <h2 id="cName"></h2><p class="memo" hidden></p>
     <p>근무하는 동안 상황실에서 내 위치를 볼 수 있어요.</p><p id="cLive" hidden>이 정보는 구글 Firebase의 싱가포르 서버에 보관돼요. 위치는 가장 최근 것 하나만 남고, 쉬거나 나가면 지워져요.</p>
-    <ul><li><b>모으는 것</b> 위치, 이동 경로, 남긴 메시지·사진·영상</li><li><b>쓰는 곳</b> 배치, 교대, 안전 확인, 업무 일지</li><li><b>보는 사람</b> 상황실과 총괄 팀장이 지정한 근무자. 내가 긴급을 알리면 가까운 순찰 근무자 3명까지</li><li><b>언제</b> [근무 시작]을 누른 뒤부터 [나가기]를 누를 때까지</li><li><b>지우는 때</b> <span id="cKeep">이동 경로는 그날 근무가 끝나면, 나머지는 행사가 끝나고 7일 뒤. 업무 일지에 옮긴 내용은 일지와 함께 보관</span></li></ul>
+    <ul><li><b>모으는 것</b> 위치, 이동 경로, 남긴 메시지·사진·영상</li><li><b>쓰는 곳</b> 배치, 교대, 안전 확인, 업무 일지</li><li><b>보는 사람</b> 상황실과 총괄 팀장이 지정한 근무자. 내가 긴급을 알리면 가까운 순찰 근무자 3명까지</li><li><b>언제</b> [근무 시작]을 누른 뒤부터 [나가기]를 누를 때까지</li><li><b>지우는 때</b> <span id="cKeep">이동 경로는 그날 근무가 끝나면, 나머지는 행사가 끝나고 7일 뒤. 업무 일지에 옮긴 내용은 일지와 함께 보관</span></li><li><b>앱이 꺼지면</b> 근무 중에 앱이 꺼지거나 실수로 나가면, 상황실이 전화나 문자로 다시 켜 달라고 할 수 있어요. 문자 속 주소를 누르면 지도가 다시 열려요</li></ul>
     <p>동의하지 않아도 되고, 언제든 거둘 수 있어요.</p>
     <button class="main" id="agree">동의하고 근무 시작</button>
   </div>
@@ -134,7 +136,7 @@
 <dialog id="media" aria-label="사진·영상 보기"><p><b></b><button>닫기</button></p><div></div></dialog>
 <section id="company" aria-label="총괄 등록 관리"><div class="page">
   <h2>총괄 등록</h2><p class="hint">관리자인 회원님에게만 보여요. 다른 사람은 회원님이 만들어 준 코드가 있어야 총괄이 될 수 있어요. 다른 회사의 근무자와 위치는 관리자에게도 보이지 않아요.</p><div class="pair"><button id="sendJoin">총괄 등록 주소 보내기</button></div>
-  <div id="termBox"><label>허가할 기간 <select id="oDays"><option value="1">하루</option><option value="3">3일</option><option value="7" selected>일주일</option><option value="30">한 달</option></select></label></div>
+  <div id="termBox"><label for="oDays">허가할 기간 (1일 ~ 3년)</label><div class="days"><input id="oDays" type="number" inputmode="numeric" min="1" max="1095" step="1" value="7"><b>일</b></div><div class="halls" id="oQuick"><button type="button" value="1">하루</button><button type="button" value="7">일주일</button><button type="button" value="30">한 달</button><button type="button" value="365">1년</button><button type="button" value="1095">3년</button></div></div>
   <div id="orgAsks"></div>
   <p id="oMsg" role="status"></p><div id="orgCodes"></div>
   <h3>전화로 부탁받았을 때 바로 등록하기</h3><p class="hint">적고 누르면 코드가 만들어져요. 이어서 <b>문자</b>를 누르면 그 번호로 보낼 글이 준비돼요.</p>
