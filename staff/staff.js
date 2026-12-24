@@ -162,7 +162,7 @@ function makeMap(container, zoom) {
       if (!show) { m?.marker.remove(); pins.delete(w.id); continue; }
       if (!m) {
         const el = document.createElement('div'); el.className = 'w'; el.innerHTML = '<div class="say" hidden><span></span></div><div class="tag"></div><div class="stem"></div>';
-        if (container === 'workerMap') { let hold = null; const off = () => { clearTimeout(hold); hold = null; }; el.oncontextmenu = e => e.preventDefault(); el.onpointerdown = () => { el.dataset.held = ''; off(); if (w === me) hold = setTimeout(() => { el.dataset.held = 1; navigator.vibrate?.(40); askHere(); }, 600); }; for (const n of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(n, off); map.on('dragstart', off); }
+        if (container === 'workerMap') { let hold = null; const off = () => { clearTimeout(hold); hold = null; }; el.oncontextmenu = e => { e.preventDefault(); if (w === me && e.pointerType === 'mouse') { off(); el.dataset.held = ''; askHere(); } }; /* 마우스는 오른쪽 단추로도 */ el.onpointerdown = () => { el.dataset.held = ''; off(); if (w === me) hold = setTimeout(() => { el.dataset.held = 1; navigator.vibrate?.(40); askHere(); }, 600); }; for (const n of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(n, off); map.on('dragstart', off); }
         el.onclick = e => { if (el.dataset.held) return void (el.dataset.held = ''); if (placing || laying || fixing || choosing) return; /* 자리를 찍는 중에는 지도를 누른 것으로 친다 */ const id = e.target.closest('.shot')?.dataset.id; if (id) return openMedia(id, container === 'workerMap'); if (container === 'workerMap') return w === me ? micMe() : null; if (talkTo === w.id) { const b = $('talkCard').querySelector('.mic'); if (b) return b.click(); } openTalk(w); };
         m = { el, marker: new maplibregl.Marker({ element: el, anchor: 'bottom', offset: [0, 8] }).setLngLat(ll(w.pos)).addTo(map) }; pins.set(w.id, m);
       }
@@ -723,7 +723,7 @@ function liveTick() {
   } else {
     for (const x of S.sites) { const e = autoEnd(x, t); if (e) { S.rev++; duoDone(`“${e.name}” 행사가 끝났어요. 모인 사진·영상·대화는 보관함의 끝난 행사에 있어요.`, 15000); } }
     for (const m of S.log) if (m.kind === '포지션삭제' && board.post(m.ref)?.by === m.worker) { const n = board.post(m.ref).name, r = board.dropOwn(m.worker, m.ref); if (!r.error) duoDone(`${board.find(m.worker).name}님이 자기가 만든 “${n}” 포지션을 지웠어요`); }
-    stayAwake(true); const came = board.admit(); if (came.length) { chime(); duoDone(`${came.map(w => w.name).join(', ')}님이 들어왔어요 (미리 등록한 근무자)`); }
+    readyMic(); stayAwake(true); const came = board.admit(); if (came.length) { chime(); duoDone(`${came.map(w => w.name).join(', ')}님이 들어왔어요 (미리 등록한 근무자)`); }
     for (const w of S.workers) if (w.status === 'done' && siteOf(w.site).recheck) board.checkout(w.id);
     const asks = board.waiting().map(w => w.id), msgs = S.log.filter(m => m.from === 'worker').map(m => m.id);
     const first = !heardOf.ask; heardOf.ask ??= new Set(asks); heardOf.log ??= new Set(msgs);
@@ -1019,6 +1019,13 @@ const Rec = window.SpeechRecognition ?? window.webkitSpeechRecognition; let rec 
 /** 듣던 것을 버린다: 글로 적기 시작했거나 칸을 닫았을 때 엉뚱한 말이 가지 않게 */
 const dropRec = () => { if (rec) { const r = rec; r.dropped = true; rec = null; document.querySelectorAll('button.on').forEach(b => { if (b.closest('.speak')) b.classList.remove('on'); }); r.abort(); } };
 /** 말을 글자로. 다 들으면 done(글), 마이크를 못 쓰면 done(null) */
+/** 총괄이 들어오면 마이크를 미리 준비한다. 처음 한 번만 브라우저가 묻고, 허용하면 바로 끈다(계속 듣지 않는다) */
+let micAsked = false; async function readyMic() {
+  if (micAsked || !live || role !== 'owner' || document.visibilityState !== 'visible' || $('login').hidden === false) return; micAsked = true; const how = '주소창 왼쪽의 표시를 누르고 [마이크] → [허용]을 고른 뒤 새로고침해 주세요.', media = navigator.mediaDevices; if (!media?.getUserMedia) return;
+  let state = 'prompt'; try { state = (await navigator.permissions.query({ name: 'microphone' })).state; } catch { /* 물어볼 수 없는 브라우저 */ }
+  if (state === 'granted') return; if (state === 'denied') return duoDone(`마이크가 막혀 있어요. ${how}`, 15000); duoDone('마이크를 연결할게요. 위쪽에 창이 뜨면 [허용]을 눌러 주세요.', 12000);
+  try { (await media.getUserMedia({ audio: true })).getTracks().forEach(t => t.stop()); duoDone('마이크가 연결됐어요. 근무자를 누르고 바로 말하면 돼요.', 8000); } catch (e) { duoDone(e.name === 'NotFoundError' ? '이 컴퓨터에서 마이크를 찾지 못했어요. 이어폰이나 USB 마이크를 꽂고 새로고침해 주세요.' : `마이크를 허용하지 않았어요. 글로는 보낼 수 있어요. 말로 보내려면 ${how}`, 15000); }
+}
 /** 이 행사장에서 쓰는 이름들: 잘못 들린 말을 바로잡을 때 쓴다 */
 const wordsHere = () => { const id = side() === 'worker' ? me.site : site.id; return [...S.workers.filter(w => w.site === id && w.status !== 'left').map(w => w.name), ...herePosts(id).map(p => p.name), ...S.places.filter(p => p.site === id).map(p => p.name), ...S.roster.filter(e => e.site === id && !e.used).map(e => e.name)]; };
 let fixTimer = null; function fixedNote(list) { const p = $('fixNote'); p.textContent = `잘못 들린 말을 고쳤어요: ${list.slice(0, 3).map(([a, b]) => `${a} → ${b}`).join(', ')}`; p.hidden = false; clearTimeout(fixTimer); fixTimer = setTimeout(() => { p.hidden = true; }, 6000); }

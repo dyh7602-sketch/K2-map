@@ -254,3 +254,4 @@ body:not([data-view=tower]) #scope, body:not([data-view=tower]) #offUrgent, .bar
 #fixNote { position:fixed; z-index:99999; left:50%; top:70px; transform:translateX(-50%); max-width:92vw; margin:0; padding:9px 16px; border-radius:18px; background:#131722e6; color:#fff; font-size:14px; font-weight:700; pointer-events:none; } #fixNote[hidden] { display:none; } .parts button { min-height:52px; font-size:15px; } #fileKinds[hidden] { display:none; } #chat .a a { display:inline-block; margin-top:6px; color:inherit; font-weight:700; }
 @media (min-width:1000px) { #vault, #diary, #interp, #helper, #sendBox, #today { width:min(92vw,720px); } }
 .enroll.file { justify-content:center; }
+@media (hover:hover) and (pointer:fine) { button:hover, .w:hover .tag, select:hover, summary:hover { filter:brightness(1.1); } .w:hover .tag { outline:2px solid #ffd02e; } }
