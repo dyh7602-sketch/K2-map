@@ -53,14 +53,16 @@
     <div id="linkBox" hidden></div>
     <div id="asks"></div>
     <form id="add" autocomplete="off">
-      <h3>내가 직접 등록하기</h3>
+      <h3 id="addTitle">내가 직접 등록하기</h3><p class="hint" id="addHint" hidden>등록하면 그 사람만의 링크가 생겨요. 그 링크를 열면 따로 허가하지 않아도 바로 들어와요. 상황실 앱이 켜져 있어야 해요.</p>
       <label>이름 <input id="fName" maxlength="20" required></label>
       <label>전화번호 <input id="fPhone" type="tel" inputmode="tel" placeholder="010-0000-0000"></label>
       <label>포지션 <select id="fPost"></select></label>
       <button class="main">등록하고 링크 만들기</button>
+      <div id="manyBox" hidden><label>여러 명 한꺼번에 (한 줄에 한 명)<textarea id="many" rows="4" placeholder="김하늘 010-0000-0000 정문&#10;이바다 010-0000-0000 안내소"></textarea></label><button type="button" id="manyGo">모두 등록하기</button></div>
+      <div id="roster"></div>
       <p id="fError" role="alert"></p>
       <div id="invite" hidden></div>
-      <p class="hint">체험판이라 이 화면에만 남고 어디에도 저장되지 않아요. 진짜 이름과 번호는 넣지 마세요.</p>
+      <p class="hint" id="addDemo">체험판이라 이 화면에만 남고 어디에도 저장되지 않아요. 진짜 이름과 번호는 넣지 마세요.</p>
     </form>
     </div>
   </aside>
@@ -73,12 +75,12 @@
   <button id="allMap" aria-pressed="false" hidden>전체 맵 보기</button>
   <div id="callCard" role="alert" hidden></div>
   <form id="join" class="sheet" hidden autocomplete="off">
-    <h2>사용 허가 신청</h2>
-    <p>총괄 팀장이 허락해야 쓸 수 있어요.</p>
-    <label>근무지 <select id="jSite"></select></label>
-    <label>이름 <input id="jName" maxlength="20" placeholder="가짜 이름을 적어 주세요"></label>
+    <h2 id="joinTitle">사용 허가 신청</h2>
+    <p id="joinText">총괄 팀장이 허락해야 쓸 수 있어요.</p>
+    <label id="jSiteBox">근무지 <select id="jSite"></select></label>
+    <label id="jNameBox">이름 <input id="jName" maxlength="20" placeholder="가짜 이름을 적어 주세요"></label>
     <label id="jPhoneBox" hidden>전화번호 <input id="jPhone" type="tel" inputmode="tel" maxlength="20" placeholder="010-0000-0000"></label>
-    <label>포지션 <select id="jPost"></select></label>
+    <label id="jPostBox">포지션 <select id="jPost"></select></label>
     <button class="main">허가 신청하기</button><p class="err" id="jError" role="alert"></p>
   </form>
   <div id="left" class="sheet" role="status" hidden>

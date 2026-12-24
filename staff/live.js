@@ -15,7 +15,7 @@ function screen(title, text, ...more) { $('login').hidden = false; $('login').re
 export const splitAsk = a => { const m = /^(.*) · (01[\d-]+)$/.exec(a.company); return { company: m?.[1] ?? a.company, phone: m?.[2] ?? '', name: a.name }; };
 export const codeOf = s => s.toUpperCase().replace(/[^A-Z0-9]/g, '');
 export async function start(board, { makePlan, posts, center }) {
-  const S = board.state, sid = new URLSearchParams(location.hash.slice(1)).get('s'), role = sid ? 'worker' : 'owner', tree = {}, pics = new Map(), wanted = new Set(), sent = new Set(), calls = {}; S.sites.length = 0;
+  const S = board.state, own = new URLSearchParams(location.hash.slice(1)), sid = own.get('s'), role = sid ? 'worker' : 'owner', tree = {}, pics = new Map(), wanted = new Set(), sent = new Set(), calls = {}; S.sites.length = 0;
   const here = location.href, wantsIn = new URLSearchParams(location.search).has('join'); document.title = '근무자 맵'; screen('근무자 맵', '연결하고 있어요');
   if (/KAKAOTALK/i.test(navigator.userAgent)) { screen('크롬에서 열어 주세요', '카카오톡 안에서는 위치와 마이크가 잘 안 될 수 있어요.', h('a', { className: 'main', href: `kakaotalk://web/openExternal?url=${encodeURIComponent(here)}`, textContent: '크롬으로 열기' })); return new Promise(() => {}); }
   const app = initializeApp(LOCAL ? { ...CONFIG, projectId: 'staff-map-test', databaseURL: 'http://127.0.0.1:9000?ns=staff-map-test-default-rtdb' } : CONFIG, role), auth = getAuth(app), db = getDatabase(app); if (LOCAL) { connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true }); connectDatabaseEmulator(db, '127.0.0.1', 9000); }
@@ -78,7 +78,7 @@ export async function start(board, { makePlan, posts, center }) {
     const EMPTY = (o, id) => ({ ...Object.fromEntries(ROOTS.map(r => [`${r}/${id}`, null])), [`orgSites/${o}/${id}`]: null, [`siteOrg/${id}`]: null });
     /** 총괄이 다 쓰고 나갈 때: 근무지, 근무자, 기록, 등록까지 모두 지운다 */
     api.finish = async () => { const mine = Object.keys(await val(`orgSites/${org}`) ?? {}); api.ready = false; for (const id of [...open.keys()]) unwatch(id); await update(ref(db), Object.assign({ [`orgs/${org}`]: null, [`chiefs/${user.uid}`]: null }, ...mine.map(id => EMPTY(org, id)))); await signOut(auth); location.href = location.pathname; };
-    api.link = x => `${location.origin}${location.pathname}${location.search || '?live'}#s=${x.id}`;
+    api.link = (x, e) => `${location.origin}${location.pathname}${location.search.replace('&join', '') || '?live'}#s=${x.id}${e ? `&k=${e.id}&p=${e.post}&n=${encodeURIComponent(e.name)}` : ''}`;
     if (api.master) {
       const M = api.companies = { orgs: {}, codes: {}, asks: {} }; const wiping = new Set(); for (const [k, p] of [['orgs', 'orgs'], ['codes', 'codes'], ['asks', 'orgAsks']]) listen(p, v => { M[k] = v ?? {}; api.onchange(); });
       /* 끝난 지 하루가 지나면 저절로 지운다 */ const sweep = () => { for (const [o, x] of Object.entries(M.orgs)) if (x.until > 0 && x.until < Date.now() - 864e5 && !wiping.has(o)) { wiping.add(o); api.wipe(o).catch(e => { console.warn(e?.code ?? e); wiping.delete(o); }); } }; setTimeout(sweep, 5000); setInterval(sweep, 6e5);
@@ -104,7 +104,8 @@ export async function start(board, { makePlan, posts, center }) {
     if (mine?.state === 'ok') { state = 'ok'; await enter(); put(`live/${sid}/${me}`, (await get(ref(db, `live/${sid}/${me}`))).val()); } else put(`members/${sid}/${me}`, mine);
     listen(`members/${sid}/${me}`, async v => { const s = v?.state ?? null; if (s === state) return; state = s; if (s === 'ok') { try { await enter(); } catch { state = null; return; } } else { leave(); tree.members = { [sid]: v ? { [me]: v } : {} }; } fresh(); });
     load();
-    api.ask = info => { const q = { name: info.name.trim(), phone: info.phone, post: info.post, at: Date.now() }; put(`requests/${sid}/${me}`, q); return set(ref(db, `requests/${sid}/${me}`), q); };
+    api.card = own.get('k') ? { key: own.get('k'), post: own.get('p') ?? 'self', name: (own.get('n') ?? '').slice(0, 20) } : null; // 총괄이 미리 등록해 준 사람의 링크
+    api.ask = info => { const q = { name: info.name.trim(), phone: info.phone, post: api.card ? `${api.card.post}~${api.card.key}`.slice(0, 40) : info.post, at: Date.now() }; put(`requests/${sid}/${me}`, q); return set(ref(db, `requests/${sid}/${me}`), q); };
     /** 근무자가 넣은 장소 이름은 바로 모두의 지도에 나온다 */
     api.mark = x => { const p = `marks/${sid}/${x.id}`, v = { w: me, name: x.name, lat: x.lat, lng: x.lng, at: Date.now() }; put(p, v); return set(ref(db, p), v).catch(e => { put(p, null); fresh(); throw e; }); };
     api.push = () => {
