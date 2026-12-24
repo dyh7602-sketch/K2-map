@@ -12,3 +12,9 @@ test('잠근 자료에는 내용이 보이지 않고, 열쇠가 있어야 열린
 });
 test('잠그는 단위', () => { assert.deepEqual(units('to', 's', { u: { call: { id: 1 }, notices: { n: { text: 'a' } }, cleared: 'm' } }).map(x => x[0]), ['to/s/u/call', 'to/s/u/notices/n', 'to/s/u/cleared']); assert.deepEqual(units('map', 's', { info: { name: 'a' }, plan: 'x', posts: { p: { name: 'b' } } }).map(x => x[0]), ['map/s/info', 'map/s/plan', 'map/s/posts/p']); assert.deepEqual(units('office', 's', { roster: { r: { name: 'c' } } }).map(x => x[0]), ['office/s/roster/r']); });
 test('사업자등록번호와 비밀번호', () => { assert.equal(bizNumber('123-45-67890'), null); assert.equal(bizNumber('123-45-67891'), '1234567891'); assert.equal(bizNumber('12345'), null); assert.ok(weakPass('1234')); assert.ok(weakPass('12345678')); assert.equal(weakPass('safe2026행사'), null); });
+
+test('저장소를 거치는 실시간 영상: 잠그고 열어도 그대로, 길이는 규칙(6만 자) 안쪽', async () => {
+  const s = sealer(), t = sealer(), key = newKey(); await s.add('s1', key); await t.add('s1', key);
+  const one = JSON.stringify({ n: 1, img: 'data:image/jpeg;base64,' + 'A'.repeat(35970) }), path = 'cast/s1/u1/ans/r1', locked = await s.lock(path, one);
+  assert.ok(locked.length < 60000 && !locked.includes('jpeg')); assert.equal(await t.open(path, locked), one); assert.equal(t.quick(locked), null); // 기억해 두지 않는다
+});

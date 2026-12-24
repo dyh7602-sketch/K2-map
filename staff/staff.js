@@ -4,7 +4,7 @@ import { fillForm } from '../lib/form.js';
 import { drawJournal, journalText, pdf } from '../lib/paper.js';
 import { drawStack } from '../lib/floors.js';
 import { bizNumber, bizText } from '../lib/seal.js';
-import { viewer, sender } from '../lib/cast.js';
+import { viewer, sender, relaySender, relayViewer, RELAY, RELAY_MAX } from '../lib/cast.js';
 import { findVenues, splitHall, guessKind, PLANS, drawPlan, hallsOf, hallAt, hallsIn, hallLabel, hallPlans, hallPosts, drawHall, findFestivals, placeQueries } from '../lib/venues.js';
 import { wallGrid, findPath, toRoute, fitPlan } from '../lib/indoor.js';
 import { parseRoute, createGuide, roundMeters, naverUrl } from '../lib/nav.js';
@@ -307,7 +307,7 @@ async function startCast() {
   if (cast !== c) return; $('castBar').querySelector('video').srcObject = c.stream; for (const t of c.stream.getTracks()) t.onended = () => { if (cast === c && !c.turning) stopCast('카메라가 꺼져서 실시간 영상을 끝냈어요'); };
   board.say(me.id, '실시간 영상을 켰어요', Date.now()); fade(me); told('실시간 영상을 켰어요. 상황실이 보면 알려 드릴게요'); drawCast(); render();
 }
-async function answerCast(c, rid, sdp) { c.peers.set(rid, null); try { let p = null, on = false; p = await sender(c.stream, sdp, st => { on = st === 'connected'; if (!p) return; p.on = on; if (['failed', 'closed'].includes(st) && c.peers.get(rid) === p) { p.close(); c.peers.set(rid, { dead: true }); } drawCast(); }); p.on = on; if (cast !== c || !c.peers.has(rid)) return p.close(); c.peers.set(rid, p); await live.castAnswer(rid, p.sdp); } catch (e) { console.warn(e?.code ?? e); c.peers.set(rid, { dead: true }); } }
+async function answerCast(c, rid, sdp) { if (sdp === RELAY) { c.peers.set(rid, relaySender($('castBar').querySelector('video'), c.stream, (x, v) => live.castAnswer(rid + x, v))); return drawCast(); } c.peers.set(rid, null); try { let p = null, on = false; p = await sender(c.stream, sdp, st => { on = st === 'connected'; if (!p) return; p.on = on; if (['failed', 'closed'].includes(st) && c.peers.get(rid) === p) { p.close(); c.peers.set(rid, { dead: true }); } drawCast(); }); p.on = on; if (cast !== c || !c.peers.has(rid)) return p.close(); c.peers.set(rid, p); await live.castAnswer(rid, p.sdp); } catch (e) { console.warn(e?.code ?? e); c.peers.set(rid, { dead: true }); } }
 function stopCast(why = '실시간 영상을 껐어요') { const c = cast; if (!c) return; cast = null; for (const p of c.peers.values()) p?.close?.(); c.stream?.getTracks().forEach(t => t.stop()); $('castBar').querySelector('video').srcObject = null; if (live) live.castOff(); told(why); drawCast(); render(); }
 $('castEnd').onclick = () => stopCast();
 $('castFlip').onclick = async () => {
@@ -324,23 +324,43 @@ function drawCast() {
   if (role === 'worker') return; const list = casts().filter(c => inScope(board.find(c.id)?.site)), key = c => `${c.id}/${c.at}`;
   // CCTV처럼: 근무자가 켜면 바로 화면에 뜬다. 한 번에 네 개까지, 닫은 것은 다시 누를 때까지 뜨지 않는다
   if (document.visibilityState === 'visible') for (const c of list) if (!tiles.has(key(c)) && !skipped.has(key(c)) && tiles.size < 4) openTile(c, key(c));
-  for (const [k, w] of tiles) { const c = list.find(x => key(x) === k); if (!c) { if (!w.over) { w.over = true; w.pc?.close(); w.note.textContent = '근무자가 영상을 껐어요'; setTimeout(() => shutTile(k), 3000); } } else { const ans = live && c.ans[w.rid]; if (ans && !w.answered) { w.answered = true; Promise.resolve(w.pc.accept(ans)).catch(e => { console.warn(e); lostTile(w); }); } } }
+  for (const [k, w] of tiles) { const c = list.find(x => key(x) === k); if (!c) { if (!w.over) { w.over = true; w.pc?.close(); w.relay?.close(); w.note.textContent = '근무자가 영상을 껐어요'; setTimeout(() => shutTile(k), 3000); } } else { const ans = live && c.ans[w.rid]; if (w.relay) w.relay.take(ans, c.ans[`${w.rid}a`]); else if (ans && !w.answered) { w.answered = true; Promise.resolve(w.pc.accept(ans)).catch(e => { console.warn(e); lostTile(w); }); } } }
   const rest = list.filter(c => !tiles.has(key(c))); $('castCard').hidden = !rest.length; setKids($('castCard'), rest.map(c => h('div', {}, h('b', { textContent: `${board.find(c.id).name}님 실시간 영상` }), h('button', { type: 'button', textContent: '보기', onclick: () => { skipped.delete(key(c)); if (tiles.size >= 4) shutTile([...tiles.keys()][0]); pressing = false; drawCast(); } }))));
   $('castView').hidden = !tiles.size; $('castView').dataset.n = tiles.size;
 }
-const lostTile = w => { if (!w.over) { w.note.textContent = '연결하지 못했어요. 한쪽 휴대폰을 와이파이로 바꾸고 [다시 연결]을 눌러 주세요.'; w.el.classList.add('lost'); } };
+const lostTile = (w, text = '영상을 받지 못했어요. 인터넷을 확인하고 [다시 연결]을 눌러 주세요.') => { if (!w.over) { w.note.textContent = text; w.el.classList.add('lost'); } };
+/** 직접 잇지 못하거나 이어졌는데 그림이 안 오면, 저장소를 거쳐 받는다 */
+const detour = new Set(); // 직접 안 이어진 근무자는 다음부터 바로 다른 길로
+async function relayTile(w, k) {
+  const gone = () => tiles.get(k) !== w || w.over; if (gone() || w.relay) return; w.pc?.close(); if (w.rid) live.leaveCast(w.c, w.rid); w.rid = null; w.v.srcObject = null;
+  const img = h('img', { alt: '실시간 화면' }), r = w.relay = relayViewer(img, () => w.v.muted, () => w.quiet(true)), from = Date.now(); w.v.hidden = true; w.v.after(img); w.note.textContent = '바로 잇지 못해서 다른 길로 받고 있어요';
+  try { const rid = await live.askCast(w.c, RELAY); if (gone()) return live.leaveCast(w.c, rid); w.rid = rid; } catch (e) { console.warn(e?.code ?? e); return lostTile(w); }
+  const watch = setInterval(() => {
+    if (gone()) return clearInterval(watch); const t = Date.now(), quiet = t - (r.at || from);
+    if (t - from > RELAY_MAX) { clearInterval(watch); live.leaveCast(w.c, w.rid); w.rid = null; r.close(); return lostTile(w, '무료 용량을 아끼려고 10분마다 멈춰요. 더 보려면 [다시 연결]을 누르세요.'); }
+    if (document.visibilityState === 'visible' && quiet > 12000) lostTile(w); else if (r.at) { detour.add(w.id); w.el.classList.remove('lost'); w.note.textContent = quiet > 4000 ? '연결이 약해요. 잠시 기다려 주세요' : '실시간 · 천천히 보내는 중 · 기록으로 남지 않아요'; }
+  }, 1000);
+}
 /** 화면 하나: 이름, 영상, 소리·크게·닫기 */
 function openTile(c, k) {
   const p = board.find(c.id), v = h('video', { playsInline: true, autoplay: true }), note = h('p', { className: 'note', textContent: '연결하고 있어요' }), mute = h('button', { type: 'button' }), el = h('div', { className: 'tile' }, h('b', { textContent: `${p.name} · ${postName(p.post)}` }), v, note), w = { id: c.id, c, el, note, v }; note.setAttribute('role', 'status');
-  const quiet = on => { v.muted = on; mute.textContent = on ? '소리 켜기' : '소리 끄기'; }; quiet(!live || [...tiles.values()].some(x => !x.v.muted)); // 여럿이면 처음 것만 소리가 난다
+  const quiet = on => { v.muted = on; w.relay?.mute(on); mute.textContent = on ? '소리 켜기' : '소리 끄기'; }; quiet(!live || [...tiles.values()].some(x => !x.v.muted)); // 여럿이면 처음 것만 소리가 난다
   mute.onclick = () => { if (v.muted) for (const x of tiles.values()) if (x !== w) x.quiet(true); quiet(!v.muted); v.play().catch(() => {}); }; w.quiet = quiet;
   el.append(h('div', { className: 'acts' }, mute, h('button', { type: 'button', textContent: '지도에서 보기', onclick: () => { if (whole || p.site !== site.id) setSite(siteOf(p.site), many.size > 0); if (p.pos && site.kind !== 'indoor') T.map.easeTo({ center: ll(p.pos), zoom: Math.max(T.map.getZoom(), 17) }); } }), h('button', { type: 'button', className: 'again', textContent: '다시 연결', onclick: () => { shutTile(k); drawCast(); } }), h('button', { type: 'button', className: 'shut', textContent: '닫기', onclick: () => { skipped.add(k); shutTile(k); drawCast(); } })));
   tiles.set(k, w); $('castView').append(el);
   const show = s => { if (v.srcObject !== s) v.srcObject = s; v.play().catch(e => { if (e.name !== 'NotAllowedError') return; quiet(true); v.play().catch(() => {}); }); } /* 소리는 휴대폰이 막을 때만 끈 채로 시작한다 */, gone = () => tiles.get(k) !== w;
   if (!live) { show(cast.stream); note.textContent = '연습 화면이라 이 휴대폰의 카메라가 그대로 보여요'; return; }
-  (async () => { try { const pc = await viewer(s => gone() || show(s), st => { if (gone() || w.over) return; if (st === 'connected') { w.ok = true; note.textContent = '실시간 · 저장되지 않아요'; el.classList.remove('lost'); } else if (st === 'failed') lostTile(w); else if (st === 'disconnected') note.textContent = '연결이 약해요. 잠시 기다려 주세요'; }); if (gone()) return pc.close(); w.pc = pc; w.rid = await live.askCast(c, pc.sdp); if (gone()) return live.leaveCast(c, w.rid); setTimeout(() => { if (!w.ok && !gone()) lostTile(w); }, 15000); drawCast(); } catch (e) { console.warn(e?.code ?? e); lostTile(w); } })();
+  if (detour.has(c.id)) return void relayTile(w, k);
+  (async () => { try { const pc = await viewer(s => gone() || show(s), st => { if (gone() || w.over) return; if (st === 'connected') { w.ok = true; if (!w.last) note.textContent = '이어졌어요. 화면을 기다리고 있어요'; el.classList.remove('lost'); } else if (st === 'failed') relayTile(w, k); else if (st === 'disconnected') note.textContent = '연결이 약해요. 잠시 기다려 주세요'; }); if (gone()) return pc.close(); w.pc = pc; w.rid = await live.askCast(c, pc.sdp); if (gone()) return live.leaveCast(c, w.rid); drawCast();
+    // 이어졌다는 신호만 믿지 않고, 그림이 정말 오는지 1초마다 센다
+    let from = Date.now(), count = 0; const watch = setInterval(() => {
+      if (gone() || w.over || w.relay) return clearInterval(watch); const t = Date.now(); if (document.visibilityState !== 'visible') { from = w.last = t; return; }
+      const q = v.getVideoPlaybackQuality?.().totalVideoFrames ?? v.webkitDecodedFrameCount ?? Math.round(v.currentTime * 10); if (v.videoWidth && q > count) { count = q; w.last = t; if (w.ok) note.textContent = '실시간 · 기록으로 남지 않아요'; return; }
+      if (v.paused && v.srcObject) show(v.srcObject); if (t - (w.last || from) > 8000) { clearInterval(watch); relayTile(w, k); }
+    }, 1000);
+  } catch (e) { console.warn(e?.code ?? e); lostTile(w); } })();
 }
-function shutTile(k) { const w = tiles.get(k); if (!w) return; tiles.delete(k); w.pc?.close(); if (w.rid) live.leaveCast(w.c, w.rid); w.v.srcObject = null; w.el.remove(); $('castView').hidden = !tiles.size; $('castView').dataset.n = tiles.size; }
+function shutTile(k) { const w = tiles.get(k); if (!w) return; tiles.delete(k); w.pc?.close(); w.relay?.close(); if (w.rid) live.leaveCast(w.c, w.rid); w.v.srcObject = null; w.el.remove(); $('castView').hidden = !tiles.size; $('castView').dataset.n = tiles.size; }
 for (const src of ['shot', 'camPhoto', 'camVideo'].map($)) src.onchange = async () => {
   const f = src.files[0], who = me; src.value = ''; if (!f) return; let media;
   if (f.type.startsWith('video/')) { if (f.size > 60e6) return void ($('heard').textContent = '영상이 너무 커요. 30초 안쪽으로 짧게 찍어 주세요.'); media = { type: 'video', url: URL.createObjectURL(f) }; }
