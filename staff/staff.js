@@ -90,7 +90,7 @@ if (!LIVE) { const C = metres(O, 0, 2600), { site: hall } = addIndoor('실내 �
 if (LIVE) {
   document.body.dataset.role = 'loading'; $('mode').textContent = '연결됨'; $('back').hidden = true;
   const makePlan = (x, url, set = p => { x.plan = p; }) => { const i = new Image(); i.onload = () => { set({ ...planFrom((c, w, h) => c.drawImage(i, 0, 0, w, h), i.width, i.height), url }); S.rev++; }; i.src = url; };
-  live = await (await import('./live.js')).start(board, { makePlan, center: at(0, 10) }); role = live.role; site = S.sites[0]; document.body.dataset.role = role; if (role === 'worker') { document.body.dataset.view = 'worker'; me = board.find(live.uid) ?? { ...NOBODY, id: live.uid, site: site.id }; joining = me.status === 'done' && !me.name; }
+  live = await (await import('./live.js')).start(board, { makePlan, center: at(0, 10) }); role = live.role; let last = null; try { last = sessionStorage.getItem('onj-last'); } catch { /* 못 읽으면 첫 행사장 */ } site = S.sites.find(x => x.id === last) ?? S.sites[0]; /* 다시 열려도 보던 행사장 그대로 */ document.body.dataset.role = role; if (role === 'worker') { document.body.dataset.view = 'worker'; me = board.find(live.uid) ?? { ...NOBODY, id: live.uid, site: site.id }; joining = me.status === 'done' && !me.name; }
 }
 crew.slice(1).forEach(w => { board.consent(w.id, now); board.start(w.id); const p = board.post(w.post); board.move(w.id, { lat: p.lat + 5e-5, lng: p.lng + 5e-5 }, now); });
 
@@ -235,7 +235,7 @@ function be(w) {
 }
 const focusMe = () => { const x = siteOf(me.site), spot = me.pos ?? board.post(me.post); if (x.kind === 'indoor') M.center(x); else M.map.easeTo({ center: ll(spot?.lat != null ? spot : x.center ?? at(0, 0)), zoom: 17.2, pitch: tilt(), duration: 0 }); };
 /** 상황실이 보는 근무지를 바꾼다 */
-function setSite(x, stay = false) { whole = false; talkTo = laying = null; site = x; selected = null; placing = null; $('fPost').replaceChildren(...herePosts(x.id).map(p => new Option(p.name, p.id))); render(); if (!stay) T.center(x, innerWidth < 1000 ? 15.3 : 16); }
+function setSite(x, stay = false) { whole = false; talkTo = laying = null; site = x; if (live) try { sessionStorage.setItem('onj-last', x.id); } catch { /* 못 적어도 된다 */ } selected = null; placing = null; $('fPost').replaceChildren(...herePosts(x.id).map(p => new Option(p.name, p.id))); render(); if (!stay) T.center(x, innerWidth < 1000 ? 15.3 : 16); }
 /** 허가 요청이 모두 모이는 곳. 말 한마디로 근무지 전체를 승인할 수 있다 */
 const okay = (ids, text) => { lastOk = { ids, text }; if (S.workers.every(w => w.id !== askId || w.status !== 'waiting')) askId = null; speakOut(text); render(); };
 const bulk = x => { const ids = board.approveAll(x.id); okay(ids, ids.length ? `${x.name} 근무자 ${ids.length}명을 승인했어요` : `${x.name}에는 기다리는 사람이 없어요`); };
@@ -1565,7 +1565,7 @@ function relayTick() { if (!live) demoNews();
   for (const w of S.workers) if (w.help && S.log.find(m => m.id === w.help.id)?.resolved) w.help = null;
 }
 function putPost(name, who, p) {
-  const { post, error } = board.addPost(site.id, { name, ...p }); if (error) return error; if (who) { if (live) { const r = board.enroll({ name: who, post: post.id }); if (r.error) duoDone(r.error); else duoDone(`${who}님도 등록했어요. 승인 칸에서 링크를 보내 주세요.`); } else { const { worker: w } = board.add({ name: who, phone: '', post: post.id }), t = Date.now(); board.consent(w.id, t); board.start(w.id); board.move(w.id, p, t); } }
+  const { post, error } = board.addPost(site.id, { name, ...p }); if (error) return error; /* 첫 포지션이 다른 동네에 생기면 그곳이 행사장 자리다 */ if (site.kind !== 'indoor' && p.lat != null && herePosts(site.id).filter(q => q.lat != null).length <= 1 && !(site.center && distance(site.center, p) < 800)) { site.center = { lat: p.lat, lng: p.lng }; S.rev++; } if (who) { if (live) { const r = board.enroll({ name: who, post: post.id }); if (r.error) duoDone(r.error); else duoDone(`${who}님도 등록했어요. 승인 칸에서 링크를 보내 주세요.`); } else { const { worker: w } = board.add({ name: who, phone: '', post: post.id }), t = Date.now(); board.consent(w.id, t); board.start(w.id); board.move(w.id, p, t); } }
   S.rev++; $('pName').value = $('pWho').value = ''; $('fPost').append(new Option(post.name, post.id)); return null;
 }
 /** 도면이나 지도를 콕 찍어 포지션을 넣고, 근무자까지 적으면 초대 문자를 바로 보낸다 */
