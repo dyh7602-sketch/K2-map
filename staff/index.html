@@ -23,7 +23,7 @@
   <div class="hold"><div class="map" id="towerMap"></div><button id="findOpen" class="pill find">+ 행사장 등록</button><button id="pinAdd" class="pill">+ 포지션</button><button id="drill" class="pill" hidden>긴급 연습</button><div class="jump" hidden id="jump"><button id="toMe">내 위치</button><button id="toSite">행사장</button></div><div class="kinds" role="group" aria-label="지도 종류"><button data-kind="flat">일반</button><button data-kind="solid">3D</button><button data-kind="names">장소 이름</button></div></div>
   <div class="pill" id="siteBox"><button type="button" id="siteName" aria-expanded="false"></button><select id="site" aria-label="근무지 고르기" tabindex="-1"></select></div>
   <div id="manyCard" hidden></div>
-  <div id="siteCard" hidden><form id="siteEdit" autocomplete="off"><label for="siteText">행사장 이름</label><div class="nameRow"><input id="siteText" maxlength="40"><button class="reg">바꾸기</button></div><p class="err" id="siteErr" role="status"></p></form><input id="siteFind" type="search" maxlength="40" placeholder="행사장 이름으로 근무 사항 찾기" aria-label="행사장 이름으로 근무 사항 찾기" hidden><div id="siteList"></div><button type="button" class="viewFold" id="newSite" aria-expanded="false">+ 새 행사장 등록하기</button><div id="newBox" hidden><label for="newName">새 행사장 이름</label><input id="newName" maxlength="40" placeholder="예: 봄꽃 축제, 킨텍스 3홀 4홀"><div class="pair"><button type="button" class="main" id="newFind">이름으로 찾아 만들기</button><button type="button" class="plain" id="newHere">내가 있는 곳에 만들기</button></div><button type="button" class="plain" id="newMany">여러 곳 한꺼번에 등록하기</button><p class="err" id="newErr" role="status"></p></div><div id="coBox" hidden></div><button type="button" class="plain" id="siteShut">닫기</button></div>
+  <div id="siteCard" hidden><form id="siteEdit" autocomplete="off"><label for="siteText">행사장 이름</label><div class="nameRow"><input id="siteText" maxlength="40"><button class="reg">바꾸기</button></div><p class="err" id="siteErr" role="status"></p></form><input id="siteFind" type="search" maxlength="40" placeholder="행사장 이름으로 근무 사항 찾기" aria-label="행사장 이름으로 근무 사항 찾기" hidden><div id="siteList"></div><button type="button" class="viewFold" id="newSite" aria-expanded="false">+ 새 행사장 등록하기</button><div id="newBox" hidden><label for="newName">새 행사장 이름</label><input id="newName" maxlength="40" placeholder="예: 봄꽃 축제, 킨텍스 3홀 4홀"><div class="pair"><button type="button" class="main" id="newFind">이름으로 찾아 만들기</button><button type="button" class="plain" id="newHere">내가 있는 곳에 만들기</button></div><button type="button" class="plain" id="newMany">여러 곳 한꺼번에 등록하기</button><p class="err" id="newErr" role="status"></p></div><div id="coBox" hidden></div><button type="button" class="plain" id="planOpen">행사장 도면 파일 올리기</button><button type="button" class="plain" id="siteShut">닫기</button></div>
   <div id="crew" hidden aria-label="근무자"><p id="crewHead"></p><div id="crewList"></div><div id="crewCall" hidden></div></div>
   <div id="find" hidden><b class="cardHead">행사장 등록하기</b><p class="hint">행사장, 전시장, 축제 이름을 찾아 누르면 등록돼요. 회사에서 여러 곳을 맡으면 모두 등록해 두세요.</p><form id="findForm" autocomplete="off"><input id="findText" maxlength="60" placeholder="예: 킨텍스 1전시장 5홀, 인천 유나이티드" aria-label="행사장 찾기"><button type="button" id="findSay">말하기</button><button>찾기</button><button type="button" id="findClose" aria-label="닫기">✕</button></form><p id="findMsg" role="status"></p><button type="button" class="viewFold" id="manyOpen">여러 행사장 한꺼번에 등록하기</button><div id="manyVenue" hidden><textarea id="manyLines" rows="5" aria-label="등록할 행사장 이름, 한 줄에 하나" placeholder="한 줄에 한 곳씩&#10;킨텍스 3홀 4홀&#10;잠실야구장&#10;진주남강유등축제"></textarea><button type="button" class="reg" id="manyMake">모두 등록하기</button></div><div id="findList"></div></div>
   <div id="urgent" role="alert" hidden></div>
@@ -34,6 +34,7 @@
   <div id="stack" hidden aria-label="층별 3D"><canvas></canvas><p>손가락으로 밀면 돌아가요. 이름을 누르면 그 사람을 봐요. 선은 지나온 길이에요.</p></div>
   <div id="castView" hidden aria-label="실시간 영상"></div>
   <button id="placing" hidden></button>
+  <input type="file" id="crewPick" hidden aria-label="근무자 파일"><div id="crewFile" role="dialog" aria-label="근무자 파일 확인" hidden></div>
   <aside id="panel">
     <div id="feed" aria-label="모든 행사장에서 온 말" hidden></div>
     <div id="duo"><button id="toAll"><b>전체에게 말하기</b><small>근무자 모두에게 말풍선</small></button><button id="toLog"><b>기록만 하기</b><small>근무자에게 안 가요</small></button></div>
@@ -43,12 +44,13 @@
     <div id="bossCard" hidden></div>
     <form id="duoForm" hidden autocomplete="off"><p></p><input maxlength="300" aria-label="할 말"><div><button type="button">취소</button><button>보내기</button></div></form>
     <p id="duoDone" role="status" hidden></p>
-    <div class="tabs" role="tablist"><button data-tab="people" aria-pressed="true">근무자</button><button data-tab="talk" aria-pressed="false">메시지 <b id="openCount" hidden></b></button><button data-tab="files" aria-pressed="false">파일 <b id="fileCount" hidden></b></button><button data-tab="notice" aria-pressed="false">지시</button><button data-tab="gate" aria-pressed="false">승인 <b id="askCount" hidden></b></button><button data-tab="place" aria-pressed="false">근무지</button></div>
+    <div class="tabs" role="tablist"><button data-tab="people" aria-pressed="true">근무자</button><button data-tab="talk" aria-pressed="false">메시지 <b id="openCount" hidden></b></button><button data-tab="files" aria-pressed="false">파일 <b id="fileCount" hidden></b></button><button data-tab="notice" aria-pressed="false">지시</button><button data-tab="gate" aria-pressed="false">승인 <b id="askCount" hidden></b></button><button data-tab="place" aria-pressed="false">행사장</button></div>
     <div id="people"></div>
     <div id="talk" hidden></div>
     <div id="files" hidden><div class="pair"><select id="fWho" aria-label="보낸 근무자 고르기"></select><select id="fDay" aria-label="날짜 고르기"></select></div><div id="fileList"></div></div>
     <div id="notice" hidden></div>
     <div id="place" hidden>
+      <div id="planBox"><h3>행사장 도면</h3><p class="hint" id="planNow"></p><img id="planPic" alt="행사장 도면" hidden><label id="planSize" hidden>도면의 실제 가로 길이(미터) <input id="planWide" type="number" inputmode="numeric" min="5" max="2000"></label><button type="button" class="main" id="planGo" hidden>이 행사장에 넣기</button><button type="button" class="plain" id="planNo" hidden>취소</button><label class="filePick">행사장 도면 파일 올리기 <input type="file" id="planFile" accept="image/*,.pdf,.svg"></label><button type="button" class="plain" id="planRoad" hidden></button><p class="err" id="planErr" role="alert"></p></div>
       <div id="setup" hidden><b>새 행사장을 만들어요</b><label>행사장 이름 <input id="uName" maxlength="40" placeholder="예: 가을 도자기 축제"></label><button type="button" class="main" id="uGo">이름 정하기</button></div>
       <form id="spotForm" autocomplete="off">
         <h3><span id="spotSite"></span>에 포지션 넣기</h3><p class="hint">행사장을 걸어 다니며 그 자리에서 넣거나, 지도를 눌러 찍으세요.</p>
@@ -78,7 +80,9 @@
       <p class="hint">이름 앞에 <b>순찰</b>을 붙이면(예: 순찰 홍길동) 긴급 때 가까운 순서로 3명에게 자동으로 출동을 알려요.</p><label>이름 <input id="fName" maxlength="20" required></label>
       <label>전화번호 <input id="fPhone" type="tel" inputmode="tel" placeholder="010-0000-0000"></label>
       <label>포지션 <select id="fPost"></select></label>
+      <p class="hint">본인에게 먼저 알리고 적어 주세요. 근무자가 링크를 열면 개인정보 동의를 직접 체크해야 들어와요.</p>
       <button class="main">등록하고 링크 만들기</button>
+      <button type="button" class="enroll file" id="crewUp">근무자 파일로 올리기</button><p class="hint">엑셀, 워드, 한글(hwpx), CSV 파일에서 포지션, 이름, 전화번호를 찾아 한꺼번에 등록해요. <button type="button" id="crewBlank">빈 양식 받기</button></p>
       <div id="manyBox" hidden><label>여러 명 한꺼번에 (한 줄에 한 명)<textarea id="many" rows="4" placeholder="김하늘 010-0000-0000 정문&#10;이바다 010-0000-0000 안내소"></textarea></label><button type="button" id="manyGo">모두 등록하기</button></div>
       <div id="roster"></div>
       <p id="fError" role="alert"></p>
@@ -102,6 +106,7 @@
     <label id="jNameBox">이름 <input id="jName" maxlength="20" placeholder="가짜 이름을 적어 주세요"></label>
     <label id="jPhoneBox" hidden>전화번호 <input id="jPhone" type="tel" inputmode="tel" maxlength="20" placeholder="010-0000-0000"></label>
     <label id="jPostBox">포지션 <select id="jPost"></select></label>
+    <div class="privacy" id="jPrivacy"></div>
     <button class="main">허가 신청하기</button><p class="err" id="jError" role="alert"></p>
   </form>
   <div id="left" class="sheet" role="status" hidden>
@@ -115,8 +120,9 @@
   <div id="consent">
     <h2 id="cName"></h2><p class="memo" hidden></p>
     <p>근무하는 동안 상황실에서 내 위치를 볼 수 있어요.</p><p id="cLive" hidden>이 정보는 구글 Firebase의 싱가포르 서버에 보관돼요. 위치는 가장 최근 것 하나만 남고, 쉬거나 나가면 지워져요.</p>
-    <ul><li><b>모으는 것</b> 위치, 이동 경로, 남긴 메시지·사진·영상</li><li><b>쓰는 곳</b> 배치, 교대, 안전 확인, 업무 일지</li><li><b>보는 사람</b> 상황실과 총괄 팀장이 지정한 근무자. 내가 긴급을 알리면 가까운 순찰 근무자 3명까지</li><li><b>언제</b> [근무 시작]을 누른 뒤부터 [나가기]를 누를 때까지</li><li><b>지우는 때</b> <span id="cKeep">이동 경로는 그날 근무가 끝나면, 나머지는 행사가 끝나고 7일 뒤. 업무 일지에 옮긴 내용은 일지와 함께 보관</span></li><li><b>실시간 영상</b> 내가 [실시간 영상]을 눌렀을 때만 상황실이 보고 들어요. 상황실은 내 카메라나 마이크를 켤 수 없어요. 두 휴대폰이 바로 주고받고 어디에도 저장하지 않아요</li><li><b>앱이 꺼지면</b> 근무 중에 앱이 꺼지거나 실수로 나가면, 상황실이 전화나 문자로 다시 켜 달라고 할 수 있어요. 문자 속 주소를 누르면 지도가 다시 열려요</li></ul>
+    <ul><li><b>모으는 것</b> 위치, 이동 경로, 남긴 메시지·사진·영상</li><li><b>쓰는 곳</b> 배치, 교대, 안전 확인, 업무 일지</li><li><b>보는 사람</b> 상황실과 총괄 팀장이 지정한 근무자. 내가 긴급을 알리면 가까운 순찰 근무자 3명까지</li><li><b>언제</b> [근무 시작]을 누른 뒤부터 [나가기]를 누를 때까지</li><li><b>지우는 때</b> <span id="cKeep">이동 경로는 그날 근무가 끝나면, 나머지는 행사가 끝나고 7일 뒤. 업무 일지에 옮긴 내용은 일지와 함께 보관</span></li><li><b>실시간 영상</b> 내가 [실시간 영상]을 눌렀을 때만 상황실이 보고 들어요. 상황실은 내 카메라나 마이크를 켤 수 없어요. 두 휴대폰이 바로 주고받아요. 바로 이어지지 않으면 저장소를 잠깐 거치는데, 마지막 한 장면만 있다가 끝나면 지워져요</li><li><b>앱이 꺼지면</b> 근무 중에 앱이 꺼지거나 실수로 나가면, 상황실이 전화나 문자로 다시 켜 달라고 할 수 있어요. 문자 속 주소를 누르면 지도가 다시 열려요</li></ul>
     <p>동의하지 않아도 되고, 언제든 거둘 수 있어요.</p>
+    <div class="privacy" id="cPrivacy" hidden></div>
     <button class="main" id="agree">동의하고 근무 시작</button>
   </div>
   <div id="phone" hidden>

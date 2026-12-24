@@ -1,6 +1,7 @@
 import { createBoard, placeAsked, phoneText, parseCrew, STATUS, agoText, inviteText, approval, wayTo } from '../lib/staff.js';
 import { formal, brief, build, docx, workDay, clock, isSpecial } from '../lib/journal.js';
 import { fillForm } from '../lib/form.js';
+import { tablesOf, crewRows, telOf } from '../lib/crewfile.js';
 import { drawJournal, journalText, pdf } from '../lib/paper.js';
 import { drawStack } from '../lib/floors.js';
 import { bizNumber, bizText } from '../lib/seal.js';
@@ -164,7 +165,7 @@ function people() {
   const crewHere = here().filter(w => !['waiting', 'refused', 'left'].includes(w.status)), all = crewHere.length > 0 && crewHere.every(w => w.viewer), share = h('button', { className: 'share', textContent: '모든 근무자에게 전체 맵 보여주기', onclick: () => { board.setAllViewers(!all, site.id); render(); } }); share.setAttribute('aria-pressed', all);
   const sees = crewHere.filter(w => w.viewer).length, fold = h('button', { className: 'viewFold', textContent: `전체 맵 볼 사람 정하기 · ${sees}명 ${pickView ? '▴' : '▾'}`, onclick: () => { pickView = !pickView; render(); } }); fold.setAttribute('aria-expanded', pickView);
   const picks = h('div', { className: 'picks', hidden: !pickView }, h('p', { className: 'hint', textContent: '앱을 켜고 끄는 것과는 상관없어요. 켠 사람만 다른 근무자의 위치까지 봐요.' }), ...crewHere.filter(w => w.status !== 'blocked').map(w => { const b = h('button', { onclick: () => { board.setViewer(w.id, !w.viewer); render(); } }, h('b', { textContent: w.name }), h('span', { textContent: w.viewer ? '전체 맵 켜짐' : '전체 맵 꺼짐' })); b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', w.viewer); return b; }), share);
-  return [h('button', { className: 'enroll', textContent: '+ 근무자 등록하기', onclick: () => { tab = 'gate'; openPanel(true); render(); $('add').scrollIntoView(); } }), fold, picks, ...crewHere.map(w => {
+  return [h('button', { className: 'enroll', textContent: '+ 근무자 등록하기', onclick: () => { tab = 'gate'; openPanel(true); render(); $('add').scrollIntoView(); } }), h('button', { className: 'enroll file', textContent: '근무자 파일로 올리기', onclick: () => $('crewPick').click() }), fold, picks, ...crewHere.map(w => {
     const left = board.remaining(w.id), open = w.id === selected;
     const head = h('button', { onclick: () => { selected = open ? null : w.id; if (!open && w.pos && site.kind !== 'indoor') T.map.easeTo({ center: ll(w.pos) }); render(); } },
       h('span', { className: 'dot' }), h('span', { className: 'who' }, h('b', { textContent: w.name }), h('span', { textContent: (w.order ? `${postName(w.post)} → ${postName(w.order.to)}` : postName(w.post)) + (w.viewer ? ' · 전체 맵' : '') })),
@@ -184,6 +185,7 @@ function people() {
       if (w.status === 'invited') acts.append(h('button', { textContent: '근무자 링크', onclick: () => { tab = 'gate'; showInvite(w); render(); $('invite').scrollIntoView(); } }));
       if (!live) acts.append(h('button', { textContent: '이 사람 휴대폰 보기', onclick: () => { be(w); go('worker'); } }));
       acts.append(w.status === 'blocked' ? h('button', { textContent: '다시 허락하기', onclick: () => { board.approve(w.id); render(); } }) : h('button', { textContent: '사용 허가 거두기', onclick: () => { board.block(w.id); if (w === me) stopGuide(); render(); } }));
+      const p1 = privacyAt(w); row.append(h('p', { className: 'hint agreed', textContent: `개인정보 동의: ${p1 ? stamp(p1) : '기록 없음 (예전에 등록한 사람). 다시 들어올 때 물어봐요'}${w.consent ? ` · 위치 동의: ${stamp(w.consent)}` : ''}` }));
       const kill = h('button', { type: 'button', className: 'kill', textContent: dropSure === w.id ? '한 번 더 누르면 이름, 전화번호, 위치, 메시지, 사진이 지워져요' : '근무자 삭제', onclick: () => { if (dropSure !== w.id) { dropSure = w.id; setTimeout(() => { if (dropSure === w.id) { dropSure = null; render(); } }, 7000); return render(); } dropSure = selected = null; removeWorker(w); } });
       row.append(acts, view, kill);
       if (on && !live) row.append(h('p', { className: 'lab', textContent: `내가 ${w.name}이라면 (연습)` }), speakBox('예: 화장실 가고 싶어요, 상황 발생', text => { be(w); send(text); }, 'self'));
@@ -198,7 +200,7 @@ function speakBox(hint, done, kind) {
   return f;
 }
 function be(w) {
-  if (rec) rec.abort(); if (w !== me) stopGuide(); me = w; joining = seeAll = fixing = false; $('heard').textContent = ''; focusMe();
+  if (rec) rec.abort(); if (w !== me) { stopGuide(); $('cOk').checked = false; } me = w; joining = seeAll = fixing = false; $('heard').textContent = ''; focusMe();
   if (w.status === 'moving' && w.order) { walks.delete(w.id); startGuide({ post: board.post(w.order.to) }, true); }
   const q = rescue.get(w.id); if (!live && q?.to === 'go' && !q.there && w.call?.spot) { startGuide({ spot: w.call.spot }, !!w.call.done, w.call.id); } // 출동 중이던 순찰의 휴대폰에는 길 안내가 떠 있다
 }
@@ -460,7 +462,7 @@ function render() {
   for (const b of document.querySelectorAll('[data-tab]')) b.setAttribute('aria-pressed', b.dataset.tab === tab);
   for (const id of ['people', 'talk', 'files', 'notice', 'gate', 'place']) $(id).hidden = id !== tab;
   if (role !== 'worker') {
-  if (tab === 'place') { drawFloorBox(); if (live) $('erase').hidden = !live.first(site.id); drawNames(); drawGates(); $('hereBox').hidden = site.kind === 'indoor' || !herePosts(site.id).length; $('setup').hidden = !isNew(); }
+  if (tab === 'place') { drawPlanBox(); drawFloorBox(); if (live) $('erase').hidden = !live.first(site.id); drawNames(); drawGates(); $('hereBox').hidden = site.kind === 'indoor' || !herePosts(site.id).length; $('setup').hidden = !isNew(); }
   if (tab === 'gate') { $('recheck').hidden = !live; $('wipePeople').hidden = !live || !(here().length || S.roster.some(e => e.site === site.id)); $('recheck').setAttribute('aria-pressed', !!site.recheck); setKids($('asks'), gate()); if (live) drawRoster(); } if (tab === 'notice') setKids($('notice'), notices());
   if (tab === 'people') setKids($('people'), people()); if (tab === 'talk') setKids($('talk'), talk()); if (tab === 'files') drawFiles();
   const fresh = board.files(site.id).filter(m => !viewed(m)).length; $('fileCount').hidden = !fresh; $('fileCount').textContent = fresh;
@@ -502,6 +504,7 @@ function drawMaps() {
 function phone() {
   if ($('who').options.length !== S.workers.length + 1) $('who').replaceChildren(new Option('+ 처음 온 사람', 'new'), ...S.workers.map(w => new Option(w.name, w.id))); if (document.activeElement !== $('who')) $('who').value = joining ? 'new' : me.id;
   const shut = { waiting: ['허가를 기다리고 있어요', '총괄 팀장이 허락하면 바로 시작할 수 있어요.'], refused: ['허가를 받지 못했어요', '총괄 팀장에게 물어봐 주세요.'], blocked: ['사용할 수 없어요', '총괄 팀장이 사용 허가를 거두었어요. 위치와 이동 경로는 지웠어요.'] }[me.status];
+  $('jPrivacy').hidden = !!live && me.status === 'left' && okayedHere(); $('cPrivacy').hidden = okayedHere(); // 나갔다 다시 오는 사람은 이미 동의했다
   $('join').hidden = !joining; $('wait').hidden = joining || !shut; if (shut) { $('wait').children[0].textContent = shut[0]; $('wait').children[1].textContent = `${siteOf(me.site).name} · ${me.name}님. ${shut[1]}`; }
   if (joining || shut) { for (const id of ['consent', 'phone', 'allMap', 'callCard', 'left', 'exit', 'where']) $(id).hidden = true; seeAll = false; return; }
   $('cName').textContent = `${me.name}님, 안녕하세요`; const on = !!me.consent && !['done', 'left'].includes(me.status);
@@ -640,7 +643,17 @@ function companies() {
 $('bossPhone').onchange = async () => { const raw = $('bossPhone').value.trim(), n = phoneText(raw); if (raw && !n) return void ($('oMsg').textContent = '전화번호를 010으로 시작하는 번호로 적어 주세요.'); try { await live.setContact(n ? n.replace(/\D/g, '') : null); $('bossPhone').value = n ?? ''; $('oMsg').textContent = n ? '이 번호로 회사 등록 신청 문자가 와요.' : '번호를 지웠어요.'; } catch (e) { console.warn(e?.code ?? e); $('oMsg').textContent = '저장하지 못했어요. 자물쇠 규칙을 새로 게시해 주세요.'; } };
 $('codeForm').onsubmit = e => { e.preventDefault(); const n = $('oName').value.trim(); if (!n) return void ($('oMsg').textContent = '회사 이름을 적어 주세요.'); document.activeElement?.blur(); const who = $('oWho').value.trim(), raw = $('oPhone').value.trim(), phone = phoneText(raw); if (raw && !phone) return void ($('oMsg').textContent = '전화번호를 010으로 시작하는 번호로 적어 주세요.'); const no = $('oBiz').value.trim(), biz = bizNumber(no); if (no && !biz) return void ($('oMsg').textContent = '사업자등록번호 열 자리를 확인해 주세요.'); for (const id of ['oBiz', 'oName', 'oWho', 'oPhone']) $(id).value = ''; newCode(() => live.makeCode(n, Number($('oDays').value), undefined, { ...(biz && { biz }), ...(who && { who }), ...(phone && { phone }) }), n); $('oMsg').scrollIntoView({ block: 'center' }); };
 document.addEventListener('visibilitychange', () => { if (live && document.visibilityState === 'visible') render(); });
-$('agree').onclick = () => { if (live) { const t = Date.now(); board.consent(me.id, t); board.start(me.id); render(); return; } const t = Date.now(); board.consent(me.id, t); board.start(me.id); board.move(me.id, { ...at(0, 0), lat: board.post(me.post).lat, lng: board.post(me.post).lng }, t); focusMe(); render(); };
+// ---- 개인정보 동의: 등록할 때 직접 체크해야 넘어간다. 신청 시각(live는 requests/at)이 곧 동의한 시각이다 ----
+const PRIVACY_FROM = LIVE ? Date.UTC(2026, 11, 24, 11, 0) : 0, okayed = new Set(crew.slice(1).map(w => w.id)); // 이 시각 전에 들어온 사람은 체크 칸이 없었다
+const privacyAt = w => w.asked >= PRIVACY_FROM ? w.asked : w.consent >= PRIVACY_FROM ? w.consent : null, stamp = t => `${dayOf(t)} ${clock(t)}`, okKey = id => `onj-ok-${id}`;
+const okayedHere = () => { if (!live) return okayed.has(me.id); try { return !!localStorage.getItem(okKey(me.site)); } catch { return false; } }, okayNow = () => { if (!live) return okayed.add(me.id); try { localStorage.setItem(okKey(me.site || site.id), Date.now()); } catch { /* 못 적으면 다음에 다시 묻는다 */ } };
+for (const [box, tick] of [['jPrivacy', 'jOk'], ['cPrivacy', 'cOk']]) {
+  const row = (a, b) => h('li', {}, h('b', { textContent: a }), ` ${b}`), more = h('details', {}, h('summary', { textContent: '자세히 보기' }), h('ul', {}, row('등록하는 것', '이름, 전화번호, 포지션, 근무 시간. 근무 중에는 위치와 이동 경로, 내가 보낸 메시지·사진·영상'), row('쓰는 곳', '지금 일하는 현장의 배치, 연락, 안전 확인, 업무 일지에만 써요'), row('보는 사람', '이 현장의 총괄과 상황실, 총괄이 지정한 근무자'), h('li', {}, h('b', { textContent: '보관하는 곳과 기간' }), ' ', h('span', { className: 'keepText' })), row('동의하지 않을 권리', '동의하지 않아도 돼요. 다만 이 앱으로는 근무할 수 없으니 총괄에게 다른 방법을 물어보세요. 동의한 뒤에도 총괄에게 말하면 거두고 지울 수 있어요')));
+  const input = h('input', { type: 'checkbox', id: tick, onchange: () => { $(box).classList.remove('miss'); $(box).querySelector('.err').textContent = ''; } });
+  $(box).append(h('b', { className: 'cardHead', textContent: '개인정보 동의' }), h('label', { className: 'tickRow' }, input, h('span', {}, h('em', { textContent: '필수' }), ' 내 개인정보를 등록하고, 지금 일하는 현장의 업무에 쓰는 것에 동의해요')), more, h('p', { className: 'err', role: 'alert' }));
+}
+const mustTick = (box, tick) => { if ($(box).hidden || $(tick).checked) return false; $(box).classList.add('miss'); $(box).querySelector('.err').textContent = '동의 칸을 눌러 체크해 주세요.'; $(box).scrollIntoView({ block: 'center' }); return true; };
+$('agree').onclick = () => { if (mustTick('cPrivacy', 'cOk')) return; okayNow(); $('cOk').checked = false; if (live) { const t = Date.now(); board.consent(me.id, t); board.start(me.id); render(); return; } const t = Date.now(); board.consent(me.id, t); board.start(me.id); board.move(me.id, { ...at(0, 0), lat: board.post(me.post).lat, lng: board.post(me.post).lng }, t); focusMe(); render(); };
 $('rest').onclick = () => { if (live) { me.status === 'rest' ? board.start(me.id) : board.rest(me.id); return render(); } me.status === 'rest' ? (board.start(me.id), board.move(me.id, { lat: board.post(me.post).lat, lng: board.post(me.post).lng }, Date.now())) : board.rest(me.id); render(); };
 $('exit').onclick = () => $('bye').showModal(); $('byeNo').onclick = () => $('bye').close();
 $('byeYes').onclick = () => { $('bye').close(); if (rec) rec.abort(); stopGuide(); stopVoice(); seeAll = fixing = false; board.end(me.id); $('heard').textContent = ''; render(); };
@@ -687,7 +700,7 @@ document.addEventListener('click', e => {
 $('who').onchange = () => { if ($('who').value === 'new') { stopGuide(); joining = true; fillJoin(); } else be(board.find($('who').value)); $('who').blur(); render(); };
 function fillJoin(id = site.id) { $('jSite').replaceChildren(...S.sites.filter(x => live || herePosts(x.id).length).map(x => new Option(x.name, x.id))); $('jSite').value = id; if (!$('jSite').value) $('jSite').selectedIndex = 0; $('jPost').replaceChildren(...herePosts($('jSite').value).map(p => new Option(p.name, p.id)), ...(live ? [new Option('들어가서 직접 등록할게요', 'self')] : [])); M.show(siteOf($('jSite').value)); M.center(siteOf($('jSite').value), 15.6); }
 $('jSite').onchange = () => { fillJoin($('jSite').value); render(); };
-$('join').onsubmit = async e => { e.preventDefault(); if (live) { const name = $('jName').value.trim(), phone = phoneText($('jPhone').value); $('jError').textContent = !name ? '이름을 적어 주세요.' : $('jPhone').value.trim() && !phone ? '전화번호를 010으로 시작하는 번호로 적어 주세요.' : ''; if ($('jError').textContent) return; const b = $('join').querySelector('button'); b.disabled = true; try { await live.ask({ name, phone, post: $('jPost').value }); joining = false; } catch { $('jError').textContent = '신청하지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.'; } b.disabled = false; live.onchange(); return; } const r = board.ask({ name: $('jName').value, phone: '', post: $('jPost').value }, Date.now()); $('jError').textContent = r.error ?? ''; if (r.worker) { $('jName').value = ''; document.activeElement?.blur(); be(r.worker); askId = r.worker.id; ring(); const x = siteOf(r.worker.site); later(900, () => { if (askId === r.worker.id) speakOut(`${x.name}에서 ${r.worker.name}님이 사용 허가를 요청했어요.`); }); } render(); };
+$('join').onsubmit = async e => { e.preventDefault(); if (mustTick('jPrivacy', 'jOk')) return; if (live) { const name = $('jName').value.trim(), phone = phoneText($('jPhone').value); $('jError').textContent = !name ? '이름을 적어 주세요.' : $('jPhone').value.trim() && !phone ? '전화번호를 010으로 시작하는 번호로 적어 주세요.' : ''; if ($('jError').textContent) return; const b = $('join').querySelector('button'); b.disabled = true; try { await live.ask({ name, phone, post: $('jPost').value }); joining = false; okayNow(); $('jOk').checked = false; } catch { $('jError').textContent = '신청하지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.'; } b.disabled = false; live.onchange(); return; } const r = board.ask({ name: $('jName').value, phone: '', post: $('jPost').value }, Date.now()); $('jError').textContent = r.error ?? ''; if (r.worker) { okayed.add(r.worker.id); $('jOk').checked = false; $('jName').value = ''; document.activeElement?.blur(); be(r.worker); askId = r.worker.id; ring(); const x = siteOf(r.worker.site); later(900, () => { if (askId === r.worker.id) speakOut(`${x.name}에서 ${r.worker.name}님이 사용 허가를 요청했어요.`); }); } render(); };
 $('dest').onchange = () => { const v = $('dest').value; $('dest').value = ''; $('dest').blur(); if (!v) return; openMore(false); if (v === 'stop') { stopGuide(); return render(); } if (v) startGuide(v[0] === 'p' ? { post: board.post(v.slice(2)) } : { worker: board.find(v.slice(2)) }); };
 /** 근무자가 직접: 자기 포지션을 등록하거나 옮기고, 건물이나 우리끼리 부르는 장소 이름을 넣는다 */
 let choosing = null, naming = 'post';
@@ -862,6 +875,67 @@ $('siteName').onclick = () => openSites($('siteCard').hidden); $('siteShut').onc
 $('siteEdit').onsubmit = e => { e.preventDefault(); const r = board.renameSite(site.id, $('siteText').value); if (r.error) return void ($('siteErr').textContent = r.error); document.activeElement?.blur(); openSites(false); duoDone(`행사장 이름을 “${site.name}”(으)로 바꿨어요`); render(); };
 $('site').onchange = () => { $('site').blur(); setSite(siteOf($('site').value)); };
 $('sKind').onchange = () => { $('sIndoor').hidden = $('sKind').value !== 'indoor'; };
+// ---- 근무자 파일로 올리기: 서류에서 포지션·이름·전화번호를 찾아, 확인한 뒤 한꺼번에 등록한다 ----
+const same2 = (a, b) => a.replace(/\s/g, '').toLowerCase() === b.replace(/\s/g, '').toLowerCase(), clearSpots = (x, n) => { // 자리를 모르는 새 포지션은 가운데에 겹치지 않게 모아 둔다
+  const c = spotOf(x) ?? (() => { const q = T.map.getCenter(); return { lat: q.lat, lng: q.lng }; })(), gap = x.kind === 'indoor' ? Math.min(x.wide, x.tall) / 12 : 14; return Array.from({ length: n }, (_, i) => { const ring = Math.sqrt(i + .5), a = i * 2.4; return metres(c, Math.cos(a) * ring * gap, Math.sin(a) * ring * gap); }); };
+$('crewPick').onchange = async () => {
+  const f = $('crewPick').files[0]; $('crewPick').value = ''; if (!f) return; const no = text => duoDone(text, 15000);
+  if (f.size > 1e7) return no('파일이 너무 커요. 10MB보다 작은 파일을 올려 주세요.');
+  let list; try { list = crewRows(await tablesOf(new Uint8Array(await f.arrayBuffer())), herePosts(site.id).map(p => p.name)); } catch (e) { console.warn(e?.message); return no(/^image\//.test(f.type) ? '사진 속 글자는 아직 읽을 수 없어요. 엑셀이나 워드 파일로 올려 주세요.' : '이 파일은 읽을 수 없어요. 엑셀(.xlsx), 워드(.docx), 한글(.hwpx), CSV로 저장해서 올려 주세요. 옛날 형식(.xls, .hwp)과 PDF는 다른 이름으로 저장하면 돼요.'); }
+  if (!list.length) return no('이 파일에서 근무자를 찾지 못했어요. 맨 윗줄에 “포지션, 이름, 전화번호”가 있는지 확인해 주세요.'); showCrewFile(f.name, list);
+};
+function showCrewFile(file, list) {
+  const at = site, have = (n, t) => S.workers.some(w => w.site === at.id && !['left', 'refused'].includes(w.status) && w.name === n && (!t || w.phone === t)) || S.roster.some(e => e.site === at.id && !e.used && e.name === n && (!t || e.phone === t));
+  const field = (value, label, max) => { const i = h('input', { value, maxLength: max }); i.setAttribute('aria-label', label); if (label === '전화번호') { i.type = 'tel'; i.inputMode = 'tel'; } i.oninput = check; return i; };
+  const rows = list.map(p => { const on = h('input', { type: 'checkbox', checked: true, onchange: check }), post = field(p.post, '포지션', 20), name = field(p.name, '이름', 20), phone = field(p.phone, '전화번호', 20), note = h('small'), el = h('div', { className: 'fileRow' }, on, h('div', {}, h('div', { className: 'three' }, post, name, phone), note)); on.setAttribute('aria-label', `${p.name} 등록하기`); return { on, post, name, phone, note, el, first: true }; });
+  const go = h('button', { type: 'button', className: 'main' }), msg = h('p', { className: 'err', role: 'alert' }), box = $('crewFile');
+  function check() {
+    const posts = herePosts(at.id); let ready = 0, fresh = new Set();
+    for (const w of rows) { const post = w.post.value.trim(), name = w.name.value.trim(), tel = w.phone.value.trim(), twice = have(name, telOf(tel)); if (w.first) { w.first = false; if (twice) w.on.checked = false; }
+      w.bad = !name ? '이름을 적어 주세요' : !post ? '포지션을 적어 주세요' : tel && !telOf(tel) ? '전화번호를 확인해 주세요' : ''; const known = posts.some(p => same2(p.name, post)); if (w.on.checked && !w.bad) { ready++; if (!known) fresh.add(post.replace(/\s/g, '').toLowerCase()); }
+      const t = w.bad || [twice ? '이미 등록된 사람이에요' : '', known ? '' : '새 포지션', tel ? '' : '번호가 없어서 문자는 못 보내요'].filter(Boolean).join(' · '); if (w.note.textContent !== t) w.note.textContent = t; w.el.classList.toggle('bad', !!w.bad && w.on.checked); w.el.classList.toggle('off', !w.on.checked); }
+    go.textContent = `${ready}명 등록하기${fresh.size ? ` · 새 포지션 ${fresh.size}개` : ''}`; go.disabled = !ready;
+  }
+  go.onclick = () => {
+    const wrong = rows.filter(w => w.on.checked && w.bad); if (wrong.length) { msg.textContent = `빨간 줄 ${wrong.length}개를 고치거나 네모를 꺼 주세요.`; return wrong[0].el.scrollIntoView({ block: 'center' }); }
+    const take = rows.filter(w => w.on.checked), made = new Map(), names = [...new Map(take.map(w => [w.post.value.trim().replace(/\s/g, '').toLowerCase(), w.post.value.trim()])).values()].filter(n => !herePosts(at.id).some(p => same2(p.name, n))), spots = clearSpots(at, names.length), lost = []; let n = 0;
+    names.forEach((name, i) => { const q = board.addPost(at.id, { name, ...spots[i], ...(layered(at) && { f: seeF(at) }) }); if (q.post) { made.set(name, q.post); const chip = (at.names ?? []).find(c => same2(c, name)); if (chip) board.dropName(at.id, chip); } });
+    for (const w of take) { const post = herePosts(at.id).find(p => same2(p.name, w.post.value.trim())), info = { name: w.name.value.trim(), phone: telOf(w.phone.value), post: post?.id }, q = post ? live ? board.enroll(info) : board.add(info) : { error: '포지션을 못 만들었어요.' }; if (q.error) lost.push(`${info.name}: ${q.error}`); else n++; }
+    S.rev++; shut(); $('fPost').replaceChildren(...herePosts(at.id).map(p => new Option(p.name, p.id))); tab = live ? 'gate' : 'people'; openPanel(true); render(); if (live) $('roster').scrollIntoView(); duoDone(`${n}명을 등록했어요.${live ? ' [문자로 링크 보내기]를 눌러 초대해 주세요.' : ''}${made.size ? ` 새 포지션 ${made.size}개는 가운데에 모아 두었으니 [행사장] 칸에서 자리를 옮겨 주세요.` : ''}${lost.length ? ` 못 한 것 ${lost.length}명 (${lost[0]})` : ''}`, 20000);
+  };
+  const shut = () => { box.hidden = true; box.replaceChildren(); }, all = h('button', { type: 'button', className: 'plain', textContent: '모두 끄기', onclick: () => { const on = rows.some(w => w.on.checked); rows.forEach(w => { w.on.checked = !on; }); all.textContent = on ? '모두 켜기' : '모두 끄기'; check(); } });
+  box.replaceChildren(h('div', { className: 'fileHead' }, h('b', { textContent: `서류에서 ${list.length}명을 찾았어요` }), h('p', { className: 'hint', textContent: `${file} → ${at.name}. 맞는지 보고, 틀린 곳은 눌러서 고치세요. 파일은 이 휴대폰 밖으로 나가지 않아요.` }), all), h('div', { className: 'fileRows' }, ...rows.map(w => w.el)), h('div', { className: 'fileFoot' }, h('p', { className: 'hint', textContent: '본인에게 먼저 알리고 등록해 주세요. 근무자는 링크를 열 때 개인정보 동의를 직접 체크해요.' }), msg, h('div', { className: 'pair' }, h('button', { type: 'button', className: 'plain', textContent: '취소', onclick: shut }), go)));
+  check(); box.hidden = false; box.querySelector('.fileRows').scrollTop = 0;
+}
+$('crewUp').onclick = () => $('crewPick').click(); $('crewBlank').onclick = () => { const a = h('a', { download: '근무자_양식.csv', href: URL.createObjectURL(new Blob(['\ufeff포지션,이름,전화번호\r\n정문,홍길동,010-0000-0000\r\n'], { type: 'text/csv' })) }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+// ---- 행사장 도면 파일: 지금 행사장에 도면을 깔거나 바꾼다. 도로 지도로 언제든 되돌릴 수 있다 ----
+let planDraft = null; const wasAt = new Map(); // 도면을 깔기 전 포지션 자리
+const openPic = async f => { try { return await createImageBitmap(f); } catch { const u = URL.createObjectURL(f), i = new Image(); try { i.src = u; await i.decode(); return i; } finally { setTimeout(() => URL.revokeObjectURL(u), 3000); } } };
+function drawPlanBox() {
+  const ind = site.kind === 'indoor', url = planDraft?.site === site.id ? planDraft.plan.url : ind ? planOf(site, seeF(site))?.url : null, sig = `${site.id}/${ind}/${url?.length}/${seeF(site)}/${!!site.plan}`; if ($('planBox').dataset.sig === sig) return; $('planBox').dataset.sig = sig; const draft = planDraft?.site === site.id;
+  $('planNow').textContent = draft ? '이 도면이 맞으면 [이 행사장에 넣기]를 누르세요.' : ind ? `지금 ${layered(site) ? `${floorName(site, seeF(site))} ` : ''}도면이 깔려 있어요. 새 파일을 올리면 바뀌어요.` : '지금은 도로 지도로 보고 있어요. 도면을 올리면 이 행사장이 도면으로 바뀌어요.';
+  $('planPic').hidden = !url; if (url) $('planPic').src = url; $('planSize').hidden = !draft || ind && seeF(site) !== (site.f0 ?? 1); $('planGo').hidden = $('planNo').hidden = !draft; $('planRoad').hidden = draft || !ind && !site.plan; $('planRoad').textContent = ind ? '도로 지도로 되돌리기' : '올려 둔 도면으로 보기'; if (draft && !$('planWide').value) $('planWide').value = Math.round(site.wide || 100);
+}
+$('planFile').onchange = async () => {
+  const f = $('planFile').files[0]; $('planFile').value = ''; if (!f) return; $('planErr').textContent = ''; if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf') return void ($('planErr').textContent = 'PDF는 아직 바로 못 올려요. 도면을 화면에 띄워 캡처한 사진이나 JPG·PNG로 올려 주세요.'); if (f.size > 3e7) return void ($('planErr').textContent = '파일이 너무 커요. 30MB보다 작은 파일을 올려 주세요.');
+  let i; try { i = await openPic(f); } catch { return void ($('planErr').textContent = '이 파일은 열 수 없어요. JPG나 PNG 도면을 올려 주세요.'); }
+  const f1 = site.kind === 'indoor' && seeF(site) !== (site.f0 ?? 1), plan = f1 ? planFrom((c, w, hh) => { const k = Math.min(w / i.width, hh / i.height); c.drawImage(i, (w - i.width * k) / 2, (hh - i.height * k) / 2, i.width * k, i.height * k); }, 1300, Math.round(1300 * site.tall / site.wide)) : planFrom((c, w, hh) => c.drawImage(i, 0, 0, w, hh), i.width, i.height);
+  planDraft = { site: site.id, f: f1 ? seeF(site) : null, plan }; $('planWide').value = ''; drawPlanBox();
+};
+$('planNo').onclick = () => { planDraft = null; $('planErr').textContent = ''; drawPlanBox(); };
+$('planGo').onclick = () => {
+  const d = planDraft, x = site; if (d?.site !== x.id) return; const wide = Number($('planWide').value);
+  if (d.f) { const v = x.floors.find(y => y.f === d.f); if (v) v.plan = d.plan; } else {
+    if (!(wide >= 5 && wide <= 2000)) return void ($('planErr').textContent = '가로 길이를 5~2000미터로 적어 주세요.'); const list = herePosts(x.id).filter(p => p.lat != null), mid = k => (Math.min(...list.map(p => p[k])) + Math.max(...list.map(p => p[k]))) / 2, c = x.kind === 'indoor' ? x.center : list.length ? { lat: mid('lat'), lng: mid('lng') } : x.center ?? (() => { const q = T.map.getCenter(); return { lat: q.lat, lng: q.lng }; })(), tall = wide * d.plan.ratio, next = { center: c, wide, tall };
+    if (list.some(p => !inPlan(next, p))) {
+      if ($('planGo').dataset.sure !== x.id) { $('planGo').dataset.sure = x.id; setTimeout(() => { $('planGo').dataset.sure = ''; }, 12000); return void ($('planErr').textContent = `포지션이 도면보다 넓게 퍼져 있어요. 한 번 더 누르면 포지션 ${list.length}개를 도면 안으로 모아 넣어요. 지금 자리로 돌아가려면 앱을 닫기 전에 [도로 지도로 되돌리기]를 누르세요.`); }
+      $('planGo').dataset.sure = ''; wasAt.set(x.id, new Map(list.map(p => [p.id, { lat: p.lat, lng: p.lng }]))); const xs = list.map(p => p.lng), ys = list.map(p => p.lat), [l, r2, b, t] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)], u = (v, a, z) => z - a < 1e-9 ? 0 : (v - a) / (z - a) - .5; for (const p of list) Object.assign(p, metres(c, u(p.lng, l, r2) * wide * .7, u(p.lat, b, t) * tall * .7)); } // 도면 밖에 있던 포지션은 모양을 지키며 도면 안으로 옮긴다
+    Object.assign(x, next, { kind: 'indoor', plan: d.plan, fit: null });
+  }
+  planDraft = null; $('planErr').textContent = ''; S.rev++; if (small()) openPanel(false); setSite(x); duoDone(`“${x.name}”에 도면을 넣었어요. 포지션 자리가 맞는지 보고, 틀리면 [행사장] 칸에서 옮겨 주세요.`, 14000);
+};
+$('planRoad').onclick = () => { const back = site.kind === 'indoor' && wasAt.get(site.id); if (back) { for (const p of herePosts(site.id)) if (back.has(p.id)) Object.assign(p, back.get(p.id)); wasAt.delete(site.id); } site.kind = site.kind === 'indoor' ? 'outdoor' : 'indoor'; S.rev++; if (small()) openPanel(false); setSite(site); duoDone(site.kind === 'indoor' ? '도면으로 바꿨어요.' : '도로 지도로 바꿨어요. 도면은 그대로 있어서 언제든 다시 볼 수 있어요.', 9000); };
+$('planOpen').onclick = () => { openSites(false); tab = 'place'; openPanel(true); render(); $('planBox').scrollIntoView(); };
 $('siteForm').onsubmit = async e => {
   e.preventDefault(); const name = $('sName').value, c = planAt ?? T.map.getCenter(), center = { lat: c.lat, lng: c.lng }, indoor = $('sKind').value === 'indoor', file = $('sFile').files[0], wide = Number($('sWide').value); $('sError').textContent = ''; let r;
   if (indoor && !file) return void ($('sError').textContent = '그린 지도 사진을 골라 주세요.'); if (indoor && !(wide >= 5 && wide <= 2000)) return void ($('sError').textContent = '가로 길이를 5~2000미터로 적어 주세요.');
@@ -922,7 +996,7 @@ for (const { map } of [T, M]) {
     const t = e.timeStamp, twice = t - tapped.t < 500 && Math.hypot(d.x - tapped.x, d.y - tapped.y) < 45; tapped = { t: twice ? -1e4 : t, x: d.x, y: d.y }; if (closeMenus()) return; if (twice) setBare(!bare); }, true);
 }
 /** 지도를 한 번 누르면 열려 있던 메뉴가 닫힌다. 닫은 것이 있으면 true */
-function closeMenus() { const names = !$('siteCard').hidden; if (names) openSites(false); const open = ['more', 'shotMenu', 'mySpot'].filter(id => !$(id).hidden && $(id).offsetParent), panel = role !== 'worker' && small() && panelOpen && document.body.dataset.view === 'tower', find = !$('find').hidden, side = crewOpen; crewOpen = false; if (side) render(); if (open.includes('more')) openMore(false); for (const id of ['shotMenu', 'mySpot']) $(id).hidden = true; if (find) closeFind(); if (panel) openPanel(false); return !!(names || open.length || find || panel || side); }
+function closeMenus() { if (!$('crewFile').hidden) { $('crewFile').hidden = true; return true; } const names = !$('siteCard').hidden; if (names) openSites(false); const open = ['more', 'shotMenu', 'mySpot'].filter(id => !$(id).hidden && $(id).offsetParent), panel = role !== 'worker' && small() && panelOpen && document.body.dataset.view === 'tower', find = !$('find').hidden, side = crewOpen; crewOpen = false; if (side) render(); if (open.includes('more')) openMore(false); for (const id of ['shotMenu', 'mySpot']) $(id).hidden = true; if (find) closeFind(); if (panel) openPanel(false); return !!(names || open.length || find || panel || side); }
 // ---- 행사장 찾기 ----
 let festivals = null; const loadFestivals = async () => festivals ??= await fetch('../data/festivals.json').then(r => r.json()).catch(() => []);
 let foundPin = null, lastFind = 0, findRun = 0;
@@ -1031,7 +1105,7 @@ if (live) {
   live.oncast = () => { const list = live.casts().filter(c => board.find(c.id)), fresh = list.find(c => !heardOf.cast.has(`${c.id}/${c.at}`)); for (const c of list) heardOf.cast.add(`${c.id}/${c.at}`); drawCast(); if (fresh && inScope(board.find(fresh.id).site)) { chime(); setTimeout(() => speakOut(`${board.find(fresh.id).name}님이 실시간 영상을 켰어요.`), 700); } };
   live.onchange = () => { if (!S.sites.includes(site)) site = S.sites[0] ?? site; if (role === 'worker') { const was = me.status; me = board.find(live.uid) ?? me; if (was !== me.status && me.status === 'invited') focusMe(); } render(); };
   for (const id of ['jDemo', 'addDemo']) $(id).hidden = true; for (const id of ['addHint', 'manyBox']) $(id).hidden = false; $('addTitle').textContent = '근무자 직접 등록하기';
-  if (role === 'worker' && live.card) { const n = live.card.name || '근무자'; $('jName').value = live.card.name; $('joinTitle').textContent = `${n}님, 안녕하세요`; $('joinText').textContent = `총괄 팀장이 ${n}님을 근무자로 등록했어요. 아래를 누르면 시작할 수 있어요.`; for (const id of ['jSiteBox', 'jNameBox', 'jPhoneBox', 'jPostBox']) $(id).dataset.off = 1; $('join').querySelector('button').textContent = '들어가기'; } for (const id of ['jPhoneBox', 'linkBox', 'eraseBox', 'cLive']) $(id).hidden = false; $('jName').placeholder = '이름'; $('again').textContent = '다시 근무하러 들어가기'; $('cKeep').textContent = '위치는 쉬거나 나갈 때, 메시지·사진·지시는 7일이 지난 뒤 총괄이 앱을 열 때, 이름과 전화번호는 총괄이 근무지를 지울 때. 업무 일지에 옮긴 내용은 일지와 함께 보관';
+  if (role === 'worker' && live.card) { const n = live.card.name || '근무자'; $('jName').value = live.card.name; $('joinTitle').textContent = `${n}님, 안녕하세요`; $('joinText').textContent = `총괄 팀장이 ${n}님을 근무자로 등록했어요. 아래를 누르면 시작할 수 있어요.`; for (const id of ['jSiteBox', 'jNameBox', 'jPhoneBox', 'jPostBox']) $(id).dataset.off = 1; $('join').querySelector('button').textContent = '들어가기'; } for (const id of ['jPhoneBox', 'linkBox', 'eraseBox', 'cLive']) $(id).hidden = false; $('jName').placeholder = '이름'; $('again').textContent = '다시 근무하러 들어가기'; for (const e of document.querySelectorAll('.keepText')) e.textContent = '구글 Firebase의 싱가포르 서버에 두어요. 위치는 쉬거나 나갈 때, 메시지·사진은 7일이 지난 뒤, 이름과 전화번호는 총괄이 행사를 끝내고 지울 때 지워져요. 업무 일지에 옮긴 내용은 일지와 함께 보관해요'; $('cKeep').textContent = '위치는 쉬거나 나갈 때, 메시지·사진·지시는 7일이 지난 뒤 총괄이 앱을 열 때, 이름과 전화번호는 총괄이 근무지를 지울 때. 업무 일지에 옮긴 내용은 일지와 함께 보관';
   if (role === 'owner') { const L = $('linkBox'), note = h('p', { className: 'hint', textContent: '이 링크를 받은 사람은 신청만 할 수 있어요. 회원님이 허락해야 들어와요.' }); L.append(h('h3', { textContent: '근무자 초대하기' }), note, h('button', { className: 'main', type: 'button', textContent: '초대 링크 보내기', onclick: async () => { const url = live.link(site), text = `${site.name} ON지기입니다. 링크를 열고 이름을 적어 신청해 주세요.`; try { if (navigator.share) await navigator.share({ text, url }); else { await navigator.clipboard.writeText(`${text}\n${url}`); note.textContent = `복사했어요: ${url}`; } } catch (e) { if (e.name !== 'AbortError') note.textContent = url; } } }), h('button', { className: 'plain', type: 'button', textContent: '총괄 로그아웃', onclick: live.logout }));
     $('erase').onclick = async () => { if ($('erase').dataset.sure !== site.id) { $('erase').dataset.sure = site.id; $('erase').textContent = `“${site.name}”의 근무자, 메시지, 사진, 저장한 일지가 모두 지워져요. 한 번 더 누르면 지워요`; return setTimeout(() => { $('erase').dataset.sure = ''; $('erase').textContent = '이 근무지와 모든 기록 지우기'; }, 8000); } const id = site.id; if (S.sites.length === 1) board.addSite({ name: '새 근무지', kind: 'outdoor', center: site.center }); setSite(S.sites.find(x => x.id !== id)); live.push(); await live.erase(id); }; }
   if (role === 'owner' && !live.master && live.canMake) { $('finish').hidden = false; $('finish').onclick = async () => { const f = $('finish'); if (!f.dataset.sure) { f.dataset.sure = 1; f.textContent = '일지를 먼저 내려받으세요. 저장한 일지도 지워져요. 한 번 더 누르면 근무자, 기록, 사진이 모두 지워지고 되돌릴 수 없어요'; return setTimeout(() => { delete f.dataset.sure; f.textContent = '사용 끝내기 · 모든 자료 지우고 나가기'; }, 9000); } f.disabled = true; try { await live.finish(); } catch (e) { console.warn(e?.code ?? e); f.disabled = false; f.textContent = '지우지 못했어요. 인터넷을 확인하고 새로고침해 주세요'; } }; }
@@ -1055,5 +1129,6 @@ if (!live) setInterval(() => {
 $('drill').hidden = LIVE; $('drill').onclick = () => { if (board.emergency()) return duoDone('지금 긴급이 울리고 있어요. [해결됨]을 누른 뒤 다시 해 보세요.'); if (site.id !== S.sites[0].id) setSite(S.sites[0]); const w = crew[2]; if (!w.pos) return; board.say(w.id, '상황 발생! 지금 도와주세요', Date.now(), true); if (small()) openPanel(false); T.map.easeTo({ center: ll(w.pos), zoom: 16.4, offset: small() ? [0, -90] : [0, 0] }); render(); };
 // 연습: 전체 관리를 처음 열면 다른 도시의 근무자들이 차례로 말한다
 let chatted = false; function chatter() { if (chatted) return; chatted = true; [['서준', '정문에 줄이 길어요. 한 명 더 보내 주세요'], ['아라', '안내 책자가 다 떨어졌어요'], ['지호', '정문 준비 끝났습니다']].forEach(([n, text], i) => later(900 + i * 1800, () => { board.say(S.workers.find(w => w.name === n)?.id, text, Date.now()); chime(); })); }
+if (!live) for (const e of document.querySelectorAll('.keepText')) e.textContent = '연습 화면이라 어디에도 저장하지 않아요. 진짜로 쓸 때는 보관하는 곳과 지우는 때가 여기에 나와요';
 if (!live) later(3500, () => { board.say(crew[1].id, '나 지금 화장실 가고 싶은데 교대 좀 누가 올 수 있나요?', Date.now()); chime(); });
 T.map.on('load', render); M.map.on('load', render); render();
