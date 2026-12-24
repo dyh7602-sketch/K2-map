@@ -35,6 +35,7 @@ export async function start(board, { makePlan, center }) {
   onValue(ref(db, '.info/connected'), s => { api.offline = !s.val(); if (!api.offline) api.trouble = ''; api.onchange(); });
   api.picOf = id => pics.get(id)?.url ?? '';
   /** 사진은 볼 때 한 장씩 받는다 */
+  /** 상황실이 보낸 파일의 속: 누를 때만 받아 온다 */ api.file = (site, id) => read(`files/${site}/${id}`).then(v => v?.data ?? null); api.putFile = async (site, id, v) => { const p = `files/${site}/${id}`; await set(ref(db, p), await seal.lock(p, v)); }; api.dropFile = (site, id) => set(ref(db, `files/${site}/${id}`), null).catch(() => {});
   api.pic = (site, id) => { if (pics.has(id) || wanted.has(id)) return; wanted.add(id); read(`pics/${site}/${id}`).then(v => { if (v?.url) { pics.set(id, v); fresh(); } else setTimeout(() => wanted.delete(id), 3000); }).catch(() => setTimeout(() => wanted.delete(id), 5000)); };
   api.logout = async () => { for (const k of Object.keys(localStorage)) if (k.startsWith('onj-')) store.set(k, null); await signOut(auth); location.reload(); };
 
@@ -123,7 +124,7 @@ export async function start(board, { makePlan, center }) {
     const coStop = new Map(), watchCo = id => { if (!coStop.has(id)) coStop.set(id, listen(`co/${id}`, v => { coList[id] = v ?? null; if (api.ready) api.onchange(); }, () => { coStop.delete(id); delete coList[id]; })); };
     /** 행사장을 없앨 때: 영상 쪽지와 함께 맡은 총괄도 지운다 */
     const dropCasts = async ids => { await dropLive(ids); await Promise.all(ids.filter(id => coStop.has(id)).map(id => update(ref(db), { [`co/${id}`]: null, ...Object.fromEntries(Object.keys(coList[id] ?? {}).map(u => [`coOf/${u}/${id}`, null])) }).catch(() => {}))); };
-    const dropLive = ids => Promise.all(ids.flatMap(id => [set(ref(db, `cast/${id}`), null).catch(() => {}), set(ref(db, `chiefPos/${id}`), null).catch(() => {})]));
+    const dropLive = ids => Promise.all(ids.flatMap(id => [set(ref(db, `cast/${id}`), null).catch(() => {}), set(ref(db, `chiefPos/${id}`), null).catch(() => {}), set(ref(db, `files/${id}`), null).catch(() => {})]));
     const open = new Map(), making = new Set(), PER = ROOTS.filter(r => r !== 'pics');
     const watch = id => { if (open.has(id)) return open.get(id).first; watchCast(id); watchCo(id); const L = PER.map(r => listen(`${r}/${id}`, v => { put(`${r}/${id}`, v); fresh(); }, e => { console.warn(r, e?.code); if (open.has(id) && !api.leaving) location.reload(); })), first = Promise.all(L.map(l => l.first)); open.set(id, { L, first }); /* 다 받기 전의 반쪽 내용으로 고쳐 쓰지 않는다 */ api.hold++; const done = () => { api.hold--; if (!api.hold && api.ready) api.push(); fresh(); }; first.then(done, done); return first; };
     const unwatch = id => { const x = open.get(id); open.delete(id); x?.L.forEach(l => l.stop()); castStop.get(id)?.stop(); castStop.delete(id); delete castOf[id]; for (const r of PER) put(`${r}/${id}`, null); };
