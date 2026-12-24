@@ -90,7 +90,7 @@ if (!LIVE) { const C = metres(O, 0, 2600), { site: hall } = addIndoor('실내 �
 if (LIVE) {
   document.body.dataset.role = 'loading'; $('mode').textContent = '연결됨'; $('back').hidden = true;
   const makePlan = (x, url, set = p => { x.plan = p; }) => { const i = new Image(); i.onload = () => { set({ ...planFrom((c, w, h) => c.drawImage(i, 0, 0, w, h), i.width, i.height), url }); S.rev++; }; i.src = url; };
-  live = await (await import('./live.js')).start(board, { makePlan, center: at(0, 10) }); role = live.role; let last = null; try { last = sessionStorage.getItem('onj-last'); } catch { /* 못 읽으면 첫 행사장 */ } site = S.sites.find(x => x.id === last) ?? S.sites[0]; /* 다시 열려도 보던 행사장 그대로 */ document.body.dataset.role = role; if (role === 'worker') { document.body.dataset.view = 'worker'; me = board.find(live.uid) ?? { ...NOBODY, id: live.uid, site: site.id }; joining = me.status === 'done' && !me.name; }
+  live = await (await import('./live.js')).start(board, { makePlan, center: at(0, 10) }); role = live.role; let last = null; try { last = sessionStorage.getItem('onj-last'); } catch { /* 못 읽으면 첫 행사장 */ } site = S.sites.find(x => x.id === last) ?? S.sites[0]; /* 다시 열려도 보던 행사장 그대로 */ if (site) try { sessionStorage.setItem('onj-last', site.id); } catch { /* 못 적어도 된다 */ } document.body.dataset.role = role; if (role === 'worker') { document.body.dataset.view = 'worker'; me = board.find(live.uid) ?? { ...NOBODY, id: live.uid, site: site.id }; joining = me.status === 'done' && !me.name; }
 }
 crew.slice(1).forEach(w => { board.consent(w.id, now); board.start(w.id); const p = board.post(w.post); board.move(w.id, { lat: p.lat + 5e-5, lng: p.lng + 5e-5 }, now); });
 
