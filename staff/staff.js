@@ -355,7 +355,7 @@ function callWorker(w, text, clip = null) {
 }
 const fade = w => { const id = w.bubble; setTimeout(() => { if (w.bubble === id) { w.bubble = null; render(); } }, live ? 20000 : 6000); };
 // ---- 말 하나를 지우거나 고친다. 상황실이 한 말은 고칠 수 있고, 근무자가 한 말은 지울 수만 있다(남의 말을 바꾸면 안 되니까) ----
-const goneSay = new Set(); let saySure = null, sayFix = null;
+const goneSay = new Set(); let replyTo = null, saySure = null, sayFix = null;
 async function dropSay(s, id) {
   const m = board.message?.(id) ?? S.log.find(y => y.id === id); if (m?.urgent && !m.resolved) return duoDone('울리고 있는 긴급은 먼저 [긴급 해제]를 눌러 주세요.', 7000); goneSay.add(id); const w = m && board.find(m.worker); if (w) { if (w.bubble === id) { w.cleared = id; w.bubble = null; } if (w.call?.id === id) w.call = null; } for (const p of S.workers) if (p.call?.id === id) p.call = null;
   const gone = board.dropLogs(s, y => y.id === id); try { await live?.dropRecords(s, gone); duoDone('지웠어요.', 3000); } catch (e) { console.warn(e?.code ?? e); duoDone('지우지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.', 7000); } render();
@@ -374,7 +374,8 @@ function talk() {
     if (live && m.media && !m.media.url) live.pic(w.site, m.id); if (m.media?.url) e.append(thumb(m, () => openMedia(m.id)));
     if (m.voice && clipFrom(m)) e.append(h('button', { type: 'button', className: 'plain hearIt', textContent: '▶ 목소리 다시 듣기', onclick: () => playClip(() => clipFrom(m), m.text) }));
     if (m.reply) e.append(h('p', { className: 'answer', textContent: `상황실: ${m.reply.text}` }));
-    if (m.open || (m.urgent && !m.resolved)) e.append(answers(m)); e.append(sayActs(site.id, m.id, m.from === 'tower', m.text));
+    if (m.open || (m.urgent && !m.resolved)) e.append(answers(m)); else if (replyTo === m.id) { const i = h('input', { maxLength: 600, placeholder: `${w.name}님에게 답하기` }); i.setAttribute('aria-label', `${w.name}님에게 답하기`); e.append(h('form', { className: 'fixSay', onsubmit: x => { x.preventDefault(); const v = i.value.trim(); if (!v) return; pressing = false; replyTo = null; i.blur(); board.reply(m.id, v, Date.now()); if (['placed', 'moving'].includes(w.status)) callWorker(w, v); duoDone(`${w.name}님에게 답했어요: “${v}”`, 5000); render(); } }, i, h('button', { className: 'reg', textContent: '보내기' }))); }
+    const row = sayActs(site.id, m.id, m.from === 'tower', m.text); if (m.from === 'worker' && !m.open && row.classList?.contains('sayActs')) row.prepend(h('button', { type: 'button', className: 'fixMini', textContent: '답하기', onclick: () => { pressing = false; replyTo = replyTo === m.id ? null : m.id; render(); document.querySelector('#talk .fixSay input')?.focus(); } })); e.append(row);
     return e;
   }) : [h('p', { className: 'empty', textContent: '아직 메시지가 없어요. 근무자가 말하면 여기와 지도에 함께 떠요.' })];
 }
@@ -1954,7 +1955,7 @@ const openDayQuiet = (x, d) => { if ($('jPlace').value !== x || $('jDate').value
 function planTalk(said) {
   const join = isJoin(said), put = isPlanSite(said); if (!join && !put || HOW.test(said)) return null; const file = fileRaw && Date.now() - fileRaw.t < 18e5 && (/^image\//.test(fileRaw.f.type) || /\.pdf$/i.test(fileRaw.f.name)) ? fileRaw.f : null;
   let q = bareHalls(said), g = splitHall(q), v = findVenues(g.base).find(k => hallsOf(k.name)); if (!v) { const now = findVenues(splitHall(site.name).base).find(k => hallsOf(k.name)); if (now && /\d\s*홀|[A-Da-d]\s*홀|\d\s*전시장/.test(said)) { const g2 = splitHall(`${now.name} ${q}`); if (hallsIn(now.name, g2.hall)) { v = now; g = g2; } } if (!v) { const g3 = splitHall(`킨텍스 ${q}`), n = g3.hall && venueWith(g3.hall); if (n) { v = findVenues(n)[0]; g = g3; } } }
-  if (v && !g.hall && !/전체|모든|전부/.test(said) && !hallPlans(v.name, '')) v = null;
+  if (v && !g.hall && !/전체|모든|전부/.test(said) && (/\d\s*홀|[A-Da-d]\s*홀/.test(said) || !hallPlans(v.name, ''))) v = null;
   if (v) { let hall = hallsIn(v.name, g.hall); if (!hall && /킨텍스/.test(v.name) && g.hall) { v = findVenues('킨텍스 제2전시장')[0]; hall = hallsIn(v.name, g.hall); } if (hall || !g.hall) { const miss = g.hall.split('+').filter(k => k && !hall.split('+').includes(k)); if (hallPlans(v.name, hall)) return { text: `${v.name} ${hall ? hallLabel(hall) : '전체'} 도면을 ${hall.includes('+') || !hall ? '하나로 합쳤어요' : '찾았어요'}.${miss.length ? ` ${miss.join(', ')}은 이 전시장에 없어서 뺐어요.` : ''} 아래를 누르면 도면을 보고 행사장 지도로 등록할 수 있어요.`, acts: [['도면 보고 등록하기', () => regHalls(v, hall)]] }; } }
   const named = S.sites.filter(x => x.kind === 'indoor' && !layered(x) && said.replace(/\s/g, '').includes(x.name.replace(/\s/g, ''))); if (join && named.length > 1) return { text: `${named.map(x => `“${x.name}”`).join(', ')} 도면을 어떻게 붙일까요? 새 행사장으로 만들고, 원래 것은 그대로 둬요.`, acts: [['row', '옆으로 붙이기'], ['col', '위아래로 붙이기']].map(([d, t]) => [t, () => joinSites(named, d).then(r => { if (r.error) return duoDone(r.error); setSite(r.site); if (small()) openPanel(false); duoDone(`“${r.site.name}”을(를) 만들었어요. 도면과 포지션을 합쳤어요.`, 12000); }).catch(() => duoDone('도면을 합치지 못했어요. 다시 해 주세요.'))]) };
   if (file) return { text: '올리신 도면을 행사장 지도로 등록하는 칸을 열게요. 가로 길이(미터)와 이름을 적어 주세요. 다른 도면을 더 넣어 합칠 수도 있어요.', acts: [['도면 등록하기', () => openReg([file])]] };
