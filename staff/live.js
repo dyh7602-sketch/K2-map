@@ -190,6 +190,8 @@ export async function start(board, { makePlan, center }) {
     /** 내보낸 사람의 영상 쪽지와 받은 지시 칸을 비운다. 나머지는 push가 정리한다 */
     api.cutOff = async (s, id) => { await set(ref(db, `cast/${s}/${id}`), null).catch(() => {}); };
     /** 고른 기록만 지운다: { log: [번호], notices: [지시] } */
+    /** 잘못 들린 근무자의 말을 바로잡은 글로 바꾼다 */
+    api.fixLog = (s, id, text) => { const p = `log/${s}/${id}`, old = tree.log?.[s]?.[id]; if (!old) return Promise.resolve(); const v = clean({ ...old, text: text.slice(0, 200) }); put(p, v); fresh(); return send(p, v); };
     api.dropRecords = async (s, gone) => { const kept = keptPics(tree), out = {}; for (const m of gone.log) { out[`log/${s}/${m}`] = out[`answers/${s}/${m}`] = out[`office/${s}/calls/${m}`] = null; if (!kept.has(m)) out[`pics/${s}/${m}`] = null; } for (const n of gone.notices) { out[n.to === 'all' ? `notices/${s}/${n.id}` : `to/${s}/${n.to}/notices/${n.id}`] = null; out[`read/${s}/${n.id}`] = null; } for (const p of Object.keys(out)) put(p, null); if (Object.keys(out).length) await update(ref(db), out); };
     /** 근무자 한 사람과 그 사람이 남긴 것을 지운다 */
     api.dropWorker = async id => { const w = board.find(id); if (!w) return; const s = w.site, kept = keptPics(tree), e = S.roster.filter(x => x.used === id).map(x => x.id), gone = board.dropWorker(id); await set(ref(db, `cast/${s}/${id}`), null).catch(() => {}); await update(ref(db), Object.fromEntries([...['requests', 'members', 'to', 'live'].map(r => `${r}/${s}/${id}`), ...e.map(x => `office/${s}/roster/${x}`), ...gone.flatMap(m => [`log/${s}/${m}`, `answers/${s}/${m}`, `office/${s}/calls/${m}`, ...(kept.has(m) ? [] : [`pics/${s}/${m}`])])].map(p => [p, null]))); };
@@ -228,8 +230,9 @@ export async function start(board, { makePlan, center }) {
     api.keepIn = () => { store.set(inKey, JSON.stringify({ at: Date.now(), k: own.get('k') ?? '' })); store.set('onj-home', JSON.stringify({ search: location.search.replace(/&(join|admin|k2)/g, ''), hash: location.hash })); }; api.eventOver = name => { api.leaving = true; store.set('onj-home', null); screen('행사가 끝났어요', `“${name}” 행사가 끝났어요. 수고하셨어요! 이제 위치를 보내지 않아요. 다음 행사는 아래에서 이름으로 찾거나, 총괄이 보내 주는 새 링크를 눌러 주세요.`, joinBox()); };
     if (mine?.state === 'ok') { state = 'ok'; await enter(); put(`live/${sid}/${me}`, await read(`live/${sid}/${me}`)); } else put(`members/${sid}/${me}`, mine);
     // 앱을 닫거나 화면을 끄면 바로 '꺼짐'으로 표시되게 한다
-    const mark = ref(db, `live/${sid}/${me}/seen`), off = () => { if (board.find(me)?.consent) set(mark, 1).catch(() => {}); };
-    onValue(ref(db, '.info/connected'), s => { if (s.val()) onDisconnect(mark).set(1).catch(() => {}); }); addEventListener('pagehide', off); document.addEventListener('visibilitychange', () => { const w = board.find(me); if (document.visibilityState === 'hidden') off(); else if (w?.consent) { w.seen = Date.now(); api.lastPos = -Infinity; set(mark, w.seen).catch(() => {}); } });
+    const mark = ref(db, `live/${sid}/${me}/seen`), off = () => { const w = board.find(me); if (w?.consent) { w.hid = null; onDisconnect(mark).set(1).catch(() => {}); set(mark, 1).catch(() => {}); } }, markOff = () => { const w = board.find(me); return w?.hid ? -w.hid : 1; };
+    /** 화면을 잠그거나 다른 앱으로 갔다: 나간 것이 아니라 그때부터 화면을 꺼 둔 것으로 적는다 */ const dim = () => { const w = board.find(me); if (!w?.consent || !['placed', 'moving', 'rest'].includes(w.status)) return off(); w.hid = Date.now(); onDisconnect(mark).set(-w.hid).catch(() => {}); set(mark, -w.hid).catch(() => {}); };
+    onValue(ref(db, '.info/connected'), s => { if (s.val()) onDisconnect(mark).set(markOff()).catch(() => {}); }); addEventListener('pagehide', off); document.addEventListener('visibilitychange', () => { const w = board.find(me); if (document.visibilityState === 'hidden') dim(); else if (w?.consent) { w.hid = null; onDisconnect(mark).set(1).catch(() => {}); w.seen = Date.now(); api.lastPos = -Infinity; set(mark, w.seen).catch(() => {}); } });
     /** 지금 누구(어디)를 찾아가는지 상황실에 알린다. 예전 규칙이면 조용히 넘어간다 */
     const goRef = ref(db, `going/${sid}/${me}`); api.going = async v => { try { if (v) { onDisconnect(goRef).remove().catch(() => {}); await set(goRef, await seal.lock(`going/${sid}/${me}`, v)); } else await set(goRef, null); } catch (e) { console.warn('going', e?.code ?? e); } };
     /** 실시간 영상 보내기. 상황실이 보겠다고 하면 onAsk가 불린다 */
@@ -239,13 +242,15 @@ export async function start(board, { makePlan, center }) {
     /** 찍은 영상: 조각으로 나눠 올리고 2분 뒤에 지운다 */
     api.sendVideo = async (id, { head, parts }) => { const at = k => `cast/${sid}/${me}/ans/c${id}${k}`, keys = [...parts.keys()].map(i => `_${i}`).concat(''), wipe = () => Promise.all(keys.map(k => set(ref(db, at(k)), null).catch(() => {}))); try { for (const [i, p] of parts.entries()) { onDisconnect(ref(db, at(`_${i}`))).remove().catch(() => {}); await send(at(`_${i}`), p); } onDisconnect(ref(db, at(''))).remove().catch(() => {}); await send(at(''), head); } catch (e) { await wipe(); throw e; } setTimeout(wipe, 12e4); };
     api.castOff = () => { castWatch?.stop(); castWatch = null; onDisconnect(castRef).cancel().catch(() => {}); return set(castRef, null).catch(() => {}); };
-    api.arm = () => onDisconnect(mark).set(1).catch(() => {});
+    api.arm = () => onDisconnect(mark).set(markOff()).catch(() => {});
     listen(`members/${sid}/${me}`, async v => { const s = v?.state ?? null; if (s === state) return; if (state === 'ok' && !s) return location.reload(); /* 행사가 끝나 등록이 지워졌다 */ if (state === 'ok' && s !== 'ok') setTimeout(() => { const w = JSON.parse(store.get(`onj-in-${sid}`) ?? 'null'), over = tree.lobby?.[sid]?.over; if (state !== 'ok' && w && over > w.at) api.eventOver(tree.lobby[sid].name); }, 1200); state = s; if (s === 'ok') { try { await enter(); } catch { state = null; return; } } else { leave(); tree.members = { [sid]: v ? { [me]: v } : {} }; } fresh(); });
     load();
     api.card = own.get('k') ? { key: own.get('k'), post: own.get('p') ?? 'self', name: (own.get('n') ?? '').slice(0, 20) } : null; // 총괄이 미리 등록해 준 사람의 링크
     api.ask = info => { const q = { name: info.name.trim(), phone: info.phone, post: api.card ? `${api.card.post}~${api.card.key}`.slice(0, 40) : info.post, at: Date.now() }; put(`requests/${sid}/${me}`, q); return send(`requests/${sid}/${me}`, q); };
     /** 근무자가 넣은 장소 이름은 바로 모두의 지도에 나온다 */
     api.mark = x => { const p = `marks/${sid}/${x.id}`, v = { w: me, name: x.name, lat: x.lat, lng: x.lng, at: Date.now() }; put(p, v); return send(p, v).catch(e => { put(p, null); fresh(); throw e; }); };
+    /** 내 말을 AI로 바로잡아도 되는지 상황실에 알린다 */
+    api.aiOk = (yes, id) => tree.live?.[sid]?.[me]?.consent ? send(`log/${sid}/${id}`, { w: me, text: yes ? '동의' : '거절', at: Date.now(), kind: 'AI' }) : Promise.reject(new Error('not yet'));
     api.push = () => {
       const w = board.find(me); if (!api.ready || !w) return; const now = Date.now(), c = changes(workerView(S, w), tree, { now, lastPos: api.lastPos, moving: w.status === 'moving' });
       for (const [p, v] of Object.entries(c)) { if (v?.pos) api.lastPos = now; const before = tree.live?.[sid]?.[me] ?? null; put(p, v); send(p, v).catch(e => { put(p, before); fail('내 상태를')(e); }); }
