@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { cover, trusty, mend, grasp, askGemini, isKey } from '../lib/ai.js';
+import { cover, placesOk, trusty, mend, grasp, askGemini, isKey } from '../lib/ai.js';
 import { says, josa } from '../lib/sense.js';
 const names = ['이바다', '순찰1 강산'], reply = (o, seen) => async (url, q) => { seen?.push({ url, q }); return { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify(o) }] } }] }) }; };
 test('이름·전화·차 번호는 가리고 되돌린다', () => { const c = cover('이바다님 010-1234-5678 로 12가 3456 차 강산이랑 확인', names); assert.ok(!/바다|강산|1234|3456/.test(c.text), c.text); assert.equal(c.back(c.text), '이바다님 010-1234-5678 로 12가 3456 차 강산이랑 확인'); assert.ok(!/바다/.test(cover('바다야 정문으로 와', names).text)); });
@@ -8,3 +8,5 @@ test('고친 말은 이름을 되돌려 받고, 밖으로 이름이 나가지 �
 test('못 알아들은 말의 뜻을 고른다', async () => { const list = says(false), i = list.findIndex(x => x[1] === '{자리} 근무자 누구야?') + 1; assert.ok(i); const o = { names, posts: ['정문'], says: list, josa }; assert.deepEqual(await grasp('k', '거기 앞문 지키는 양반', { ...o, get: reply({ pick: i, post: '정문' }) }), { kind: 'ask', say: '정문 근무자 누구야?' }); assert.equal(await grasp('k', '거기', { ...o, get: reply({ pick: i, post: '없는곳' }) }), null); assert.deepEqual(await grasp('k', '하늘은 왜 파래', { ...o, get: reply({ pick: 0, answer: '빛 때문이에요.' }) }), { answer: '빛 때문이에요.' }); });
 test('안 되는 까닭을 나눈다', async () => { const bad = (status, body) => async () => ({ ok: false, status, text: async () => body }); for (const [s, b, w] of [[429, '', 'busy'], [400, 'API key not valid', 'key'], [400, 'User location is not supported', 'region'], [500, '', 'off'], [404, '', 'model']]) await assert.rejects(askGemini('k', '', '', { get: bad(s, b) }), e => e.why === w); await assert.rejects(askGemini('k', '', '', { get: async () => { throw new Error('x'); } }), e => e.why === 'off'); });
 test('열쇠 모양', () => { assert.ok(isKey('A'.repeat(39))); assert.ok(!isKey('안녕')); });
+
+test('자리 이름은 소리가 비슷할 때만 바꾼다', () => { const P = ['정문', '후문', '의무실', '주차장 A']; for (const [a, b] of [['정눈으로 모여요', '정문으로 모여요'], ['의무씰에 가요', '의무실에 가요'], ['주자장 A로 가요', '주차장 A로 가요'], ['물근 정문에 있어요', '물건 정문에 있어요']]) assert.ok(placesOk(a, b, P), a); for (const [a, b] of [['압문에 물건 있어요', '정문에 물건 있어요'], ['정문으로 모여요', '후문으로 모여요'], ['정문에 가요', '그 문에 가요']]) assert.ok(!placesOk(a, b, P), a); });
