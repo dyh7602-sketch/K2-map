@@ -1936,7 +1936,7 @@ function drawCo() {
   if (first) { const i = h('input', { id: 'coWho', maxLength: 20, placeholder: '예: 이총괄' }); i.setAttribute('aria-label', '함께 맡을 총괄 이름'); const go = async () => { const n = i.value.trim(); if (!n) return void ($('siteErr').textContent = '총괄 이름을 적어 주세요.'); i.blur(); try { const url = await live.inviteCo(site, n); coLink = { site: site.id, name: n, url, had: list.length }; $('siteErr').textContent = ''; } catch (e) { console.warn(e?.code ?? e); $('siteErr').textContent = '만들지 못했어요. 관리자가 자물쇠 규칙을 새로 넣어야 해요.'; } pressing = false; $('coBox')._sig = ''; drawCo(); }; i.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); go(); } }; kids.push(h('div', { className: 'nameRow' }, i, h('button', { type: 'button', className: 'reg', textContent: '총괄 등록', onclick: go }))); }
   setKids($('coBox'), kids);
 }
-/* 지도 위 이름은 지금 행사장이 있는 곳만 보여 준다. 행사장 목록은 [지정 관리]에만 있다 */ $('siteName').onclick = () => { openSites(false); setSite(site); duoDone(`지금 행사장은 “${site.name}”이에요.`, 4000); }; $('siteShut').onclick = () => openSites(false);
+/* 지도 위 이름은 [지정 관리]에서 고른 행사장 이름을 보여 주기만 한다 */ $('siteShut').onclick = () => openSites(false);
 $('siteEdit').onsubmit = e => { e.preventDefault(); const r = board.renameSite(site.id, $('siteText').value); if (r.error) return void ($('siteErr').textContent = r.error); document.activeElement?.blur(); openSites(false); duoDone(`행사장 이름을 “${site.name}”(으)로 바꿨어요`); render(); };
 $('site').onchange = () => { $('site').blur(); setSite(siteOf($('site').value)); };
 $('sKind').onchange = () => { $('sIndoor').hidden = $('sKind').value !== 'indoor'; };
