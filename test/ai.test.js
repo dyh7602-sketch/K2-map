@@ -11,3 +11,6 @@ test('열쇠 모양', () => { assert.ok(isKey('A'.repeat(39))); assert.ok(!isKey
 
 test('자리 이름은 소리가 비슷할 때만 바꾼다', () => { const P = ['정문', '후문', '의무실', '주차장 A']; for (const [a, b] of [['정눈으로 모여요', '정문으로 모여요'], ['의무씰에 가요', '의무실에 가요'], ['주자장 A로 가요', '주차장 A로 가요'], ['물근 정문에 있어요', '물건 정문에 있어요']]) assert.ok(placesOk(a, b, P), a); for (const [a, b] of [['압문에 물건 있어요', '정문에 물건 있어요'], ['정문으로 모여요', '후문으로 모여요'], ['정문에 가요', '그 문에 가요']]) assert.ok(!placesOk(a, b, P), a); });
 test('날씨는 AI가 짐작하지 않는다', async () => { const via = { via: async () => '{"pick":0,"answer":"쌀쌀해요"}' }; assert.equal((await grasp(via, '밖에 나가려는데 옷 두껍게 입어야 할까')).say, '날씨 어때'); assert.equal((await grasp(via, '무지개는 왜 생겨')).answer, '쌀쌀해요'); });
+
+test('풀어 쓴 말은 지어낸 것이 없을 때만 쓴다', async () => { const { sameSense: ok } = await import('../lib/ai.js'); assert.ok(ok('거기 지도 좀', '예스파크 지도 보여 줘', '예스파크 어디야')); assert.ok(!ok('무대 점검 넣어', '3시에 무대 점검 일정 넣어 줘')); assert.ok(!ok('정문 닫지 마', '정문 닫아 줘')); assert.ok(!ok('거기로 보내', '〔2〕 정문으로 보내 줘', '〔1〕')); });
+test('앞에서 한 말도 이름을 가려서 함께 보낸다', async () => { let sent = ''; const via = { via: async (r, s) => { sent = s; return '{"pick":0,"say":"〔1〕 어디 있어?"}'; } }, g = await grasp(via, '그 사람 어딨는데', { names: ['이바다'], before: ['이바다 뭐 해'] }); assert.ok(!sent.includes('바다')); assert.deepEqual(g, { kind: 'say', say: '이바다 어디 있어?' }); });
