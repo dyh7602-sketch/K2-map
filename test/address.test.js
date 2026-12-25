@@ -1,0 +1,5 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import { addressOf, findAddress } from '../lib/address.js';
+test('우리 주소 순서로', () => { const r = addressOf({ name: '예스파크', address: { building: '예스파크', house_number: '109', road: '도자예술로5번길', suburb: '고척리', town: '신둔면', city: '이천시', province: '경기도', postcode: '17304', country: '대한민국' } }); assert.equal(r.text, '경기도 이천시 신둔면 도자예술로5번길 109'); assert.equal(r.near, false); assert.equal(r.name, '예스파크'); });
+test('도로 위에는 번지가 없다', () => { const r = addressOf({ name: '올림픽대로', address: { road: '올림픽대로', borough: '강남구', city: '서울특별시', suburb: '압구정동' } }); assert.equal(r.text, '서울특별시 강남구 올림픽대로'); assert.ok(r.near && !r.name && r.dong === '압구정동'); });
+test('길 이름이 없으면 동네까지, 아무것도 없으면 없음', () => { assert.equal(addressOf({ address: { city: '이천시', village: '고척리' } }).text, '이천시 고척리'); assert.equal(addressOf({ error: 'x' }), null); });
+test('위치만 보낸다', async () => { let u = ''; await findAddress({ lat: 37.123456789, lng: 127.1 }, async x => { u = x; return { ok: true, json: async () => ({ address: { city: '이천시' } }) }; }); assert.match(u, /lat=37\.12346&lon=127\.10000/); });
