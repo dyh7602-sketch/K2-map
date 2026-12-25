@@ -21,3 +21,5 @@ test('멈추면 제자리로, 유턴하면 부드럽게 돈다', () => { const f
 test('3초마다 오는 근무자 위치도 같은 빠르기로 잇는다', () => { const f = flow(), M = 111195; let last = null, most = 0, least = 9; for (let t = 0; t <= 30000; t += 33) { if (t % 2970 === 0) f.fix({ lat: 37 + 15 * t / 1000 / M, lng: 127 }, t); const c = f.at(t); if (last !== null && t > 9000) { const d = (c.lat - last) * M; most = Math.max(most, d); least = Math.min(least, d); } last = c.lat; } const even = 15 * .033; assert.ok(most < even * 1.4 && least > even * .6, `${least} ~ ${most} / ${even}`); });
 
 test('차로 달리면 북쪽 위로를 눌렀어도 다시 바른 방향으로', () => { const m = map(), f = follower(m); f.up = false; for (let i = 0; i < 13; i++) f.go({ lat: 37 + i * 1e-4, lng: 127, at: i * 1000, speed: 11, deg: 0 }); assert.equal(f.up, true); });
+
+test('소식이 끊기면 마지막으로 받은 자리에 선다', () => { const f = flow(), M = 111195; for (let i = 0; i < 5; i++) { f.fix({ lat: 37 + 20 * i / M, lng: 127, deg: 0 }, i * 1000); f.at(i * 1000); } let c; for (let t = 4000; t < 12000; t += 33) c = f.at(t); assert.ok(Math.abs(c.lat - (37 + 80 / M)) * M < .5); });

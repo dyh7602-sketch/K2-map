@@ -15,11 +15,12 @@
 <header id="top">
   <a id="back" href="../" aria-label="내 주변 지도로 돌아가기" hidden>←</a>
   <h1><span id="appName">ON-지기</span> <small id="mode">연습 화면 · 모두 가짜예요</small></h1>
+  <a id="goDemo" href="../staff/?demo" target="_blank" rel="noopener" hidden>연습 앱</a><div id="dock"></div>
   <nav aria-label="화면 고르기"><button data-go="tower" aria-pressed="true">상황실</button><button data-go="worker" aria-pressed="false">근무자</button><button data-go="journal" aria-pressed="false">일지</button><button data-go="company" id="goCompany" aria-pressed="false" hidden>회사등록 <b id="orgCount" hidden></b></button></nav>
   <div id="meTop"><button type="button" id="goMe">지정 관리</button><button type="button" id="pastMe">지난 말</button><button type="button" id="soundMe">소리</button><button type="button" id="freshMe" aria-label="새로 고침"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20.5 2.5v5h-5"/></svg></button></div>
 </header>
 <div id="labMenu" class="labPick" data-lab="tower" role="group" aria-label="글씨 고르기" hidden><span>글씨 고르기</span><button type="button">상황실</button><button type="button">관리자</button></div>
-<div id="scope" role="group" aria-label="보는 범위" hidden><button type="button" id="scopeAll" aria-pressed="false"><b>전체 관리 <i id="scopeCount" hidden></i></b><small>모든 행사장</small></button><button type="button" id="scopeOne" aria-pressed="true"><b>지정 관리</b><small></small></button><button type="button" id="soundTop" class="mini">소리</button><button type="button" id="vaultTop" class="mini" aria-label="영상·사진 보관함">보관함<i id="fileCount" hidden></i></button><button type="button" id="freshTop" class="mini" aria-label="새로 고침"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20.5 2.5v5h-5"/></svg></button></div>
+<div id="scope" role="group" aria-label="보는 범위" hidden><button type="button" id="scopeAll" aria-pressed="false"><b>전체 관리 <i id="scopeCount" hidden></i></b><small>모든 행사장</small></button><button type="button" id="scopeOne" aria-pressed="true"><b>지정 관리</b><small></small></button><span id="crewAct"><button type="button" data-crew="0">+ 근무자 등록하기</button><button type="button" data-crew="1">근무자 수정</button><button type="button" data-crew="2">근무자 파일로 올리기</button></span><button type="button" id="soundTop" class="mini">소리</button><button type="button" id="vaultTop" class="mini" aria-label="영상·사진 보관함">보관함<i id="fileCount" hidden></i></button><button type="button" id="freshTop" class="mini" aria-label="새로 고침"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20.5 2.5v5h-5"/></svg></button></div>
 <div id="offUrgent" role="alert" hidden></div>
 <main>
 <section id="tower" aria-label="상황실">
@@ -35,7 +36,7 @@
   <form id="pinCard" hidden autocomplete="off"><b>이 자리에 포지션 넣기</b><div id="pinNames"></div><label for="pinName">포지션 이름</label><input id="pinName" maxlength="20" placeholder="예: 5홀 안내"><label for="pinWho">여기서 일할 근무자 (없어도 돼요)</label><div class="nameRow"><input id="pinWho" maxlength="20" placeholder="이름"><input id="pinPhone" type="tel" inputmode="tel" maxlength="16" placeholder="전화번호" aria-label="근무자 전화번호"></div><p class="err" id="pinErr" role="status"></p><div class="pair"><button class="main">등록하기</button><button type="button" class="plain" id="pinNo">취소</button></div></form>
   <div id="postCard" hidden></div>
   <div id="talkCard" role="dialog" aria-label="한 사람에게 말하기" hidden></div>
-  <div id="layCard" role="dialog" aria-label="도면 맞추기" hidden></div><button type="button" id="strayBar" hidden></button>
+  <div id="layCard" role="dialog" aria-label="도면 맞추기" hidden></div><button type="button" id="strayBar" hidden></button><button type="button" id="sideTog" aria-expanded="true">채팅창 숨기기</button>
   <div id="invited" hidden></div>
   <div id="floorBar" role="group" aria-label="층 고르기" hidden></div>
   <div id="stack" hidden aria-label="층별 3D"><canvas></canvas><p>손가락으로 밀면 돌아가요. 이름을 누르면 그 사람을 봐요. 선은 지나온 길이에요.</p></div>
@@ -106,6 +107,7 @@
       <p class="hint" id="addDemo">연습 화면이라 이 화면에만 남고 어디에도 저장되지 않아요. 진짜 이름과 번호는 넣지 마세요.</p>
     </form>
     </div>
+    <section id="liveChat" aria-label="실시간 대화"><div class="chatHead"><b>실시간 채팅창</b><button type="button" id="chatDown" hidden>새 말 보기 ↓</button></div><div id="chatFlow" role="log" aria-live="off"></div></section>
   </aside>
 </section>
 <section id="worker" aria-label="근무자 휴대폰">
