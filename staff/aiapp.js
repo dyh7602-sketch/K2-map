@@ -3,12 +3,15 @@
 const APP_KEY = '6LeBN1AuAAAAAJAbjL_lGU0lhNAmQvGLAM2m4ZCZ';
 const SITE_KEY = location.hostname === 'localhost' ? localStorage.getItem('test-app-ai') ?? '' : APP_KEY;
 export const APP_AI = !!SITE_KEY;
-let model = null;
+let model = null, check = null;
 async function open() {
-  const [{ initializeApp }, { initializeAppCheck, ReCaptchaEnterpriseProvider }, ai, { CONFIG }] = await Promise.all([import('../vendor/firebase/firebase-app.js'), import('../vendor/firebase/firebase-app-check.js'), import('../vendor/firebase/firebase-ai.js'), import('./live.js')]);
-  const app = initializeApp(CONFIG, 'onj-ai'); /* 저장소와 따로 연결해서, 이쪽이 안 되어도 앱은 그대로 돈다 */ initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(SITE_KEY), isTokenAutoRefreshEnabled: false }); const box = ai.getAI(app, { backend: new ai.GoogleAIBackend() });
+  const [{ initializeApp }, { initializeAppCheck, ReCaptchaEnterpriseProvider }, ai, { CONFIG }] = await Promise.all([import('../vendor/firebase/firebase-app.js'), import('../vendor/firebase/firebase-app-check.js').then(m => (tokenOf = m.getToken, m)), import('../vendor/firebase/firebase-ai.js'), import('./live.js')]);
+  const app = initializeApp(CONFIG, 'onj-ai'); /* 저장소와 따로 연결해서, 이쪽이 안 되어도 앱은 그대로 돈다 */ check = initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(SITE_KEY), isTokenAutoRefreshEnabled: false }); const box = ai.getAI(app, { backend: new ai.GoogleAIBackend() });
   return (name, rule) => ai.getGenerativeModel(box, { model: name, systemInstruction: rule, generationConfig: { responseMimeType: 'application/json', temperature: 0 } });
 }
+let tokenOf = null;
+/** 처음 한 번은 확인표를 받느라 느리다. 켜 둔 사람은 앱을 열 때 미리 받아 둔다 */
+export async function warm() { try { model ??= open(); await model; await tokenOf(check); } catch (e) { console.warn('appAI', String(e?.message ?? e).slice(0, 160)); } }
 const fail = why => Object.assign(new Error(why), { why });
 /** 물어보고 글을 받는다. why: busy(무료 양을 다 씀) setup(구글 화면 설정이 덜 됨) region off */
 export async function appAsk(rule, say, ms, models) {
