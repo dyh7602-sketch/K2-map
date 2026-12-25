@@ -4,3 +4,4 @@ const S = () => ({ workers: [W('a', '가람'), W('b', '나래', { consent: AGREE
 test('오늘 한 말만 모으고, 비밀·긴급 내용·전화번호는 빼고', () => { const l = room(S(), 's', T); assert.deepEqual(l.map(m => m.id), ['1', '3', '4', '6', 'n']); assert.equal(l[1].t, '긴급 상황을 알렸어요'); assert.ok(!/5678/.test(l[2].t)); assert.equal(l[4].k, 'a'); });
 test('동의한 사람의 말만', () => { assert.ok(!room(S(), 's', T, w => w.id !== 'b').some(m => m.id === '6')); });
 test('최근 것만', () => { const s = S(); s.log = Array.from({ length: 200 }, (_, i) => M(`m${i}`, 'a', `말 ${i}`, { at: T - 2e5 + i })); assert.equal(room(s, 's', T).length, ROOM_MAX); });
+test('개인톡에 대답한 말은 동료에게 안 보인다', () => { const s = S(); s.log = [M('d', 'a', '가람님만', { from: 'tower', kind: '호출', at: T - 9e5 }), M('r', 'a', '네 가고 있어요', { at: T - 8e5 }), M('l', 'a', '문 열었어요', { at: T - 1e5 }), M('o', 'b', '저도요', { at: T - 8e5 })]; assert.deepEqual(room(s, 's', T).filter(m => m.w).map(m => m.id), ['o', 'l']); });
