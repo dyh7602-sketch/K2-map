@@ -1,0 +1,5 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import { timeMarks, hms } from '../lib/walk.js'; import { leadSaid } from '../lib/leadsay.js';
+const at = (h, m) => new Date(2026, 11, 24, h, m).getTime(), P = (m, x) => ({ lat: 37 + x / 111195, lng: 127, at: at(10, m) });
+test('10분마다 시각, 같은 자리는 최근 것부터 모은다', () => { const r = timeMarks([P(2, 0), P(12, 200), P(25, 10), P(26, 5)], { until: at(10, 45) }); assert.equal(r.length, 2); assert.deepEqual(hms(r[0].times), ['10:45', '10:40', '10:30', '10:10', '10:02']); assert.deepEqual(hms(r[1].times), ['10:20']); });
+test('끊긴 사이 멀리 갔으면 그 사이 시각은 달지 않는다', () => { const r = timeMarks([P(0, 0), P(59, 900)]); assert.deepEqual(r.map(c => hms(c.times)), [['10:00'], ['10:59']]); });
+test('말로 길 안내', () => { const l = [{ kind: 'post', id: 's', name: '중앙 무대' }, { kind: 'who', id: 'h', name: '순찰2 김하늘' }]; assert.deepEqual(leadSaid('중앙무대로 길 안내해 줘', l), { hit: l[0], send: true }); assert.deepEqual(leadSaid('김하늘', l), { hit: l[1], send: false }); assert.equal(leadSaid('김하늘님이 밥 먹으러 갔어요', l), null); assert.equal(leadSaid('중앙 무대 청소해 주세요', l), null); assert.equal(leadSaid('중앙 무대로 길 안내하지 마세요', l), null); });
