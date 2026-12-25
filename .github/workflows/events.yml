@@ -1,0 +1,32 @@
+# 하루에 한 번 킨텍스와 코엑스 공식 누리집에서 행사 일정을 모아 data/events.json 을 고친다
+# 비밀 열쇠를 쓰지 않고, 이 저장소에만 쓴다. 못 읽으면 예전 일정을 그대로 둔다
+name: 전시장 행사 일정 모으기
+on:
+  schedule:
+    - cron: '17 19 * * *' # 한국 시각 새벽 4시 17분
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+concurrency: events
+jobs:
+  events:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - run: node tools/events.mjs
+      - name: 바뀌었으면 올리기
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git diff --quiet -- data/events.json && exit 0
+          git config user.name 'onjigi-schedule'
+          git config user.email 'noreply@github.com'
+          git add data/events.json
+          git commit -m 'Update venue schedules'
+          git pull --rebase origin main
+          git push origin HEAD:main
+          gh api -X POST "repos/${GITHUB_REPOSITORY}/pages/builds" || true
