@@ -5,7 +5,7 @@ export REPO="$(cd "$(dirname "$0")/../.." && pwd)" LC_ALL=C.UTF-8 PORT=8126 CLIP
 up() { (exec 3<>/dev/tcp/127.0.0.1/$1) 2>/dev/null; }
 up 8126 || (cd "$REPO" && setsid python3 -m http.server 8126 >/dev/null 2>&1 &)
 if ! up 9000; then cp fb.json fb/firebase.json; (cd "$REPO" && node firebase/make-rules.mjs) > fb/rules.json; (cd fb && { [ -d node_modules/firebase-tools ] || npm i --silent firebase-tools@14; } && setsid npx firebase emulators:start --only database,auth --project staff-map-test > emu.log 2>&1 &); for i in $(seq 90); do up 9000 && break; sleep 1; done; fi
-ALL="home org co rows eve aiapp aidoc teach seal evelive give aifile del mates voicelive jdel lock cast crew ask know sos place drive door hall car wave memo sosay asklive two labs chat say dark conv neat goto wq flow laptop chatflow one"; [ $# = 0 ] && set -- $ALL
+ALL="home org co rows eve aiapp aidoc teach seal evelive give aifile del mates voicelive jdel lock cast crew ask know sos place drive door hall car wave memo sosay asklive two labs chat say dark conv neat goto wq flow laptop chatflow one lead leadp"; [ $# = 0 ] && set -- $ALL
 PRE="-r ./aitext.cjs -r ./lane.cjs"; [ "$KIND" = 컴 ] && PRE="-r ./pc.cjs $PRE"; n=$((RANDOM % 9000 + 1000)); bad=0
 while [ $# -gt 0 ]; do set -- "$@"; B=("${@:1:4}"); shift ${#B[@]}
   for t in "${B[@]}"; do n=$((n+1)); LANE=$n timeout 180 node $PRE $t.cjs > "log/$KIND-$t.log" 2>&1 & done; wait
