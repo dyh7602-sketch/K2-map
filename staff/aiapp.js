@@ -1,6 +1,6 @@
 // 앱 자체에 붙인 무료 제미나이(Firebase AI Logic). 사람마다 열쇠를 넣지 않는다. 구글이 우리 앱인지 확인한 요청만 받는다(App Check)
 /** reCAPTCHA 사이트 키: 비밀이 아니라 누구나 볼 수 있는 번호다. 비어 있으면 이 기능은 꺼져 있다 */
-const APP_KEY = '';
+const APP_KEY = '6LeBN1AuAAAAAJAbjL_lGU0lhNAmQvGLAM2m4ZCZ';
 const SITE_KEY = location.hostname === 'localhost' ? localStorage.getItem('test-app-ai') ?? '' : APP_KEY;
 export const APP_AI = !!SITE_KEY;
 let model = null;
