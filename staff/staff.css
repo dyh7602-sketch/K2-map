@@ -389,3 +389,6 @@ body:not([data-view=tower]) #scope, body:not([data-view=tower]) #offUrgent, .bar
 #siteBox #siteName { display:flex; align-items:center; cursor:default; } #tower #siteBox #siteName { min-height:34px; }
 #findList .byName { border-style:dashed; }
 #findForm .sayPair button + button { color:var(--ink); border:1.5px solid var(--line); }
+#cAiBox[hidden] { display:none; }
+
+.aiGate { margin:0 0 14px; padding:12px 14px; border:1.5px solid #6d28d9; border-radius:16px; } .aiGate h3 { margin:0 0 4px; }
