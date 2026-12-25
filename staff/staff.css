@@ -396,3 +396,4 @@ body:not([data-view=tower]) #scope, body:not([data-view=tower]) #offUrgent, .bar
 /* 길 안내 중에는 연습용 이름 고르기가 안내 글을 가리지 않게 숨긴다 */ #whoBox.away { display:none; } #bar #mic { white-space:nowrap; min-width:0; } #bar #mic svg { flex:none; } #phone #guideCard .acts .carGo { background:#ffd02e; color:#131722; }
 @media (max-width:999px) { #bar #mic { flex:1.15; padding:0 3px; gap:2px; font-size:13px; } #bar #mic svg { width:15px; height:15px; } }
 .bare #postMe { display:none; }
+#worker #toTodayMe { position:absolute; z-index:2; top:8px; left:175px; right:auto; min-height:40px; padding:0 11px; font-size:12.5px; white-space:nowrap; } .bare #toTodayMe { display:none !important; } #worker #toTodayMe[hidden] { display:none; }
