@@ -1,0 +1,13 @@
+// 받은 말을 빠뜨리지 않고 들려준다
+import test from 'node:test'; import assert from 'node:assert/strict'; import { aloud } from '../lib/aloud.js';
+function stage({ deaf = 0, block = false, playErr = null } = {}) { let t = 0, id = 0; const q = [], said = [], clips = []; const wait = (f, ms) => { q.push({ id: ++id, at: t + ms, f }); return id; }, clear = k => { const i = q.findIndex(x => x.id === k); if (i >= 0) q.splice(i, 1); }, go = ms => { const end = t + ms; for (;;) { const n = q.filter(x => x.at <= end).sort((a, b) => a.at - b.at || a.id - b.id)[0]; if (!n) break; clear(n.id); t = n.at; n.f(); } t = end; };
+  const synth = { speaking: false, n: 0, cancel() { synth.speaking = false; synth.n++; }, resume() {}, speak(u) { if (block) return void wait(() => u.onerror({ error: 'not-allowed' }), 10); if (deaf-- > 0) return; synth.speaking = true; const n = synth.n; wait(() => u.onstart?.(), 10); wait(() => { if (n !== synth.n) return; synth.speaking = false; said.push(u.text); u.onend(); }, 1000); } };
+  const s = { said, clips, go, set block(v) { block = v; }, busy: false }; s.a = aloud({ synth, make: text => ({ text }), play: url => { if (playErr) return Promise.reject(playErr); clips.push(url); return Promise.resolve(); }, busy: () => s.busy, wait, clear, clock: () => t }); return s; }
+const tick = () => new Promise(r => setImmediate(r));
+test('연달아 온 말을 모두, 온 차례대로', () => { const s = stage(); s.a.add({ text: '하나' }); s.a.add({ text: '둘' }); s.a.add({ text: '셋' }); s.go(10000); assert.deepEqual(s.said, ['하나', '둘', '셋']); });
+test('소리가 안 나면 한 번 더 한다', () => { const s = stage({ deaf: 1 }); s.a.add({ text: '정문으로 오세요' }); s.go(10000); assert.deepEqual(s.said, ['정문으로 오세요']); });
+test('긴급은 먼저, 끊긴 말은 그다음에 다시', () => { const s = stage(); s.a.add({ text: '하나' }); s.a.add({ text: '둘' }); s.go(200); s.a.add({ text: '긴급', hot: true }); s.go(10000); assert.deepEqual(s.said, ['긴급', '하나', '둘']); });
+test('소리가 막혀 있으면 화면을 누를 때 들려준다', () => { const s = stage({ block: true }); s.a.add({ text: '하나' }); s.go(5000); assert.deepEqual(s.said, []); s.block = false; s.a.free(); s.go(5000); assert.deepEqual(s.said, ['하나']); });
+test('목소리가 10초 늦게 와도 들려준다', async () => { const s = stage(); let url = null; s.a.add({ text: '글', head: '전체 전달', get: () => url }); s.go(10000); url = 'v1'; s.go(1000); await tick(); s.go(500); assert.deepEqual(s.clips, ['v1']); assert.deepEqual(s.said, ['전체 전달']); });
+test('끝내 안 오면 글을 읽는다', () => { const s = stage(); s.a.add({ text: '글로 읽기', get: () => null }); s.go(40000); assert.deepEqual(s.said, ['글로 읽기']); });
+test('마이크를 쓰는 동안 온 말은 끝난 뒤에', () => { const s = stage(); s.busy = true; s.a.add({ text: '하나' }); s.go(5000); assert.deepEqual(s.said, []); s.busy = false; s.go(3000); assert.deepEqual(s.said, ['하나']); });

@@ -30,7 +30,7 @@ import { LANGS, PHRASES, langOf, langIn, phrase, able, prepare, translate, webLi
 import { nameHere, venueAt } from '../lib/place.js';
 import { reelStore, recordReel, tooOld, lengthText, shrink, cut } from '../lib/reel.js';
 import { viewer, sender, relaySender, relayViewer, RELAY, RELAY_MAX } from '../lib/cast.js';
-import { steady } from '../lib/fix.js'; import { isSecret, WHY } from '../lib/secret.js'; import { course, myWay } from '../lib/beam.js'; import { headingFrom, smooth } from '../lib/heading.js';
+import { steady } from '../lib/fix.js'; import { aloud } from '../lib/aloud.js'; import { isSecret, WHY } from '../lib/secret.js'; import { course, myWay } from '../lib/beam.js'; import { headingFrom, smooth } from '../lib/heading.js';
 import { FAIRS, HALL_MAPS } from '../lib/fairs.js';
 import { dutyOf } from '../lib/duties.js'; import { fieldTalk, notesOf, factsOf, noteIn } from '../lib/field.js';
 import { facing, VENUES, findVenues, splitHall, guessKind, PLANS, drawPlan, hallsOf, hallAt, hallsIn, venueWith, hallLabel, hallPlans, hallPosts, drawHall, findFestivals, festAsk, placeQueries } from '../lib/venues.js';
@@ -851,13 +851,16 @@ function siren(m) {
   const cycle = () => { horn(); wail = [setTimeout(horn, 1600), setTimeout(() => !rec && speakOut(`긴급. ${whole || w.site !== site.id ? `${siteOf(w.site).name} ` : ''}${postName(w.post)}, ${w.name}. ${m.text}`), 3200), setTimeout(cycle, 9000)]; };
   cycle(); if (w.pos && !whole && w.site === site.id) T.map.easeTo({ center: ll(w.pos), zoom: Math.max(T.map.getZoom(), 16.6), offset: [0, small() ? 20 : 40] });
 }
-const stopVoice = () => { quit(); window.speechSynthesis?.cancel(); playing?.pause(); playing = null; };
+const stopVoice = () => { quit(); loud.cut(); window.speechSynthesis?.cancel(); playing?.pause(); playing = null; };
 let playing = null; const VOICE_TEXT = '목소리로 말했어요';
 /** 진짜 목소리를 들려준다. 조금 늦게 오면 기다렸다가, 끝내 안 오면 글을 읽는다 */
-function playClip(get, text, head = '') { const t0 = Date.now(), go = () => { const url = get(); if (!isVoice(url)) return Date.now() - t0 < 6000 ? void setTimeout(go, 300) : speakOut(text); stopVoice(); const a = playing = new Audio(url); a.play().catch(() => speakOut(text)); }; if (head && window.speechSynthesis) { stopVoice(); const u = Object.assign(new SpeechSynthesisUtterance(head), { lang: 'ko-KR', rate: 1.1 }); let went = false; const next = () => { if (!went) { went = true; go(); } }; u.onend = next; setTimeout(next, 1800); speechSynthesis.speak(u); } else go(); }
+const loud = aloud({ synth: window.speechSynthesis, make: t => Object.assign(new SpeechSynthesisUtterance(t), { lang: 'ko-KR', rate: 1.05 }), busy: () => !!rec || talking() || !!reading || !!playing && !playing.paused && !playing.ended,
+  play: url => new Promise((ok, no) => { const a = playing = voiceBox; a.onended = () => ok(); a.onerror = () => no(new Error('소리를 풀지 못함')); a.onpause = () => { if (!a.ended) ok(); }; a.src = url; a.play().catch(no); }) });
+/* 소리 상자 하나를 화면을 처음 누를 때 열어 둔다. 그러면 나중에 온 목소리를 휴대폰이 막지 않는다 */ const voiceBox = new Audio(); { let open = false; addEventListener('pointerdown', () => { if (!open && !loud.on) { open = true; const b = new Uint8Array(44 + 160).fill(128); b.set([82, 73, 70, 70, 196, 0, 0, 0, 87, 65, 86, 69, 102, 109, 116, 32, 16, 0, 0, 0, 1, 0, 1, 0, 64, 31, 0, 0, 64, 31, 0, 0, 1, 0, 8, 0, 100, 97, 116, 97, 160, 0, 0, 0]); voiceBox.src = URL.createObjectURL(new Blob([b], { type: 'audio/wav' })); voiceBox.play().catch(() => { open = false; }); } setTimeout(() => loud.free(), 0); }, true); }
+function playClip(get, text, head = '') { loud.add({ text, head, get: () => { const u = get(); return isVoice(u) ? u : null; }, hot: /^긴급/.test(head) }); }
 /** 내가 말할 때 진짜 목소리로 보낼지 */
 const realVoice = () => pref(`send-${side()}`) === 'voice' && canRecord();
-function speakOut(text) { if (!window.speechSynthesis) return; if (talking() && $('helper').open && !/긴급|출동|119/.test(text)) return void callsLater.push(text); if (tiny()) dropAsk(); stopVoice(); speechSynthesis.speak(Object.assign(new SpeechSynthesisUtterance(text), { lang: 'ko-KR', rate: 1.05 })); }
+function speakOut(text) { if (!window.speechSynthesis) return; if (talking() && $('helper').open && !/긴급|출동|119/.test(text)) return void callsLater.push(text); if (tiny()) dropAsk(); loud.add({ text, hot: /^긴급|^지금 출동/.test(text) }); }
 const later = (ms, f) => setTimeout(() => { f(); render(); }, ms);
 // ---- 가는 길: 실내는 그림의 벽을 피해서, 야외는 걷는 길로 ----
 const TURN = { left: '왼쪽으로 도세요', right: '오른쪽으로 도세요', slightLeft: '왼쪽 길로 가세요', slightRight: '오른쪽 길로 가세요', uturn: '뒤로 도세요' };
@@ -1732,7 +1735,7 @@ function speakIn(button, live, done) { dropAsk();
   if (!realVoice() || Rec && pref('dual') === 'no') return listenLong(button, live, done); if (rec) return rec.stop(); if (!Rec) return onlyVoice(button, live, done);
   let r = null, gone = false; const t0 = Date.now(), wait = recordVoice({ auto: false, onLevel: waveHear }).then(x => { r = x; if (gone) x.drop(); return x; }).catch(e => { console.warn(e?.name ?? e); return null; });
   listenLong(button, live, async text => { const x = await wait; if (x) x.stop(); const c = x ? await x.done : null, heard = !!c?.url && c.peak > LOUD, long = Date.now() - t0 > VOICE_MAX;
-    if (text?.trim()) { if (x && !heard && !c?.big) { pref('dual', 'no'); (side() === 'worker' ? told : duoDone)('이 휴대폰은 목소리를 함께 담지 못해서, 글로 보내고 받는 휴대폰이 읽어 드려요.'); } return done(text, heard && !long ? c.url : null); }
+    if (text?.trim()) { if (heard) pref('mute-run', '0'); else if (c?.big) (side() === 'worker' ? told : duoDone)('목소리가 길어서 글로 보냈어요. 받는 휴대폰이 읽어 드려요.'); if (x && !heard && !c?.big) { const n = Number(pref('mute-run') ?? 0) + 1; pref('mute-run', String(n)); if (n > 1) pref('dual', 'no'); (side() === 'worker' ? told : duoDone)('이 휴대폰은 목소리를 함께 담지 못해서, 글로 보내고 받는 휴대폰이 읽어 드려요.'); } return done(text, heard && !long ? c.url : null); }
     if (heard) { pref('dual', 'no'); return done(VOICE_TEXT, c.url); } done(text); });
   const box = rec; if (box) { box.quit = () => r?.stop(); const stop = box.abort; box.abort = () => { gone = true; r?.drop(); stop(); }; } else { gone = true; r?.drop(); }
 }
