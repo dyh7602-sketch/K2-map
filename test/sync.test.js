@@ -37,9 +37,9 @@ test('전체 전달과 한 명 지시', () => {
   a.read(); c.read(); assert.equal(c.me().call.all, true); assert.equal(a.b.noticesFor('ua').length, 2); assert.equal(c.b.noticesFor('uc').length, 1); assert.ok(!JSON.stringify(c.b.state).includes('열쇠')); assert.ok(!JSON.stringify(a.b.state).includes('비밀'));
   apply(W.db, { [`read/${W.site.id}/${one.id}/ua`]: 40 }); W.readBoss(); assert.equal(W.boss.readers(W.boss.state.notices.find(n => n.id === one.id)).left.length, 0); assert.equal(W.boss.state.records.length, 1);
 });
-test('읽은 그대로면 아무것도 다시 쓰지 않고, 위치는 10초에 한 번만 보낸다', () => {
+test('읽은 그대로면 아무것도 다시 쓰지 않고, 움직이면 2.5초에 한 번만 보낸다', () => {
   const W = world(), a = W.join('ua', '가람'); W.readBoss(); W.boss.approve('ua'); W.saveBoss(); a.read(); go(a); W.readBoss(); W.saveBoss(); W.readBoss(); assert.deepEqual(changes(ownerView(W.boss.state, W.db), W.db), {});
-  a.b.move('ua', { lat: 37.001, lng: 127 }, 7); const v = workerView(a.b.state, a.me()); assert.deepEqual(changes(v, W.db, { now: 5000, lastPos: 0 }), {}); assert.equal(Object.keys(changes(v, W.db, { now: 10001, lastPos: 0 })).length, 1); a.b.end('ua'); const done = Object.values(changes(workerView(a.b.state, a.me()), W.db, { now: 1, lastPos: 0 }))[0]; assert.equal(done.status, 'done'); assert.equal(done.pos, undefined); assert.equal(done.consent, undefined);
+  a.b.move('ua', { lat: 37.001, lng: 127 }, 7); const v = workerView(a.b.state, a.me()); assert.deepEqual(changes(v, W.db, { now: 2000, lastPos: 0 }), {}); assert.equal(Object.keys(changes(v, W.db, { now: 2600, lastPos: 0 })).length, 1); a.b.end('ua'); const done = Object.values(changes(workerView(a.b.state, a.me()), W.db, { now: 1, lastPos: 0 }))[0]; assert.equal(done.status, 'done'); assert.equal(done.pos, undefined); assert.equal(done.consent, undefined);
 });
 test('이름을 바꾸면 근무자에게도 바뀌고, 보관 기간(30일)이 지난 것은 지울 목록에 든다', () => {
   const W = world(), a = W.join('ua', '가람'); W.readBoss(); W.boss.approve('ua'); W.boss.renamePost(W.gate.id, '동문'); const { place } = W.boss.addPlace(W.site.id, '매표소', { lat: 37, lng: 127 }); W.saveBoss(); a.read(); assert.equal(a.b.post(W.gate.id).name, '동문'); assert.equal(a.b.state.places.length, 1); W.boss.dropPlace(place.id); W.saveBoss(); a.read(); assert.equal(a.b.state.places.length, 0);

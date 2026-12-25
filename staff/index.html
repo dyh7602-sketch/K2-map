@@ -43,6 +43,7 @@
   <aside id="panel">
     <div id="feed" aria-label="모든 행사장에서 온 말" hidden></div>
     <div id="duo"><button id="toAll"><b>전체에게 말하기</b><small>이름을 부르면 그 사람에게만</small></button><button id="toLog"><b>기록만 하기</b><small>근무자에게 안 가요</small></button><button id="askTower" class="askAI"><b>온이</b></button></div>
+    <div id="chips" role="group" aria-label="알림" hidden></div>
     <div id="planTower" class="planCard" role="alert" hidden></div>
     <div id="lateCard" role="alert" hidden></div>
     <div id="waitCard" role="status" hidden></div>
@@ -111,7 +112,7 @@
   <button id="exit">나가기</button>
   <p id="where" role="status"></p>
   <button id="openSite" class="side" aria-pressed="false" hidden>행사장 열기</button>
-  <button type="button" id="wayPickMe" class="pill wayPick" data-side="worker" hidden>길 안내</button><button type="button" id="meBack" class="pill" hidden>내 위치 따라가기</button><button id="allMap" aria-pressed="false" hidden>전체 맵 보기</button>
+  <button type="button" id="wayPickMe" class="pill wayPick" data-side="worker" hidden>길 안내</button><button type="button" id="meBack" class="pill" hidden>내 위치</button><button id="allMap" aria-pressed="false" hidden>전체 맵 보기</button>
   <div id="siteInfo" hidden></div>
   <div id="carBoard" role="region" aria-label="들어올 차량" hidden></div>
   <div id="callCard" role="alert" hidden></div>
@@ -143,6 +144,7 @@
     <button class="main" id="agree">동의하고 근무 시작</button>
   </div>
   <div id="phone" hidden>
+    <button type="button" id="noteLine" hidden></button>
     <div id="sosCard" role="status" hidden></div>
     <div id="radioCard" role="status" hidden></div>
     <div id="favCard" role="alert" hidden></div>
@@ -158,7 +160,7 @@
     <div id="more" hidden>
     <div class="pair" id="tools"><button type="button" id="askOpen">이용 방법</button><button type="button" id="soundOpen">소리·블루투스</button><button type="button" id="todayOpen">금일 전파사항</button><button type="button" class="appIn">앱 설치</button></div>
     <div id="quick"></div>
-    <form id="type"><input id="typed" maxlength="200" placeholder="글로 적어도 돼요" aria-label="메시지 적기"><button>보내기</button></form>
+    <form id="type"><input id="typed" maxlength="600" placeholder="글로 적어도 돼요" aria-label="메시지 적기"><button>보내기</button></form>
     <label id="goBox">가는 길 찾기 <select id="dest"></select></label>
     <div class="pair"><button id="spotOpen">내 포지션 등록·옮기기</button><button id="nameOpen">장소 이름 넣기</button></div>
     <div id="ownBox" hidden></div>
@@ -228,7 +230,7 @@
 <dialog id="give"><h2 id="giveName"></h2><div id="giveBody"></div><div class="pair"><button type="button" class="main" id="giveSave">내려받기</button><button type="button" id="giveShut">닫기</button></div></dialog><dialog id="today"><h2>금일 전파사항</h2><div id="todayBox"></div><input type="file" id="todayFile" hidden aria-label="모든 근무자에게 보낼 파일"><button type="button" id="todayAdd"><b>＋</b> 파일 올려서 모두에게 보내기</button><p class="hint" id="todayMsg" role="status"></p><div id="todayList"></div><button id="todayShut">닫기</button></dialog>
 <dialog id="helper"><div class="aiHead"><img class="face" src="icon.svg?v=2" alt=""><h2>온이</h2><div class="aiPick" role="group" aria-label="대화 방법"><button type="button" id="aiTalk"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M3 10v4M7.5 6.5v11M12 3v18M16.5 7.5v9M21 10v4"/></svg><span>말로</span></button><button type="button" id="aiType"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="2.5"/><path d="M6.5 9.5h.01M10.2 9.5h.01M13.9 9.5h.01M17.5 9.5h.01M6.5 14.5h.01M17.5 14.5h.01M9.5 14.5h5"/></svg><span>글로</span></button></div><button type="button" id="helperShut" aria-label="닫기">✕</button></div><div id="chat" aria-live="polite"></div><div id="aiSay"><p id="aiState" role="status"></p><button type="button" class="aiAdd" aria-label="파일이나 사진 올리기"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button type="button" id="askMic" aria-label="말하기"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M3 10v4M7.5 6.5v11M12 3v18M16.5 7.5v9M21 10v4"/></svg></button></div><input type="file" id="aiFile" hidden aria-label="온이에 올릴 파일"><form id="askForm" autocomplete="off"><button type="button" class="aiAdd" aria-label="파일이나 사진 올리기"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><input id="askText" maxlength="200" placeholder="적어 보세요" aria-label="질문"><button class="main">보내기</button></form></dialog>
 <dialog id="coOk"><h2>총괄을 맡기 전에</h2><p>총괄을 맡는 동안 앱을 켜 두면 <b>내 위치가 1번 총괄에게 늘 보여요.</b></p><ul><li>모으는 것: 지금 위치 하나. 지나온 길은 남기지 않아요.</li><li>쓰는 곳: 현장을 함께 맡고 안전을 확인하는 일</li><li>보는 사람: 1번 총괄. 1번 총괄이 보이게 하면 다른 총괄도 봐요. 근무자는 못 봐요.</li><li>지우는 때: 앱을 닫거나 총괄을 그만두면 바로</li></ul><p>동의하지 않아도 돼요. 다만 함께 맡는 총괄은 할 수 없어요. 맨 위 행사장 이름을 누르고 [그만 맡기]를 누르면 언제든 거둘 수 있어요.</p><button class="main" id="coOkYes">동의하고 계속</button><button id="coOkNo">총괄 그만 맡기</button></dialog>
-<dialog id="hereAsk"><h2>포지션 저장</h2><p>지금 서 있는 곳을 내 포지션으로 저장할까요?</p><p id="hereWhere" class="hint" role="status"></p><div><button class="main" id="hereYes">네, 저장할게요</button><button id="hereNo">아니요</button></div><form id="hereForm" hidden autocomplete="off"><label for="hereName">포지션 이름</label><input id="hereName" maxlength="20" placeholder="예: 매표소 앞"><button class="main">저장</button></form><p class="err" id="hereErr" role="alert"></p></dialog>
+<dialog id="hereAsk"><h2>포지션 저장</h2><p>지금 서 있는 곳을 내 포지션으로 저장할까요?</p><p id="hereWhere" class="hint" role="status"></p><div><button class="main" id="hereYes">네, 저장할게요</button><button id="hereNo">아니요</button></div><form id="hereForm" hidden autocomplete="off"><label for="hereEvent">행사명</label><input id="hereEvent" maxlength="40" placeholder="예: 봄꽃 축제"><label for="hereName">내 포지션</label><input id="hereName" maxlength="20" placeholder="예: 매표소 앞"><button class="main">저장</button></form><p class="err" id="hereErr" role="alert"></p></dialog>
 <div id="login" hidden></div>
 <p id="fixNote" role="status" hidden></p>
 <div id="install" role="dialog" aria-label="바탕화면에 설치하기" hidden><div class="row1"><img src="icon-192.png?v=2" alt="" width="60" height="60"><p><b>바탕화면에 설치하시겠습니까?</b><small>다음부터 온이 아이콘만 누르면 바로 열려요. 무료예요.</small></p></div><p id="installHow" hidden></p><div class="row2"><button type="button" id="installNo">다음에</button><button type="button" id="installYes">설치하기</button></div></div><p id="bareTip" role="status" hidden>지도를 두 번 누르면 단추가 다시 나와요</p>
