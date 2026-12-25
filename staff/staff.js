@@ -24,7 +24,7 @@ import { BETTER, isBetter, betterText } from '../lib/better.js';
 import { fix, best } from '../lib/hear.js';
 import { topic, lookUp } from '../lib/wiki.js';
 import { GUIDE } from '../lib/guide.js'; import { find as findHelp, howTo, steps, HOW, isAgain, isRecall, recall, resume, echo } from '../lib/brain.js';
-import { memoIn, memoFind, memoDrop, memoAll, isPrivate, isAllInfo } from '../lib/memo.js'; import { intake, wants } from '../lib/intake.js'; import { findCars, findWork, isQuestion, isWorkInfo } from '../lib/work.js'; import { askShows } from '../lib/shows.js'; import { briefIn, sense, tidyUp } from '../lib/sense.js'; import { polish } from '../lib/report.js'; import { bareHalls, isJoin, isPlanSite, joinLay } from '../lib/plans.js'; import { ago, stack } from '../lib/notes.js'; import { crewSay, watchCrew } from '../lib/presence.js'; import { askFests, festDetail } from '../lib/fests.js'; import { platesIn as platesOf } from '../lib/cars.js'; import { aim, nameList } from '../lib/relay.js'; import { crossingsFor, crossCue, crossSum } from '../lib/cross.js'; import { follower, gather } from '../lib/follow.js'; import { watchVoice } from '../lib/barge.js'; import { pieces, talk as talkAll, talking, quit, STYLES, styleIn, voiceOf } from '../lib/talk.js';
+import { memoIn, memoFind, memoDrop, memoAll, isPrivate, isAllInfo } from '../lib/memo.js'; import { intake, wants } from '../lib/intake.js'; import { findCars, findWork, isQuestion, isWorkInfo } from '../lib/work.js'; import { askShows } from '../lib/shows.js'; import { briefIn, clearUp, sense, tidyUp } from '../lib/sense.js'; import { polish } from '../lib/report.js'; import { bareHalls, isJoin, isPlanSite, joinLay } from '../lib/plans.js'; import { ago, stack } from '../lib/notes.js'; import { crewSay, watchCrew } from '../lib/presence.js'; import { askFests, festDetail } from '../lib/fests.js'; import { platesIn as platesOf } from '../lib/cars.js'; import { aim, nameList } from '../lib/relay.js'; import { crossingsFor, crossCue, crossSum } from '../lib/cross.js'; import { follower, gather } from '../lib/follow.js'; import { watchVoice } from '../lib/barge.js'; import { pieces, talk as talkAll, talking, quit, STYLES, styleIn, voiceOf } from '../lib/talk.js';
 import { LANGS, PHRASES, langOf, langIn, phrase, able, prepare, translate, webLink } from '../lib/interp.js';
 import { nameHere, venueAt } from '../lib/place.js';
 import { reelStore, recordReel, tooOld, lengthText, shrink, cut } from '../lib/reel.js';
@@ -995,7 +995,7 @@ function whoAt(p, w) {
   const text = [on.length ? `지금 ${josa(p.name)} ${names(on)}이 근무 서고 있어요.` : `지금 ${p.name}에서 근무 서고 있는 사람이 없어요.`, rest.length ? `${names(rest)}은 쉬는 중이에요.` : '', off.length ? `${names(off)}은 이 자리 담당인데 앱이 꺼져 있거나 아직 시작하지 않았어요.` : '', soon.length ? `${names(soon)}은 초대했지만 아직 안 들어왔어요.` : ''].filter(Boolean).join(' '); return { text, acts: w ? [] : [['포지션 보기', () => openPost(p)]] };
 }
 const CAN = w => `제가 할 수 있는 일이에요! 이렇게 말해 보세요.\n${(w ? ['“정문 어떻게 가?”: 길 안내', '“나 교대 언제야?”: 교대 시간', '“3시에 무대 점검 넣어 줘”: 내 스케줄', '“금일 전파사항 알려 줘”: 오늘 전파 내용', '“들어올 차 번호 알려 줘”: 차량', '“나래한테 정문으로 오라고 전해 줘”: 말 전하기', '“화장실 교대 부탁해 줘”: 교대 부탁', '“오늘 킨텍스에서 뭐 해?”: 전시장·축제 일정'] : ['“정문 근무자 누구야?”: 자리마다 누가 있는지', '“아직 안 온 사람 누구야?”: 출근 확인', '“나래한테 정문으로 오라고 전해 줘”: 말 전하기', '“금일 전파에 후문 공사 중이라고 올려 줘”: 전파', '“주차장에 27마 5273 들어온다고 알려 줘”: 차량', '“킨텍스 7홀 8홀 합쳐 줘”: 도면을 행사장 지도로', '“오늘 일 정리해 줘”: 업무 일지', '“서울 1월 축제 알려 줘”: 전시장·축제 일정']).map((t, i) => `${i + 1}. ${t}`).join('\n')}\n말이 조금 틀려도 괜찮아요. 헷갈리면 제가 되물을게요.`;
-const START = w => w ? '처음이시군요! 네 가지만 알면 돼요.\n1. [말하기]를 누르고 말하면 상황실에 가요.\n2. 내 이름을 누르면 차량 번호와 오늘 스케줄을 넣을 수 있어요.\n3. 위험할 때는 빨간 [긴급]을 누르세요.\n4. 모르는 것은 저 온이에게 물어보세요. 앱은 켜 두세요.' : '처음이시군요! 이 차례로 하면 돼요.\n1. [+ 행사장 등록]으로 행사장을 찾거나 도면을 올리세요.\n2. [+ 포지션]을 누르고 지도에 자리를 찍으세요.\n3. [근무자] 칸에서 이름과 전화번호를 넣고 링크를 보내세요.\n4. 근무자가 들어오면 지도에 보이고, [전체에게 말하기]로 말할 수 있어요.';
+const START = w => w ? '처음이시군요! 네 가지만 알면 돼요.\n1. [말하기]를 누르고 말하면 상황실에 가요.\n2. 내 이름을 누르면 차량 번호와 오늘 스케줄을 넣을 수 있어요.\n3. 위험할 때는 빨간 [긴급]을 누르세요.\n4. 모르는 것은 저 온이에게 물어보세요. 앱은 켜 두세요.' : '처음이시군요! 이 차례로 하면 돼요.\n1. [+ 행사장 등록]으로 행사장을 찾거나 도면을 올리세요.\n2. [+ 포지션]을 누르고 지도에 자리를 찍으세요.\n3. [근무자] 칸에서 이름과 전화번호를 넣고 링크를 보내세요.\n4. 근무자가 들어오면 지도에 보이고, 가운데 [말하기]로 모두에게 말할 수 있어요.';
 /** 뜻을 알아들은 말을 실행한다. 여기서 못 하면 앱이 아는 말로 바꿔서 돌려준다 */
 function doSense(m, said, w, x) {
   const s = m.say, posts = herePosts(x.id), p = posts.filter(q => s.includes(q.name)).sort((a, b) => b.name.length - a.name.length)[0];
@@ -1506,7 +1506,7 @@ function listen(button, live, done, tongue = 'ko-KR') {
   let final = '', denied = false; stopVoice(); const r = rec = new Rec(); rec.lang = tongue; rec.interimResults = true; rec.maxAlternatives = 5; const names = tongue === 'ko-KR' ? wordsHere() : null;
   rec.onresult = e => { const all = [...e.results]; final = all.filter(x => x.isFinal).map(x => names ? best([...x], names) : x[0].transcript).join(' '); live(all.map(x => x[0].transcript).join(' ')); };
   rec.onerror = e => { denied = ['not-allowed', 'service-not-allowed', 'audio-capture'].includes(e.error); };
-  rec.onend = () => { if (rec === r) rec = null; button.classList.remove('on'); if (r.dropped) return; if (denied || !names || !final.trim()) return done(denied ? null : final); const ok = fix(final, names); if (ok.changed.length) fixedNote(ok.changed); done(ok.text); };
+  rec.onend = () => { if (rec === r) rec = null; button.classList.remove('on'); if (r.dropped) return; if (denied || !names || !final.trim()) return done(denied ? null : final); const ok = clearUp(final, names); if (ok.changed.length) fixedNote(ok.changed); done(ok.text); };
   setTimeout(() => { if (rec === r) r.stop(); }, 20000); // 마이크를 계속 켜 두지 않는다
   button.classList.add('on'); try { rec.start(); } catch { rec = null; button.classList.remove('on'); done(null); }
 }
@@ -1516,7 +1516,7 @@ function listenLong(button, live, done) {
   if (rec) return rec.stop(); if (!Rec) return done(null); stopVoice(); const names = wordsHere(), t0 = Date.now(), android = /Android/i.test(navigator.userAgent); let kept = '', now1 = '', loose = '', heard = t0, said = false, over = false, end = false, denied = false, cur = null, quick = 0, tick = null;
   /* 긴급한 말은 기다리지 않고 바로 보낸다 */ const hotNow = () => classify(glue(kept, now1 || loose)).urgent;
   const box = rec = { dropped: false, stop() { end = true; if (cur) try { cur.stop(); } catch { finish(); } else finish(); setTimeout(finish, 2500); }, abort() { box.dropped = true; end = true; try { cur?.abort(); } catch { /* 이미 꺼졌다 */ } finish(); } };
-  const finish = () => { if (over) return; over = true; clearInterval(tick); if (rec === box) rec = null; button.classList.remove('on'); if (box.dropped) return; const text = glue(kept, now1 || loose); if (denied) return done(null); if (!text) return done(''); const ok = fix(text, names); if (ok.changed.length) fixedNote(ok.changed); done(ok.text); };
+  const finish = () => { if (over) return; over = true; clearInterval(tick); if (rec === box) rec = null; button.classList.remove('on'); if (box.dropped) return; const text = glue(kept, now1 || loose); if (denied) return done(null); if (!text) return done(''); const ok = clearUp(text, names); if (ok.changed.length) fixedNote(ok.changed); done(ok.text); };
   const start = () => { if (over) return; const r = cur = new Rec(), t1 = Date.now(); now1 = loose = ''; r.lang = 'ko-KR'; r.interimResults = true; r.maxAlternatives = 5; r.continuous = !android; /* 안드로이드는 이어 듣기에서 같은 말을 두 번 돌려준다 */
     r.onresult = e => { if (cur !== r || over || ![...e.results].some(x => x[0]?.transcript?.trim())) return; heard = Date.now(); said = true; const all = [...e.results].filter(x => x[0]?.transcript); now1 = all.filter(x => x.isFinal).map(x => best([...x], names)).join(' '); loose = all.map(x => x[0].transcript).join(' '); live(glue(kept, loose)); };
     r.onerror = e => { if (['not-allowed', 'service-not-allowed', 'audio-capture'].includes(e.error)) denied = end = true; if (e.error === 'network') quick += 2; };
@@ -1526,7 +1526,7 @@ function listenLong(button, live, done) {
 }
 /** 무전기처럼: 누르고 있는 동안 말하고, 떼면 바로 보낸다. 짧게 누르면 [보내기]를 누를 때까지 듣는다 */
 { let wait = null, eat = 0; const TALKS = '#mic, .sayBack, #talkCard .mic, #mateCard > .main, #toAll, .speak button[type=button]';
-  addEventListener('pointerdown', e => { const b = e.target.closest?.(TALKS); clearTimeout(wait); if (!b || e.button || rec || b.disabled) return; wait = setTimeout(() => { wait = null; pushed = { at: Date.now() }; navigator.vibrate?.(30); b.click(); if (!rec && b.id !== 'toAll') pushed = null; }, 320); }, true);
+  addEventListener('pointerdown', e => { const b = e.target.closest?.(TALKS); clearTimeout(wait); if (!b || e.button || rec || b.disabled) return; wait = setTimeout(() => { wait = null; pushed = { at: Date.now() }; navigator.vibrate?.(30); b.click(); if (!rec && b.id !== 'toAll') pushed = null; }, b.id === 'toAll' ? 160 : 320); }, true);
   for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { clearTimeout(wait); wait = null; if (!pushed) return; pushed = null; eat = Date.now(); const r = rec; setTimeout(() => { if (r && rec === r) r.stop(); }, 350); /* 끝소리가 잘리지 않게 */ }, true);
   addEventListener('click', e => { if (Date.now() - eat < 500 && e.isTrusted && e.target.closest?.(`${TALKS}, #duoForm`)) { eat = 0; e.stopPropagation(); e.preventDefault(); } }, true); addEventListener('contextmenu', e => { if (e.target.closest?.(TALKS)) e.preventDefault(); }, true); }
 /** 진짜 목소리와 글을 함께 보낸다: 글자로 바꾸면서 목소리도 담는다. 둘을 함께 못 하는 휴대폰이면 다음부터 글로 보내고, 받는 휴대폰이 읽어 준다 */
@@ -1647,12 +1647,12 @@ function duoDone(text, keep = 7000) { $('duoDone').textContent = text; $('duoDon
 function closeDuo() { duo = null; if (rec) rec.abort(); rec = null; $('duoForm').hidden = true; $('duo').hidden = false; }
 function sayDuo(text, clip = null) {
   const kind = duo; if (!text.trim() || !kind) return; closeDuo();
-  if (kind === 'all') { const a = aim(text, here().filter(w => !['refused', 'blocked', 'left'].includes(w.status)), herePosts(site.id)); if (a && a !== 'all') { duoDone(a.list.length ? tellMany(a.list, a.text, clip) : `${a.post?.name ?? '그 자리'}에는 지금 근무자가 없어요.`, 9000); return void render(); } const n = sendNotice(text, 'all', clip); duoDone(`전체 ${board.readers(n).all.length}명에게 보냈어요: “${n.text}”`); }
+  if (kind === 'all') { /* 무전기처럼 언제나 모두에게. 받는 휴대폰은 저마다 고른 대로 말풍선이나 음성으로 받는다 */ const n = sendNotice(text, 'all', clip); duoDone(`전체 ${board.readers(n).all.length}명에게 보냈어요: “${n.text}”`); }
   else { const r = board.record(site.id, formal(text), text.trim(), isSpecial(text), Date.now()); duoDone(`일지에만 적었어요 (${r.special ? '특이사항' : '업무 내용'}): “${r.text}”`); }
 }
 function openDuo(kind) {
   duo = kind; duoTyped = false; const f = $('duoForm'), box = f.querySelector('input'), p = f.querySelector('p'); f.className = kind; box.value = ''; $('duo').hidden = true; f.hidden = false; $('duoDone').hidden = true; f.querySelector('div :last-child').textContent = kind === 'all' ? '전체에게 보내기' : '기록하기';
-  const head = kind === 'all' ? '전체에게 말하는 중' : '기록만 하는 중 (전파 안 됨)'; p.textContent = `${head} · 말씀하세요`;
+  const head = kind === 'all' ? '모두에게 말하는 중' : '기록만 하는 중 (전파 안 됨)'; p.textContent = `${head} · ${pushed ? '손을 떼면 보내져요' : '말씀하세요'}`;
   (kind === 'all' ? speakIn : listenLong)(p, text => { if (duo === kind) box.value = text; }, (text, clip) => { if (duo !== kind || f.hidden) return; if (text?.trim()) return sayDuo(text, clip); p.textContent = `${head} · ${text === null ? '마이크를 쓸 수 없어요. 글로 적어 주세요' : '잘 못 들었어요. 글로 적어 주세요'}`; box.focus(); });
 }
 $('toAll').onclick = () => openDuo('all'); $('toLog').onclick = () => openDuo('log'); $('duoForm').querySelector('button').onclick = closeDuo;
