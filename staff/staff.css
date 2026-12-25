@@ -381,3 +381,4 @@ body:not([data-view=tower]) #scope, body:not([data-view=tower]) #offUrgent, .bar
 
 #readStop { position:fixed; z-index:40; left:50%; bottom:calc(20px + env(safe-area-inset-bottom)); transform:translateX(-50%); min-height:56px; padding:0 28px; border:0; border-radius:28px; background:var(--red); color:#fff; font:inherit; font-size:18px; font-weight:800; box-shadow:0 6px 22px #0007; } #readStop[hidden] { display:none; }
 .ask .del { border-color:var(--red); color:var(--red); }
+#findForm .sayPair button { flex:1; } #findForm .sayPair button + button { background:none; }
