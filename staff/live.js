@@ -9,7 +9,7 @@ import { sealer, siteKey, newKey, lockKey, openKey, units, bizNumber, bizText, w
 import { ownerView, workerView, changes, hydrate, stale, keptPics, clean, ROOTS } from '../lib/sync.js';
 
 // 비밀번호가 아니라 저장소 주소다. 정보는 저장소의 보안 규칙이 지킨다
-const CONFIG = { apiKey: 'AIzaSyDEo0MbQ4Pkkr6Jd0egiO5ch_Qsr-12pJs', authDomain: 'staff-map-5a1cc.firebaseapp.com', databaseURL: 'https://staff-map-5a1cc-default-rtdb.asia-southeast1.firebasedatabase.app', projectId: 'staff-map-5a1cc', appId: '1:178001870626:web:aed5e030b783ab2fb96f7b' };
+export const CONFIG = { apiKey: 'AIzaSyDEo0MbQ4Pkkr6Jd0egiO5ch_Qsr-12pJs', authDomain: 'staff-map-5a1cc.firebaseapp.com', databaseURL: 'https://staff-map-5a1cc-default-rtdb.asia-southeast1.firebasedatabase.app', projectId: 'staff-map-5a1cc', appId: '1:178001870626:web:aed5e030b783ab2fb96f7b' };
 const $ = id => document.getElementById(id), LOCAL = location.hostname === 'localhost' && ['test', null].includes(new URLSearchParams(location.search).get('live'));
 const h = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 function screen(title, text, ...more) { $('login').hidden = false; $('login').replaceChildren(h('div', {}, h('h2', { textContent: title }), h('p', { textContent: text }), ...more)); }
