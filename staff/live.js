@@ -1,4 +1,5 @@
 // 여러 휴대폰을 잇는 부분. 연습 화면에서는 불러오지 않는다
+import { packTerm } from '../lib/term.js';
 import { glue } from '../lib/reel.js';
 import { initializeApp, getApps } from '../vendor/firebase/firebase-app.js';
 import { getAuth, connectAuthEmulator, GoogleAuthProvider, signInWithPopup, signInWithCredential, signInAnonymously, signOut, onAuthStateChanged } from '../vendor/firebase/firebase-auth.js';
@@ -252,7 +253,7 @@ export async function start(board, { makePlan, center }) {
     listen(`members/${sid}/${me}`, async v => { const s = v?.state ?? null; if (s === state) return; if (state === 'ok' && !s) return location.reload(); /* 행사가 끝나 등록이 지워졌다 */ if (state === 'ok' && s !== 'ok') setTimeout(() => { const w = JSON.parse(store.get(`onj-in-${sid}`) ?? 'null'), over = tree.lobby?.[sid]?.over; if (state !== 'ok' && w && over > w.at) api.eventOver(tree.lobby[sid].name); }, 1200); state = s; if (s === 'ok') { try { await enter(); } catch { state = null; return; } } else { leave(); tree.members = { [sid]: v ? { [me]: v } : {} }; } fresh(); });
     load();
     api.card = own.get('k') ? { key: own.get('k'), post: own.get('p') ?? 'self', name: (own.get('n') ?? '').slice(0, 20) } : null; // 총괄이 미리 등록해 준 사람의 링크
-    api.ask = info => { const q = { name: info.name.trim(), phone: info.phone, post: api.card ? `${api.card.post}~${api.card.key}`.slice(0, 40) : info.post, at: Date.now() }; put(`requests/${sid}/${me}`, q); return send(`requests/${sid}/${me}`, q); };
+    api.ask = info => { const q = { name: info.name.trim(), phone: packTerm(info.phone, info), post: api.card ? `${api.card.post}~${api.card.key}`.slice(0, 40) : info.post, at: Date.now() }; put(`requests/${sid}/${me}`, q); return send(`requests/${sid}/${me}`, q); };
     /** 근무자가 넣은 장소 이름은 바로 모두의 지도에 나온다 */
     api.mark = x => { const p = `marks/${sid}/${x.id}`, v = { w: me, name: x.name, lat: x.lat, lng: x.lng, at: Date.now() }; put(p, v); return send(p, v).catch(e => { put(p, null); fresh(); throw e; }); };
     /** 근무자가 찍은 새 포지션이나 고친 이름을 상황실에 보낸다. 상황실 앱이 받아서 모두의 지도에 넣는다 */
