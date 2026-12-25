@@ -1,4 +1,4 @@
-import { createBoard, placeAsked, phoneText, parseCrew, STATUS, agoText, inviteText, approval, wayTo, solvedText, calledIn } from '../lib/staff.js';
+import { createBoard, placeAsked, phoneText, parseCrew, STATUS, agoText, inviteText, approval, wayTo, solvedText, calledIn, classify } from '../lib/staff.js';
 import { formal, brief, build, album, docx, workDay, clock, isSpecial } from '../lib/journal.js';
 import { fillForm } from '../lib/form.js';
 import { tablesOf, crewRows, telOf } from '../lib/crewfile.js';
@@ -911,7 +911,7 @@ function mediaKeys() {
 addEventListener('pointerdown', () => { if (ptt?.type === 'media' && (!hush || hush.paused)) mediaKeys(); }, true);
 function drawSound(text = '') {
   const who = side(), v = hears() ? 'voice' : 'text', pick = (on, a, b) => { const x = h('button', { type: 'button', className: 'pick', onclick: () => { pref(`hear-${who}`, on); if (on === 'text') stopVoice(); drawSound(); if (on !== 'text') speakOut('이제 음성과 말풍선을 함께 써요.'); render(); } }, h('b', { textContent: a }), h('small', { textContent: b })); x.setAttribute('aria-pressed', v === on); return x; };
-  $('soundBody').replaceChildren(pick('text', '말풍선만', '글로만 떠요. 긴급은 소리도 나요'), pick('voice', '음성 + 말풍선', '말풍선이 뜨고 읽어 주기도 해요. 블루투스 이어폰으로도 들려요'), h('h3', { textContent: '내가 말할 때 보내는 것' }), ...[['text', '글자 + 휴대폰 목소리', '말이 글자로 바뀌어 말풍선에 뜨고, 받는 휴대폰이 읽어 줘요'], ['voice', '내 진짜 목소리', `내 목소리 그대로 들려요(한 번에 25초까지). 휴대폰에서는 말풍선에 내용 대신 “${VOICE_TEXT}”가 떠요. ${who === 'worker' ? '같은 행사장 근무자 모두에게 들려요. ' : ''}“긴급 해제”나 “입차 완료”는 알아듣지 못하니 단추나 온이를 쓰세요`]].map(([k, a, b]) => { const x = h('button', { type: 'button', className: 'pick', disabled: k === 'voice' && !canRecord(), onclick: () => { pref(`send-${who}`, k); drawSound(k === 'voice' ? '이제 내 목소리 그대로 보내요.' : '이제 글자로 바꿔 보내요.'); } }, h('b', { textContent: a }), h('small', { textContent: b })); x.setAttribute('aria-pressed', ((pref(`send-${who}`) ?? 'text') === k)); return x; }), h('h3', { textContent: '버튼을 누를 때만 말하기' }), h('p', { className: 'hint', textContent: '휴대폰 설정에서 블루투스 이어폰이나 무전기 동글(PTT)을 먼저 연결하세요. 평소 대화는 들어가지 않고, 정한 버튼을 누를 때만 말이 올라가고, 근무자가 누르면 같은 행사장 근무자 모두에게 이름과 말이 들려요.' }),
+  $('soundBody').replaceChildren(pick('text', '말풍선만', '글로만 떠요. 긴급은 소리도 나요'), pick('voice', '음성 + 말풍선', '말풍선이 뜨고 읽어 주기도 해요. 블루투스 이어폰으로도 들려요'), h('h3', { textContent: '내가 말할 때 보내는 것' }), ...[['text', '글자 + 휴대폰 목소리', '말이 글자로 바뀌어 말풍선에 뜨고, 받는 휴대폰이 읽어 줘요'], ['voice', '내 진짜 목소리', `내 목소리 그대로 들려요(한 번에 40초까지). 휴대폰에서는 말풍선에 내용 대신 “${VOICE_TEXT}”가 떠요. ${who === 'worker' ? '같은 행사장 근무자 모두에게 들려요. ' : ''}“긴급 해제”나 “입차 완료”는 알아듣지 못하니 단추나 온이를 쓰세요`]].map(([k, a, b]) => { const x = h('button', { type: 'button', className: 'pick', disabled: k === 'voice' && !canRecord(), onclick: () => { pref(`send-${who}`, k); drawSound(k === 'voice' ? '이제 내 목소리 그대로 보내요.' : '이제 글자로 바꿔 보내요.'); } }, h('b', { textContent: a }), h('small', { textContent: b })); x.setAttribute('aria-pressed', ((pref(`send-${who}`) ?? 'text') === k)); return x; }), h('h3', { textContent: '버튼을 누를 때만 말하기' }), h('p', { className: 'hint', textContent: '휴대폰 설정에서 블루투스 이어폰이나 무전기 동글(PTT)을 먼저 연결하세요. 평소 대화는 들어가지 않고, 정한 버튼을 누를 때만 말이 올라가고, 근무자가 누르면 같은 행사장 근무자 모두에게 이름과 말이 들려요.' }),
     h('p', { className: 'now', role: 'status', textContent: text || (learning ? '지금 쓸 버튼을 한 번 눌러 주세요…' : ptt ? `지금 쓰는 버튼: ${keyName(ptt.key)}` : '아직 정한 버튼이 없어요') }), h('button', { type: 'button', className: 'main', textContent: learning ? '그만두기' : '버튼 정하기', onclick: () => { learning = !learning; mediaKeys(); drawSound(); } }), ...(ptt && !learning ? [h('button', { type: 'button', className: 'plain', textContent: '버튼 지우기', onclick: () => { ptt = null; pref('ptt', 'null'); mediaKeys(); drawSound('버튼을 지웠어요'); } })] : []), h('p', { className: 'hint', textContent: '화면이 켜져 있고 이 앱이 앞에 있을 때만 돼요. 동글에 따라 웹에서는 버튼이 안 잡히는 것도 있어요.' }));
 }
 for (const id of ['soundOpen', 'soundTop']) $(id).onclick = () => { learning = false; drawSound(); $('sound').showModal(); }; $('soundShut').onclick = () => { learning = false; mediaKeys(); $('sound').close(); };
@@ -1376,14 +1376,15 @@ function listen(button, live, done, tongue = 'ko-KR') {
 const TALK_MAX = 60000, TALK_REST = 8000, TALK_WAIT = 15000; let pushed = null; const glue = (a, b) => [a, b].map(t => t.trim()).filter(Boolean).join(' ');
 function listenLong(button, live, done) {
   if (rec) return rec.stop(); if (!Rec) return done(null); stopVoice(); const names = wordsHere(), t0 = Date.now(), android = /Android/i.test(navigator.userAgent); let kept = '', now1 = '', loose = '', heard = t0, said = false, over = false, end = false, denied = false, cur = null, quick = 0, tick = null;
+  /* 긴급한 말은 기다리지 않고 바로 보낸다 */ const hotNow = () => classify(glue(kept, now1 || loose)).urgent;
   const box = rec = { dropped: false, stop() { end = true; if (cur) try { cur.stop(); } catch { finish(); } else finish(); setTimeout(finish, 2500); }, abort() { box.dropped = true; end = true; try { cur?.abort(); } catch { /* 이미 꺼졌다 */ } finish(); } };
   const finish = () => { if (over) return; over = true; clearInterval(tick); if (rec === box) rec = null; button.classList.remove('on'); if (box.dropped) return; const text = glue(kept, now1 || loose); if (denied) return done(null); if (!text) return done(''); const ok = fix(text, names); if (ok.changed.length) fixedNote(ok.changed); done(ok.text); };
   const start = () => { if (over) return; const r = cur = new Rec(), t1 = Date.now(); now1 = loose = ''; r.lang = 'ko-KR'; r.interimResults = true; r.maxAlternatives = 5; r.continuous = !android; /* 안드로이드는 이어 듣기에서 같은 말을 두 번 돌려준다 */
-    r.onresult = e => { if (cur !== r || over) return; heard = Date.now(); said = true; const all = [...e.results].filter(x => x[0]?.transcript); now1 = all.filter(x => x.isFinal).map(x => best([...x], names)).join(' '); loose = all.map(x => x[0].transcript).join(' '); live(glue(kept, loose)); };
+    r.onresult = e => { if (cur !== r || over || ![...e.results].some(x => x[0]?.transcript?.trim())) return; heard = Date.now(); said = true; const all = [...e.results].filter(x => x[0]?.transcript); now1 = all.filter(x => x.isFinal).map(x => best([...x], names)).join(' '); loose = all.map(x => x[0].transcript).join(' '); live(glue(kept, loose)); };
     r.onerror = e => { if (['not-allowed', 'service-not-allowed', 'audio-capture'].includes(e.error)) denied = end = true; if (e.error === 'network') quick += 2; };
     r.onend = () => { if (cur !== r || over) return; const got = now1 && now1.length >= loose.length * .6 ? now1 : loose || now1; kept = glue(kept, got); now1 = loose = ''; cur = null; quick = Date.now() - t1 < 400 && !got ? quick + 1 : 0; if (end || quick > 5) return finish(); setTimeout(start, 80); };
     try { r.start(); } catch { quick++; cur = null; if (quick > 3) finish(); else setTimeout(start, 250); } };
-  tick = setInterval(() => { const t = Date.now(); if (t - t0 > TALK_MAX) return box.stop(); if (!pushed && t - heard > (said ? TALK_REST : TALK_WAIT)) box.stop(); }, 250); button.classList.add('on'); start();
+  tick = setInterval(() => { const t = Date.now(); if (t - t0 > TALK_MAX) return box.stop(); if (!pushed && t - heard > (said ? hotNow() ? 1200 : TALK_REST : TALK_WAIT)) box.stop(); }, 250); button.classList.add('on'); start();
 }
 /** 무전기처럼: 누르고 있는 동안 말하고, 떼면 바로 보낸다. 짧게 누르면 [보내기]를 누를 때까지 듣는다 */
 { let wait = null, eat = 0; const TALKS = '#mic, #talkCard .mic, #mateCard > .main, #toAll, .speak button[type=button]';
@@ -1394,7 +1395,7 @@ function listenLong(button, live, done) {
 function speakIn(button, live, done) {
   if (!realVoice()) return listenLong(button, live, done); if (rec) return rec.stop(); stopVoice(); let r = null, off = false; button.classList.add('on'); live('');
   const box = rec = { dropped: false, stop() { r ? r.stop() : off = true; }, abort() { box.dropped = true; r ? r.drop() : off = true; } }, over = () => { if (rec === box) rec = null; button.classList.remove('on'); };
-  recordVoice({ held: () => !!pushed }).then(async x => { r = x; if (off) x.drop(); const c = await x.done; over(); if (box.dropped) return; if (!c) return done(''); if (c.big) { (side() === 'worker' ? told : duoDone)('목소리가 너무 길어요. 25초 안으로 말해 주세요. [글자 + 휴대폰 목소리]로 보내면 1분까지 돼요.'); return done(''); } done(VOICE_TEXT, c.url); }).catch(e => { console.warn(e?.name ?? e); over(); if (!box.dropped) done(null); });
+  recordVoice({ held: () => !!pushed }).then(async x => { r = x; if (off) x.drop(); const c = await x.done; over(); if (box.dropped) return; if (!c) return done(''); if (c.big) { (side() === 'worker' ? told : duoDone)('목소리가 너무 길어요. 40초 안으로 말해 주세요. [글자 + 휴대폰 목소리]로 보내면 1분까지 돼요.'); return done(''); } done(VOICE_TEXT, c.url); }).catch(e => { console.warn(e?.name ?? e); over(); if (!box.dropped) done(null); });
 }
 /** 내 이름이나 큰 단추를 누르고 말하면 내 머리 위에 말풍선이 뜬다 */
 function micMe(e, radio = false) { if ([...(cast?.peers.values() ?? [])].some(p => p?.on)) return told('지금 목소리가 상황실에 바로 들려요. 그냥 말하세요');
@@ -1483,7 +1484,7 @@ function openDuo(kind) {
   (kind === 'all' ? speakIn : listenLong)(p, text => { if (duo === kind) box.value = text; }, (text, clip) => { if (duo !== kind || f.hidden) return; if (text?.trim()) return sayDuo(text, clip); p.textContent = `${head} · ${text === null ? '마이크를 쓸 수 없어요. 글로 적어 주세요' : '잘 못 들었어요. 글로 적어 주세요'}`; box.focus(); });
 }
 $('toAll').onclick = () => openDuo('all'); $('toLog').onclick = () => openDuo('log'); $('duoForm').querySelector('button').onclick = closeDuo;
-$('duoForm').onsubmit = e => { e.preventDefault(); sayDuo($('duoForm').querySelector('input').value); };
+$('duoForm').onsubmit = e => { e.preventDefault(); /* 듣는 중에 [보내기]를 누르면 끝말까지 받아서 보낸다 */ if (rec && document.activeElement !== $('duoForm').querySelector('input')) return rec.stop(); sayDuo($('duoForm').querySelector('input').value); };
 
 // ---- 업무 일지 ----
 const drafts = new Map(), AUTO = { jOrders: 'orders', jWork: 'work', jSpecial: 'special', jTalk: 'talk' }, HAND = ['jTitle', 'jAuthor', 'jDay', 'jNight'];
