@@ -163,6 +163,7 @@
     <form id="type"><input id="typed" maxlength="600" placeholder="글로 적어도 돼요" aria-label="메시지 적기"><button>보내기</button></form>
     <label id="goBox">가는 길 찾기 <select id="dest"></select></label>
     <div class="pair"><button id="spotOpen">내 포지션 등록·옮기기</button><button id="nameOpen">장소 이름 넣기</button></div>
+    <form id="myName" autocomplete="off"><label for="myNameIn">지도에 보일 내 이름</label><div class="nameRow"><input id="myNameIn" maxlength="20"><button class="reg">바꾸기</button></div></form>
     <div id="ownBox" hidden></div>
     <form id="mySpot" hidden autocomplete="off"><button type="button" class="shut" id="mShut">✕ 닫기</button><label id="mPickBox">있는 포지션으로 옮기기 <select id="mPick"></select></label><label for="mName"><span id="mLabel"></span></label><div class="nameRow"><input id="mName" maxlength="20"><button class="reg">등록</button></div><p class="hint">등록을 누르면 지금 서 있는 곳에 들어가요.</p><div class="acts"><button type="button" id="mSay">말로 넣기</button><button type="button" id="mTap">지도에서 고르기</button></div><p class="err" id="mError" role="alert"></p></form>
     <button id="fix">내 자리가 틀리면 지도에서 바로잡기</button>
