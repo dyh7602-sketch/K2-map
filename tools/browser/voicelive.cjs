@@ -9,7 +9,7 @@ const say=(p,t)=>p.evaluate(t=>{document.querySelector('#typed').value=t;documen
 
 const heard=(p,n)=>p.waitForFunction(n=>heard.length>=n,n,{timeout:T}).then(()=>true,()=>false),count=p=>p.evaluate(()=>heard.length);
 for(const p of [O,A])await p.evaluate(()=>{localStorage.setItem('onj-send-owner','voice');localStorage.setItem('onj-send-worker','voice')});
-await O.click('#toAll');await O.waitForTimeout(7000);await O.click('#duoForm div :last-child');
+await O.click('#toAll');await O.click('#duoSay');await O.waitForTimeout(7000);await O.click('#duoForm div :last-child');
 ok('모두에게 진짜 목소리',await O.evaluate(()=>1)&&await (async()=>{await O.waitForTimeout(12000);return await heard(A,1)&&await heard(C,1)})(),await A.evaluate(()=>JSON.stringify([heard,spoken.slice(-3)])));ok('말풍선 표시',await has(A,'#callCard','목소리로 말했어요'));
 await A.click('#callCard button');const a0=await count(A),c0=await count(C);
 await O.evaluate(()=>localStorage.removeItem('onj-dual'));await O.evaluate(()=>[...document.querySelectorAll('#towerMap .w')].find(e=>/가람/.test(e.querySelector('.tag').textContent)).click());await O.waitForTimeout(3500);await O.evaluate(()=>document.querySelector('#talkCard .mic').click());await O.waitForTimeout(3000);console.log('DBG',await O.evaluate(()=>JSON.stringify([document.querySelector('#talkCard').innerText,document.querySelector('#duo,#duoDone')?.innerText,localStorage.getItem('onj-dual'),[...document.querySelectorAll('[role=status]')].filter(e=>e.offsetParent).map(e=>e.textContent)])),await A.evaluate(()=>JSON.stringify([document.querySelector('#callCard').innerText,heard.length])),a0);ok('한 사람에게만',await heard(A,a0+1));await C.waitForTimeout(1500);ok('다른 사람에게는 안 감',await count(C)===c0);
