@@ -36,7 +36,7 @@
   <form id="pinCard" hidden autocomplete="off"><b>이 자리에 포지션 넣기</b><div id="pinNames"></div><label for="pinName">포지션 이름</label><input id="pinName" maxlength="20" placeholder="예: 5홀 안내"><label for="pinWho">여기서 일할 근무자 (없어도 돼요)</label><div class="nameRow"><input id="pinWho" maxlength="20" placeholder="이름"><input id="pinPhone" type="tel" inputmode="tel" maxlength="16" placeholder="전화번호" aria-label="근무자 전화번호"></div><p class="err" id="pinErr" role="status"></p><div class="pair"><button class="main">등록하기</button><button type="button" class="plain" id="pinNo">취소</button></div></form>
   <div id="postCard" hidden></div>
   <div id="talkCard" role="dialog" aria-label="한 사람에게 말하기" hidden></div>
-  <div id="layCard" role="dialog" aria-label="도면 맞추기" hidden></div><button type="button" id="strayBar" hidden></button><button type="button" id="sideTog" aria-expanded="true">채팅창 숨기기</button>
+  <div id="layCard" role="dialog" aria-label="도면 맞추기" hidden></div><button type="button" id="strayBar" hidden></button><button type="button" id="regText" hidden></button><button type="button" id="sideTog" aria-expanded="true">채팅창 숨기기</button>
   <div id="invited" hidden></div>
   <div id="floorBar" role="group" aria-label="층 고르기" hidden></div>
   <div id="stack" hidden aria-label="층별 3D"><canvas></canvas><p>손가락으로 밀면 돌아가요. 이름을 누르면 그 사람을 봐요. 선은 지나온 길이에요.</p></div>
@@ -107,7 +107,7 @@
       <p class="hint" id="addDemo">연습 화면이라 이 화면에만 남고 어디에도 저장되지 않아요. 진짜 이름과 번호는 넣지 마세요.</p>
     </form>
     </div>
-    <section id="liveChat" aria-label="실시간 대화"><div class="chatHead"><b>실시간 채팅창</b><button type="button" id="chatDown" hidden>새 말 보기 ↓</button></div><div id="chatFlow" role="log" aria-live="off"></div></section>
+    <section id="liveChat" aria-label="실시간 대화"><div class="chatHead"><b>실시간 채팅창</b><button type="button" id="chatDown" hidden>새 말 보기 ↓</button></div><div class="chatBody"><div id="chatFlow" role="log" aria-live="off"></div><div id="chatTo" role="group" aria-label="받을 사람 고르기"></div></div><canvas id="chatWave" width="640" height="88" role="img" aria-label="내 목소리 크기" hidden></canvas><p id="chatMsg" role="status" hidden></p><form id="chatForm" autocomplete="off"><button type="button" id="chatPlus" aria-label="사진이나 파일 올리기">＋</button><input type="file" id="chatFile" multiple hidden aria-label="올릴 사진이나 파일"><input id="chatText" maxlength="300" placeholder="모든 근무자에게 할 말" aria-label="모든 근무자에게 할 말"><button type="button" id="chatMic">말하기</button><button id="chatSend">보내기</button></form></section>
   </aside>
 </section>
 <section id="worker" aria-label="근무자 휴대폰">
