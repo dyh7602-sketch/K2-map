@@ -164,6 +164,8 @@ export async function start(board, { makePlan, center }) {
     api.look = () => { const t = Date.now(); for (const [k, e] of eyes) if (e.off && t - e.at > 30000) eyes.delete(k); for (const id of open.keys()) if (org && api.first(id)) { if (Object.keys(coList[id] ?? {}).length) eye(id, `chiefPos/${id}`, id); } else for (const c of api.coOf(id)) if (!c.me) eye(`${id}/${c.uid}`, `chiefPos/${id}/${c.uid}`, id, c.uid); };
     api.chiefs = () => { const out = new Map(), t = Date.now(); for (const [id, l] of Object.entries(spots)) for (const [uid, x] of Object.entries(l ?? {})) { const i = api.coOf(id).findIndex(c => c.uid === uid), p = x?.pos; if (uid === user.uid || i < 0 || !(p?.at > t - 3e5) || p.lat == null) continue; if (!(out.get(uid)?.at > p.at)) out.set(uid, { uid, no: i + 2, name: api.coOf(id)[i].name, lat: p.lat, lng: p.lng, at: p.at }); } return [...out.values()]; };
     api.shown = uid => Object.values(spots).some(l => l?.[uid]?.show === true);
+    /** 내가 다른 총괄들 지도에 보일지. 숨겨도 1번 총괄(관리자)에게는 보인다 */
+    api.myShown = false; if (api.isCo()) listen(`chiefPos/${coIds[0]}/${user.uid}/show`, v => { api.myShown = v === true; if (api.ready) api.onchange(); }, () => {}); api.showSelf = async on => { await Promise.all(coIds.map(id => set(ref(db, `chiefPos/${id}/${user.uid}/show`), on))); api.myShown = on; };
     api.setShown = async (uid, on) => { const ids = [...open.keys()].filter(id => api.first(id) && coList[id]?.[uid]); await Promise.all(ids.map(id => set(ref(db, `chiefPos/${id}/${uid}/show`), on))); };
     /** 내 행사장 이름을 찾기 칸에 올려 둔다. 비밀번호로 잠근 회사의 행사장은 링크의 열쇠가 있어야 해서 올리지 않는다 */
     let named = {}, naming = false; try { named = JSON.parse(store.get('onj-names') ?? '{}'); } catch { named = {}; }
