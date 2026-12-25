@@ -10,3 +10,4 @@ test('안 되는 까닭을 나눈다', async () => { const bad = (status, body) 
 test('열쇠 모양', () => { assert.ok(isKey('A'.repeat(39))); assert.ok(!isKey('안녕')); });
 
 test('자리 이름은 소리가 비슷할 때만 바꾼다', () => { const P = ['정문', '후문', '의무실', '주차장 A']; for (const [a, b] of [['정눈으로 모여요', '정문으로 모여요'], ['의무씰에 가요', '의무실에 가요'], ['주자장 A로 가요', '주차장 A로 가요'], ['물근 정문에 있어요', '물건 정문에 있어요']]) assert.ok(placesOk(a, b, P), a); for (const [a, b] of [['압문에 물건 있어요', '정문에 물건 있어요'], ['정문으로 모여요', '후문으로 모여요'], ['정문에 가요', '그 문에 가요']]) assert.ok(!placesOk(a, b, P), a); });
+test('날씨는 AI가 짐작하지 않는다', async () => { const via = { via: async () => '{"pick":0,"answer":"쌀쌀해요"}' }; assert.equal((await grasp(via, '밖에 나가려는데 옷 두껍게 입어야 할까')).say, '날씨 어때'); assert.equal((await grasp(via, '무지개는 왜 생겨')).answer, '쌀쌀해요'); });
