@@ -1,0 +1,6 @@
+// 가는 방향 불빛
+import test from 'node:test'; import assert from 'node:assert/strict'; import { bearing, course, myWay } from '../lib/beam.js';
+const walk = (dy, dx, n = 6) => Array.from({ length: n }, (_, i) => ({ lat: 37 + i * dy, lng: 127 + i * dx, at: i * 4000 })), near = (a, b) => Math.abs(((a - b + 540) % 360) - 180) < 2;
+test('북·동·남·서', () => { const o = { lat: 37, lng: 127 }; for (const [y, x, w] of [[1, 0, 0], [0, 1, 90], [-1, 0, 180], [0, -1, 270]]) assert.ok(near(bearing(o, { lat: 37 + y * 1e-4, lng: 127 + x * 1e-4 }), w)); });
+test('걷는 방향, 서 있으면 없음', () => { assert.ok(near(course(walk(5e-5, 0), 21000), 0)); assert.ok(near(course(walk(0, 7e-5), 21000), 90)); assert.equal(course(walk(5e-5, 0), 60000), null); assert.equal(course([], 0), null); assert.equal(course(walk(1e-6, 0), 21000), null); });
+test('달리면 GPS, 안내 중 서 있으면 휴대폰 방향', () => { const t = walk(5e-5, 0); assert.equal(myWay({ gps: 123, speed: 12, trail: t }, 21000), 123); assert.equal(myWay({ gps: null, speed: 0, trail: [], compass: 200, guiding: true }, 0), 200); assert.equal(myWay({ gps: null, speed: 0, trail: [], compass: 200, guiding: false }, 0), null); assert.ok(near(myWay({ gps: NaN, speed: null, trail: t }, 21000), 0)); });
