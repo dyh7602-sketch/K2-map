@@ -210,7 +210,7 @@
   <form id="codeForm" autocomplete="off"><label>회사 이름 <input id="oName" maxlength="40" placeholder="예: 가나 경비"></label><label>사업자등록번호 (비워 두면 총괄이 직접 적어요) <input id="oBiz" inputmode="numeric" maxlength="12" placeholder="000-00-00000"></label><label>총괄 이름 <input id="oWho" maxlength="20"></label><label>총괄 전화번호 <input id="oPhone" type="tel" inputmode="tel" maxlength="16" placeholder="010-0000-0000"></label><button class="main">등록하고 코드 만들기</button></form>
 </div></section>
 <section id="journal" aria-label="업무 일지"><form id="jForm" autocomplete="off">
-  <h2>업무 일지</h2>
+  <div id="jTop"><h2>업무 일지</h2><button type="button" id="jExit">✕ 나가기</button></div>
   <div id="brief"><b>지금까지 정리한 보고</b><p id="bHead"></p><ul id="bTodo"></ul><ul id="bDone"></ul><div class="pair"><button type="button" id="bRead">보고 읽어 주기</button><button type="button" id="jReadAll">일지 읽어 주기</button></div></div>
   <div id="jPlacesBox"><h3 id="jDayName"></h3><p class="hint">행사장마다 오간 내용으로 일지가 저절로 작성되고 저장돼요. 상황실 앱이 켜져 있어야 해요.</p><div id="jPlaces"></div></div>
   <div id="jSavedBox"><h3>지난 업무 일지</h3><button type="button" id="jYesterday" class="plain"></button><p class="empty" hidden>아직 지난 일지가 없어요. 아래에서 [일지 저장하기]를 누르면 날짜별로 여기에 모여요.</p><div id="jUnsaved"></div><select id="jMonth" aria-label="달 고르기"></select><div id="jSaved"></div></div>
