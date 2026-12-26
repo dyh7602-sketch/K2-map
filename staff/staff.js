@@ -335,8 +335,8 @@ function gatherAll() {
 }
 /** 차처럼 빠를 때(시속 20km 넘게)만 지도가 따라가고, 그동안은 북쪽을 위로 묶는다. 한 번 따라가기 시작하면 길이 막혀 느려져도 30초는 이어 간다. 걷는 빠르기가 30초 이어지면 다시 손으로 */
 const rides = { t: { on: false, at: 0 }, m: { on: false, at: 0 } }; function riding(k, v) {
-  const r = rides[k], t = Date.now(), map = (k === 't' ? T : M).map, set = on => { r.on = on; r.from = t; }, sure = r.on && t - r.from > 8000; /* 잠깐 빠르게 잡힌 것은 차가 아니다 */ if (sure && !handling() && Math.abs(map.getBearing?.() ?? 0) > .5) map.jumpTo({ bearing: 0 }, { mine: true });
-  if (v >= 5.5) { r.at = t; if (!r.on) set(true); } else if (r.on && v >= 2.2) r.at = Math.max(r.at, t - 15000); else if (r.on && t - r.at > 30000) set(false); /* 달리는 동안은 북쪽 위로 잠근다: 손가락이 스쳐도, 유턴해도 지도가 돌지 않는다. 내리면 다시 손으로 돌릴 수 있다 */ if (!!r.lock !== sure) { r.lock = sure; for (const [h1, off, back] of [[map.touchZoomRotate, 'disableRotation', 'enableRotation'], [map.dragRotate, 'disable', 'enable']]) h1?.[sure ? off : back]?.(); } return r.on;
+  const r = rides[k], t = Date.now(), set = on => { r.on = on; r.from = t; };
+  if (v >= 5.5) { r.at = t; if (!r.on) set(true); } else if (r.on && v >= 2.2) r.at = Math.max(r.at, t - 15000); else if (r.on && t - r.at > 30000) set(false); /* 내비게이션처럼: 차로 달리면 지도가 돌아서 가는 쪽이 늘 화면 위. 손으로 돌리면 4초 뒤 다시 맞춘다. 내리면 천천히 북쪽 위로 */ { const f = k === 't' ? chaseT : chaseM; if (f && f.up !== r.on) { f.up = r.on; f.north = !r.on; } } return r.on;
 }
 /** 빠르기를 안 알려 주는 기기: 마지막 두 자리로 셈한다 */ const paceNow = l => { const b = l?.at(-1), a = l?.at(-2); if (!a || Date.now() - b.at > 9000 || b.at - a.at < 300 || b.at - a.at > 12000) return 0; const d = distance(a, b), v = d / ((b.at - a.at) / 1000); return d < Math.max(8, Math.min(40, b.accuracy ?? 0)) ? speedOf(l, Date.now()) ?? 0 : v; };
 /** 지붕 아래: 도면이 있는 전시장이나 도면을 포갠 행사장 안 */
