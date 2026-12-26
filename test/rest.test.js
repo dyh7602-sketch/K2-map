@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { resting } from '../lib/rest.js';
+import { distance } from '../lib/geo.js';
+const O = { lat: 37.29, lng: 127.383 }, at = (x, y) => ({ lat: O.lat + y / 111195, lng: O.lng + x / (111195 * Math.cos(O.lat * Math.PI / 180)) });
+const rnd = seed => () => (seed = seed * 16807 % 2147483647) / 2147483647, bell = r => Math.sqrt(-2 * Math.log(r() || .001)) * Math.cos(2 * Math.PI * r());
+const moved = (list, go) => { const k = resting(); let was = null, n = 0, end = null; list.forEach((p, i) => { end = k.take(p, i * 5000, go); if (was && distance(was, end) > .5) n++; was = end; }); return { n, end }; };
+test('서 있는 사람은 흔들려도 거의 안 움직인다', () => { let all = 0, raw = 0; for (let s = 1; s <= 20; s++) { const r = rnd(s * 991), l = Array.from({ length: 120 }, () => at(bell(r) * 6, bell(r) * 6)); all += moved(l).n; raw += 119; } assert.ok(all / raw < .06, `${all}/${raw}`); });
+test('몇 미터 흔들림이면 아예 안 움직인다', () => { const r = rnd(77), l = Array.from({ length: 200 }, () => at(bell(r) * 3, bell(r) * 3)); assert.equal(moved(l).n, 0); });
+test('걸으면 25m 안에 따라붙고 끝자리가 맞다', () => { for (let s = 1; s <= 10; s++) { const r = rnd(s * 313), k = resting(); let worst = 0; for (let i = 0; i < 60; i++) { const x = Math.min(200, Math.max(0, i - 5) * 6), p = at(x + bell(r) * 2, bell(r) * 2), o = k.take(p, i * 5000); worst = Math.max(worst, distance(o, at(x, 0))); if (i === 59) assert.ok(distance(o, at(200, 0)) < 12, `끝 ${distance(o, at(200, 0))}`); } assert.ok(worst < 32, `늦음 ${worst}`); } });
+test('차로 달리면 바로 따라간다', () => { const k = resting(); k.take(at(0, 0), 0); for (let i = 1; i < 6; i++) { const o = k.take(at(i * 60, 0), i * 5000); if (i > 1) assert.ok(distance(o, at(i * 60, 0)) < 1); } });
+test('이동 지시를 받은 사람은 거르지 않는다', () => { const k = resting(); k.take(at(0, 0), 0); assert.ok(distance(k.take(at(6, 0), 5000, true), at(6, 0)) < .01); });
+test('같은 소식을 여러 번 읽어도 한 번으로 친다', () => { const k = resting(); k.take(at(0, 0), 0); for (let i = 0; i < 9; i++) k.take(at(15, 0), 5000); assert.ok(distance(k.take(at(15, 0), 5000), at(0, 0)) < .01); });
+test('걸음이 없으면 바로 세우고, 걸으면 신호 그대로', () => { const k = resting(); k.take(at(0, 0), 0, true); assert.ok(distance(k.take(at(30, 0), 5000, true), at(30, 0)) < .01); for (let i = 2; i < 9; i++) assert.ok(distance(k.take(at(30 + (i % 3) * 4, i % 2 * 5), i * 5000, false, true), at(30, 0)) < .01); assert.ok(distance(k.take(at(40, 0), 50000, true), at(40, 0)) < .01); });
