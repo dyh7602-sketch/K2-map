@@ -327,7 +327,7 @@ function gatherAll() {
 }
 /** 차처럼 빠를 때(시속 20km 넘게)만 지도가 따라가고, 그동안은 북쪽을 위로 묶는다. 한 번 따라가기 시작하면 길이 막혀 느려져도 30초는 이어 간다. 걷는 빠르기가 30초 이어지면 다시 손으로 */
 const rides = { t: { on: false, at: 0 }, m: { on: false, at: 0 } }; function riding(k, v) {
-  const r = rides[k], t = Date.now(), map = (k === 't' ? T : M).map, set = on => { r.on = on; const f = on ? 'disable' : 'enable'; map.touchZoomRotate?.[on ? 'disableRotation' : 'enableRotation'](); map.dragRotate?.[f](); map.touchPitch?.[f](); if (on && map.getBearing?.()) map.jumpTo({ bearing: 0 }, { mine: true }); };
+  const r = rides[k], t = Date.now(), map = (k === 't' ? T : M).map, set = on => { r.on = on; /* 손으로 돌리는 것은 언제나 된다 */ if (on && !handling() && map.getBearing?.()) map.jumpTo({ bearing: 0 }, { mine: true }); };
   if (v >= 5.5) { r.at = t; if (!r.on) set(true); } else if (r.on && v >= 2.2) r.at = Math.max(r.at, t - 15000); else if (r.on && t - r.at > 30000) set(false); return r.on;
 }
 /** 빠르기를 안 알려 주는 기기: 마지막 두 자리로 셈한다 */ const paceNow = l => { const b = l?.at(-1), a = l?.at(-2); if (!a || Date.now() - b.at > 9000 || b.at - a.at < 300 || b.at - a.at > 12000) return 0; const d = distance(a, b), v = d / ((b.at - a.at) / 1000); return d < Math.max(8, Math.min(40, b.accuracy ?? 0)) ? speedOf(l, Date.now()) ?? 0 : v; };
