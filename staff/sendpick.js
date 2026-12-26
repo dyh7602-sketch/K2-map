@@ -15,6 +15,6 @@ export function sendPicker(h) {
       tell(`나오는 목록에서 ${app}을 누르세요`.replace('문자을', '문자를')); if (phone() && await share(app)) return; tell(await copy(o.text) ? `글을 복사했어요. ${app} 창에 붙여 넣으세요(Ctrl+V).` : '복사하지 못했어요. 글을 길게 눌러 복사해 주세요.');
     };
     const b = (cls, t, f) => h('button', { type: 'button', className: cls, textContent: t, onclick: f });
-    box.replaceChildren(h('div', { className: 'preHead' }, h('b', { textContent: '어디로 보낼까요?' }), b('', '✕', shut)), h('p', { className: 'what', textContent: o.file ? o.title : o.text.slice(0, 160) + (o.text.length > 160 ? '…' : '') }), ...(o.log ? [b('toJournal', '업무 일지', () => { shut(); o.log(); })] : []), b('toKakao', '카카오톡', () => go('kakao')), b('toSms', '문자', () => go('sms')), b('toMail', '메일', () => go('mail')), msg); if (!box.open) box.showModal();
+    box.replaceChildren(h('div', { className: 'preHead' }, h('b', { textContent: '어디로 보낼까요?' }), b('', '✕', shut)), h('p', { className: 'what', textContent: o.file ? o.title : o.text.slice(0, 160) + (o.text.length > 160 ? '…' : '') }), ...(o.log ? [b('toJournal', '업무 일지', () => { shut(); o.log(); })] : []), b('toKakao', '카카오톡', () => go('kakao')), b('toSms', '문자', () => go('sms')), b('toMail', '메일', () => go('mail')), msg); if (!box.open) box.showModal(); /* 앱을 이미 골랐다 */ if (o.now) go(o.now);
   };
 }
