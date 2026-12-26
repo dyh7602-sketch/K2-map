@@ -1,16 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="onjigi.ptt" android:versionCode="1" android:versionName="0.1">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="onjigi.ptt" android:versionCode="2" android:versionName="0.2">
   <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34"/>
-  <!-- 인터넷 권한이 없다: 이 시험 앱은 아무것도 밖으로 보내지 못한다 -->
+  <!-- 인터넷 권한: 같은 휴대폰 안(127.0.0.1)의 ON-지기에 '눌렀다'는 신호를 줄 때만 쓴다. 마이크 권한은 없다 -->
+  <uses-permission android:name="android.permission.INTERNET"/>
   <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30"/>
   <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
   <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"/>
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
   <uses-feature android:name="android.hardware.bluetooth" android:required="false"/>
-  <application android:label="ON-지기 버튼 시험" android:icon="@drawable/icon" android:allowBackup="false" android:theme="@style/App">
+  <queries><package android:name="com.android.chrome"/></queries>
+  <application android:label="ON-지기 PTT" android:icon="@drawable/icon" android:allowBackup="false" android:theme="@style/App">
     <activity android:name=".Main" android:exported="true" android:launchMode="singleTask" android:screenOrientation="portrait" android:configChanges="orientation|screenSize|keyboard|keyboardHidden|navigation">
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
-      <!-- 이어폰 버튼이 '음성 비서 부르기'로 오는 기기 -->
-      <intent-filter><action android:name="android.intent.action.VOICE_COMMAND"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
     </activity>
+    <service android:name=".Ptt" android:exported="false" android:foregroundServiceType="connectedDevice"/>
   </application>
 </manifest>
