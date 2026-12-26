@@ -8,7 +8,7 @@ await O.click('[data-tab=gate]');await O.fill('#asks .speak textarea','다 승�
 const say=(p,t)=>p.evaluate(t=>{document.querySelector('#typed').value=t;document.querySelector('#type').requestSubmit()},t),gone=p=>p.waitForFunction(()=>document.querySelector('#sosCard').hidden,null,{timeout:T}).then(()=>true,()=>false),calm=()=>O.waitForFunction(()=>document.querySelector('#urgent').hidden,null,{timeout:T}).then(()=>true,()=>false);
 
 const heard=(p,n)=>p.waitForFunction(n=>heard.length>=n,n,{timeout:T}).then(()=>true,()=>false),count=p=>p.evaluate(()=>heard.length);
-for(const p of [O,A])await p.evaluate(()=>{localStorage.setItem('onj-send-owner','voice');localStorage.setItem('onj-send-worker','voice')});
+for(const p of [O,A])await p.evaluate(()=>{localStorage.setItem('onj-send-owner','voice');localStorage.setItem('onj-send-worker','voice');localStorage.setItem('onj-air','no')});
 await O.click('#pttAll');await O.waitForTimeout(7000);await O.click('#duoForm div :last-child');
 ok('모두에게 진짜 목소리',await O.evaluate(()=>1)&&await (async()=>{await O.waitForTimeout(12000);return await heard(A,1)&&await heard(C,1)})(),await A.evaluate(()=>JSON.stringify([heard,spoken.slice(-3)])));ok('말풍선 표시',await has(A,'#callCard','목소리로 말했어요'));
 await A.click('#callCard button');const a0=await count(A),c0=await count(C);

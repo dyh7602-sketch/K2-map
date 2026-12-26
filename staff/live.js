@@ -41,6 +41,8 @@ export async function start(board, { makePlan, center }) {
   const send = async (path, v) => set(ref(db, path), await seal.lock(path, v)), sendAll = async map => update(ref(db), await seal.lockAll(map)), read = async path => seal.open(path, (await get(ref(db, path))).val());
   const put = (path, v) => { const k = path.split('/'), last = k.pop(); let t = tree; for (const x of k) t = t[x] ??= {}; if (v === null) delete t[last]; else t[last] = v; };
   /** 계속 듣는다. 처음 값을 받으면 끝나는 약속을 돌려준다 */
+  /** 실시간 무전 한 칸을 듣는다. 잠근 조각을 푸는 동안 다음 것이 와도 버리지 않고 차례대로 넘긴다 */
+  const hearAir = (path, fn, onStop) => { let line = Promise.resolve(); const off = onValue(ref(db, path), s => { const v = s.val(); line = line.then(() => v === null ? null : seal.open(path, v)).then(fn).catch(() => {}); }, e => onStop?.(e)); return { stop: off }; };
   const listen = (path, fn, onStop) => { let stop; const first = new Promise((ok, no) => { let turn = 0; stop = onValue(ref(db, path), s => { const raw = s.val(), now = seal.quick(raw), mine = ++turn; if (now) { fn(now[0]); return ok(); } seal.open(path, raw).then(v => { if (mine === turn) fn(v); ok(); }); }, e => { onStop?.(e); no(e); }); }); first.catch(() => {}); return { first, stop: () => stop() }; };
   const api = { role, sid, uid: null, ready: false, offline: false, trouble: '', onchange: () => {}, lastPos: -Infinity, hold: 0 };
   let dirty = false; const fresh = () => { if (!api.ready || dirty || api.hold) return; dirty = true; queueMicrotask(() => { dirty = false; load(); api.onchange(); }); };
@@ -129,7 +131,8 @@ export async function start(board, { makePlan, center }) {
     const closeOld = async id => { const x = await val(`lobby/${id}`); if (!x || x.e) return; for (const root of ROOTS.filter(r => r !== 'pics')) { const v = await val(`${root}/${id}`); const list = units(root, id, v); if (list.length) await sendAll(Object.fromEntries(list)); } for (const m of Object.keys(await val(`log/${id}`) ?? {})) { const p = await val(`pics/${id}/${m}`).catch(() => null); if (p && !p.e) await send(`pics/${id}/${m}`, p); } };
     // 실시간 영상: 상황실은 켜져 있는 영상을 보기만 한다. 규칙이 예전 것이면 이 기능만 빠진다
     const castOf = {}, castStop = new Map(); api.casts = () => liveCasts(castOf); api.oncast = () => {};
-    const memoStop = new Map(), goStop = new Map(), watchCast = id => { if (castStop.has(id)) return; const l = listen(`cast/${id}`, v => { castOf[id] = v; api.oncast(); }, () => { castStop.delete(id); delete castOf[id]; }); castStop.set(id, l); };
+    /** 실시간 무전을 그 행사장 모두에게. 칸 하나를 덮어쓴다. null이면 비운다 */ api.airOut = async (id, p) => { const at = `files/${id}/air`; await set(ref(db, at), await seal.lock(at, { at: Date.now(), all: true, data: JSON.stringify(p ?? { air: 1, k: '-', n: 0, z: 1 }) })); };
+    const memoStop = new Map(), goStop = new Map(), airs = new Map(), airSeen = (id, v) => { for (const [who, c] of Object.entries(v ?? {})) { const k = `cast/${id}/${who}/ans/air`; if (!c?.ans?.air || airs.has(k)) continue; airs.set(k, hearAir(k, x => { if (x === null) { airs.get(k)?.stop(); airs.delete(k); } else api.onair?.(id, who, x); }, () => airs.delete(k))); } }, watchCast = id => { if (castStop.has(id)) return; /* 근무자가 들을 칸을 미리 만들어 둔다 */ get(ref(db, `files/${id}/air`)).then(q => { if (!q.exists()) return api.airOut(id, null); }).catch(e => console.warn('air', e?.code ?? e)); const l = listen(`cast/${id}`, v => { castOf[id] = v; airSeen(id, v); api.oncast(); }, () => { castStop.delete(id); delete castOf[id]; }); castStop.set(id, l); };
     /** 근무자가 보낸 목소리. 1분 반 뒤에 저장소에서 지워지고, 이 휴대폰은 최근 것만 기억한다 */
     /** 근무자가 찍어 보낸 영상 가운데 조각이 다 온 것 */
     api.videosIn = () => Object.entries(castOf).flatMap(([site, people]) => Object.entries(people ?? {}).flatMap(([w, c]) => Object.keys(c?.ans ?? {}).filter(k => k[0] === 'c' && `${c.ans[k]}`[0] === '{').map(k => { const v = glue(c.ans, k.slice(1)); return v && { ...v, id: k.slice(1), w, site }; }).filter(Boolean)));
@@ -246,6 +249,9 @@ export async function start(board, { makePlan, center }) {
     /** 실시간 영상 보내기. 상황실이 보겠다고 하면 onAsk가 불린다 */
     let castWatch = null; const castRef = ref(db, `cast/${sid}/${me}`);
     api.castOn = async onAsk => { await set(castRef, null); await set(ref(db, `cast/${sid}/${me}/on`), { at: Date.now() }); onDisconnect(castRef).remove().catch(() => {}); castWatch?.stop(); castWatch = listen(`cast/${sid}/${me}/ask`, v => onAsk(v ?? {}), () => {}); };
+    /** 실시간 무전: 내 목소리 조각은 내 칸에 올리고(상황실 앱이 모두에게 전한다), 남의 것은 행사장 칸에서 듣는다 */
+    const airRef = ref(db, `cast/${sid}/${me}/ans/air`); let airSet = false; api.airUp = p => { if (!airSet) { airSet = true; onDisconnect(airRef).remove().catch(() => {}); } return p ? send(`cast/${sid}/${me}/ans/air`, JSON.stringify(p)) : set(airRef, null); };
+    const airIn = () => { if (state !== 'ok' || inside.air) return; inside.air = hearAir(`files/${sid}/air`, v => { if (typeof v?.data === 'string') api.onair?.(sid, null, v.data); }, () => { delete inside.air; }); }; setInterval(airIn, 8000); setTimeout(airIn, 1500);
     api.castAnswer = (rid, sdp) => send(`cast/${sid}/${me}/ans/${rid}`, sdp);
     /** 찍은 영상: 조각으로 나눠 올리고 2분 뒤에 지운다 */
     api.sendVideo = async (id, { head, parts }, kind = 'c') => { const at = k => `cast/${sid}/${me}/ans/${kind}${id}${k}`, keys = [...parts.keys()].map(i => `_${i}`).concat(''), wipe = () => Promise.all(keys.map(k => set(ref(db, at(k)), null).catch(() => {}))); try { for (const [i, p] of parts.entries()) { onDisconnect(ref(db, at(`_${i}`))).remove().catch(() => {}); await send(at(`_${i}`), p); } onDisconnect(ref(db, at(''))).remove().catch(() => {}); await send(at(''), head); } catch (e) { await wipe(); throw e; } setTimeout(wipe, 12e4); };
