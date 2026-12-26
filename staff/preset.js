@@ -33,7 +33,7 @@ export function presetter({ map, hold, h, WALKER, ll, site, posts, metres, floor
   }
   // ---- 한 번 누르면 유지·삭제, 두 번 누르거나 길게 누르면 이름 ----
   function tap(id) {
-    if (pick) { pick.has(id) ? pick.delete(id) : pick.add(id); return draw(); } if (tapped?.id === id) { clearTimeout(tapped.t); tapped = null; return nameIt(id); } clearTimeout(tapped?.t); tapped = { id, t: setTimeout(() => { tapped = null; naming = null; if (menu !== id) { more1 = log = false; talk.stop(); hearing = false; } menu = id; gone = line1 = null; draw(); reveal(id); }, 280) };
+    if (pick) { pick.has(id) ? pick.delete(id) : pick.add(id); return draw(); } if (tapped?.id === id) { clearTimeout(tapped.t); tapped = null; return nameIt(id); } clearTimeout(tapped?.t); tapped = { id, t: setTimeout(() => { tapped = null; naming = null; if (menu !== id) { more1 = log = false; talk.stop(); hearing = false; } menu = id; gone = line1 = null; talk.look(); draw(); reveal(id); }, 280) };
   }
   const nameIt = id => { menu = null; naming = id; drawn = ''; draw(); const i = bar.querySelector('input'); i?.focus(); }, closeMenu = () => { if (hearing) { talk.stop(); hearing = false; } menu = naming = null; more1 = log = false; }, shut = () => { closeMenu(); draw(); };
   /** 이 사람이 가리고 있는 장소 */ const under = p => { const el = marks.get(p.id)?.getLngLat?.(), q = el && map.project(el); return q ? posts().filter(onFloor()).map(a => { const s = map.project(ll(a)); return { a, d: Math.hypot(s.x - q.x, s.y - q.y) }; }).filter(o => o.d < 30).sort((a, b) => a.d - b.d)[0]?.a : null; };
