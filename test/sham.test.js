@@ -1,0 +1,11 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import { answer, addTalk, goingAt, talkOf, KEEP, PACE } from '../lib/sham.js'; import { distance } from '../lib/geo.js'; import { hydrate, ownerView } from '../lib/sync.js';
+const posts = [{ id: 'a', name: '중앙 무대' }, { id: 'b', name: '정문' }];
+test('가상 근무자의 대답', () => { assert.equal(answer('중앙무대로 이동해 주세요', { posts }).go.id, 'a'); assert.equal(answer('중앙 무대로 가지 말고 있어요', { posts }).go, undefined); assert.match(answer('지금 어디예요', { posts, post: '정문' }).say, /정문/); assert.match(answer('이상 없나요').say, /이상 없/); assert.match(answer('업무가 뭐예요', { job: '출입증 확인' }).say, /출입증/); assert.equal(answer('물 가져다 놓으세요').say, '네, 알겠습니다'); });
+test('말은 최근 것만 남고 시간 순서', () => { let p = {}; for (let i = 0; i < 50; i++) p.talk = addTalk(p, { t: `${i}`, at: i }); assert.equal(p.talk.length, KEEP); assert.deepEqual(talkOf({ all: [{ t: '모두', at: 5 }] }, { talk: [{ t: 'ㄱ', at: 1 }, { t: 'ㄴ', at: 9 }] }).map(m => m.t), ['ㄱ', '모두', '네, 알겠습니다', 'ㄴ']); });
+test('길을 보내면 걸어서 간다', () => { const p = { lat: 37.001, lng: 127, go: { lat: 37, lng: 127, at: 0 } }; assert.ok(Math.abs(distance(goingAt(p, 10000), p.go) - 10 * PACE) < .5); assert.equal(goingAt(p, 1e6), null); assert.equal(goingAt({ lat: 1, lng: 1 }, 5), null); });
+test('저장되기 전에 옛 자료가 들어와도 미리 배치한 사람이 지워지지 않는다', () => {
+  const x = { id: 's1', name: 'ㄱ', kind: 'outdoor', center: { lat: 37, lng: 127 }, wide: 1, tall: 1 };
+  const st = { sites: [x], posts: [], places: [], workers: [], roster: [], notices: [], log: [], journals: [], records: [], docs: [] }, tree = { lobby: { s1: { name: 'ㄱ' } }, map: { s1: { info: { name: 'ㄱ', kind: 'outdoor', center: { lat: 37, lng: 127 }, wide: 1, tall: 1, n: 1 } } } };
+  hydrate(st, tree); const s = () => st.sites[0]; s().crew = { l: [{ id: 'a' }] }; hydrate(st, tree); assert.equal(s().crew.l.length, 1);
+  const a = ownerView(st, tree)['office/s1/crew']; s().crew = { l: [{ id: 'a' }, { id: 'b' }] }; tree.office = { s1: { crew: a } }; hydrate(st, tree); assert.equal(s().crew.l.length, 2);
+  tree.office.s1.crew = JSON.stringify({ l: [] }); hydrate(st, tree); assert.equal(s().crew.l.length, 0); s().crew = { l: [{ id: 'a' }] }; tree.office = null; hydrate(st, tree); assert.equal(s().crew, null); });
