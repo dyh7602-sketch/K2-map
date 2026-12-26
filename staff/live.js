@@ -1,5 +1,5 @@
 // 여러 휴대폰을 잇는 부분. 연습 화면에서는 불러오지 않는다
-import { packTerm } from '../lib/term.js';
+import { packTerm, termCode } from '../lib/term.js';
 import { glue } from '../lib/reel.js';
 import { initializeApp, getApps } from '../vendor/firebase/firebase-app.js';
 import { getAuth, connectAuthEmulator, GoogleAuthProvider, signInWithPopup, signInWithCredential, signInAnonymously, signOut, onAuthStateChanged } from '../vendor/firebase/firebase-auth.js';
@@ -202,7 +202,7 @@ export async function start(board, { makePlan, center }) {
     const EMPTY = (o, id) => ({ ...Object.fromEntries(ROOTS.map(r => [`${r}/${id}`, null])), [`orgSites/${o}/${id}`]: null, [`siteOrg/${id}`]: null });
     /** 총괄이 다 쓰고 나갈 때: 근무지, 근무자, 기록, 등록까지 모두 지운다 */
     api.finish = async () => { api.leaving = true; const mine = Object.keys(await val(`orgSites/${org}`) ?? {}); api.ready = false; for (const id of [...open.keys()]) unwatch(id); await dropCasts(mine); await update(ref(db), Object.assign({ [`orgs/${org}`]: null, [`chiefs/${user.uid}`]: null }, ...mine.map(id => EMPTY(org, id)))); await signOut(auth); location.href = location.pathname; };
-    api.link = (x, e) => `${location.origin}${location.pathname}${location.search.replace(/&(join|admin|k2)/g, '') || '?live'}#s=${x.id}${e ? `&k=${e.id}&p=${e.post}&n=${encodeURIComponent(e.name)}` : ''}${api.siteKeys.has(x.id) ? `&e=${api.siteKeys.get(x.id)}` : ''}`;
+    api.link = (x, e) => `${location.origin}${location.pathname}${location.search.replace(/&(join|admin|k2)/g, '') || '?live'}#s=${x.id}${e ? `&k=${e.id}&p=${e.post}&n=${encodeURIComponent(e.name)}${e.till && !e.free ? `&t=${termCode(e)}` : ''}` : ''}${api.siteKeys.has(x.id) ? `&e=${api.siteKeys.get(x.id)}` : ''}`;
     if (api.master) {
       const M = api.companies = { orgs: {}, codes: {}, asks: {} }; const wiping = new Set(); for (const [k, p] of [['orgs', 'orgs'], ['codes', 'codes'], ['asks', 'orgAsks']]) listen(p, v => { M[k] = v ?? {}; api.onchange(); });
       /* 끝난 지 하루가 지나면 저절로 지운다 */ const sweep = () => { for (const [o, x] of Object.entries(M.orgs)) if (x.until > 0 && x.until < Date.now() - 864e5 && !wiping.has(o)) { wiping.add(o); api.wipe(o).catch(e => { console.warn(e?.code ?? e); wiping.delete(o); }); } }; setTimeout(sweep, 5000); setInterval(sweep, 6e5);

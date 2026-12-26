@@ -42,7 +42,7 @@
   <div id="floorBar" role="group" aria-label="층 고르기" hidden></div>
   <div id="stack" hidden aria-label="층별 3D"><canvas></canvas><p>손가락으로 밀면 돌아가요. 이름을 누르면 그 사람을 봐요. 선은 지나온 길이에요.</p></div>
   <div id="castView" hidden aria-label="실시간 영상"></div>
-  <button id="placing" hidden></button><div id="moveBar" role="dialog" aria-label="포지션 옮기기" hidden></div>
+  <div id="placing" role="status" hidden><span></span><button type="button" id="placingNo">취소</button></div><div id="moveBar" role="dialog" aria-label="포지션 옮기기" hidden></div>
   <input type="file" id="crewPick" hidden aria-label="근무자 파일"><div id="crewFile" role="dialog" aria-label="근무자 파일 확인" hidden></div>
   <aside id="panel">
     <div id="feed" aria-label="모든 행사장에서 온 말" hidden></div>
@@ -98,6 +98,7 @@
       <p class="hint">이름 앞에 <b>순찰</b>을 붙이면(예: 순찰 홍길동) 긴급 때 가까운 순서로 3명에게 자동으로 출동을 알려요.</p><label>이름 <input id="fName" maxlength="20" required></label>
       <label>전화번호 <input id="fPhone" type="tel" inputmode="tel" placeholder="010-0000-0000"></label>
       <label>포지션 <select id="fPost"></select></label>
+      <div id="fTerm"></div>
       <p class="hint">본인에게 먼저 알리고 적어 주세요. 근무자가 링크를 열면 개인정보 동의를 직접 체크해야 들어와요.</p>
       <p id="fError" role="alert"></p>
       <button class="main">등록하고 링크 만들기</button>
@@ -195,7 +196,7 @@
 <dialog id="interp"><div class="aiHead"><h2>통역·번역</h2><button type="button" id="iShut">닫기</button></div><select id="iLang" aria-label="상대방 말 고르기"></select><p id="iNote" class="hint" role="status"></p><div id="iLines" aria-live="polite"></div><div class="pair big"><button type="button" id="iMe"><b>한국어</b><small>내가 말하기</small></button><button type="button" id="iThem"><b></b><small></small></button></div><label class="tickRow"><input type="checkbox" id="iTurn"><span>번갈아 저절로 듣기 (양쪽 통역)</span></label><form id="iForm" autocomplete="off"><input id="iText" maxlength="500" placeholder="글로 적어도 돼요" aria-label="번역할 글"><button class="main">번역</button></form><label class="filePick">사진 번역 (간판·메뉴·안내문) <input type="file" id="iShot" accept="image/*" capture="environment"></label><details><summary>현장에서 자주 쓰는 말</summary><div id="iPhrases"></div></details></dialog>
 <dialog id="sendBox"><div class="aiHead"><h2>문자 보내기</h2><button type="button" id="sendShut">닫기</button></div><p id="sendHead"></p><progress id="sendBar" value="0" max="1"></progress><div id="sendMain"></div><div id="sendRows"></div></dialog>
 <dialog id="learn"><div class="aiHead"><h2>온이가 배운 것</h2><button type="button" id="learnShut">닫기</button></div><p id="learnHead" class="hint"></p><p class="hint">근무자가 알린 일과 상황실이 처리한 방법을 짝지어 익혀요. 이름과 번호는 빼요. 우리 회사 안에서만 쓰고 밖으로 나가지 않아요.</p><label class="tickRow"><input type="checkbox" id="learnHere" checked><span>지금 보는 행사장만</span></label><div id="learnList"></div></dialog>
-<dialog id="diary"><div class="aiHead"><h2>오간 말</h2><button type="button" id="diaryShut">닫기</button></div><input id="diaryFind" type="search" maxlength="20" placeholder="근무자 이름으로 찾기" aria-label="근무자 이름으로 찾기"><div id="diaryWho"></div><select id="diaryDay" aria-label="날짜 고르기"></select><div id="diaryList"></div><div class="pair"><button type="button" id="diarySave">내려받기</button><button type="button" id="diarySend">카톡 등으로 보내기</button></div><p id="diaryMsg" class="hint" role="status"></p><p class="hint">하루는 아침 6시부터 다음 날 아침 6시까지예요. 보관 기간이 지난 말은 저장된 업무 일지에서 찾아 보여 드려요.</p><button type="button" id="diaryWipe" hidden>이 사람의 기록 모두 지우기</button></dialog>
+<dialog id="diary"><div class="aiHead"><button type="button" id="diaryBack" hidden>← 목록</button><h2>근무자별 채팅 내용</h2><button type="button" id="diaryShut">✕ 닫기</button></div><input id="diaryFind" type="search" maxlength="20" placeholder="근무자 이름으로 찾기" aria-label="근무자 이름으로 찾기"><div id="diaryWho"></div><select id="diaryDay" aria-label="날짜 고르기"></select><div id="diaryList"></div><div class="pair"><button type="button" id="diarySave">내려받기</button><button type="button" id="diarySend">카톡 등으로 보내기</button></div><p id="diaryMsg" class="hint" role="status"></p><p class="hint">하루는 아침 6시부터 다음 날 아침 6시까지예요. 보관 기간이 지난 말은 저장된 업무 일지에서 찾아 보여 드려요.</p><details id="wipeFold" hidden><summary>본인이 지워 달라고 했을 때만</summary><button type="button" id="diaryWipe">이 사람의 기록 모두 지우기</button></details><button type="button" id="diaryEnd">닫기</button></dialog>
 <dialog id="media" aria-label="사진·영상 보기"><p><b></b><button>닫기</button><button type="button" id="mediaFull">전체 화면</button></p><div></div></dialog>
 <section id="company" aria-label="회사 등록 관리"><div class="page">
   <h2>관리자 K2 페이지</h2><p class="hint">관리자 K2에게만 보여요. 다른 회사는 회원님이 등록하고 보내 준 사용 코드가 있어야 쓸 수 있어요. 다른 회사의 근무자와 위치는 관리자에게도 보이지 않아요.</p><div class="pair"><button id="sendJoin">회사 등록 주소 보내기</button></div>
