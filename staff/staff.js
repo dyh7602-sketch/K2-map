@@ -2270,7 +2270,7 @@ function drawFix() {
 }
 let duo = null, duoTo = null; /** 지정해서: 고른 근무자 */ const duoL = () => (duoTo ?? []).map(id => board.find(id) ?? preset?.who(id)).filter(Boolean), duoWhom = () => duoL().length ? `${nameList(duoL().map(w => w.name))}에게` : '모두에게';
 /** 말하기를 누르면 나오는 단추. how가 없으면 고르는 중 */ function duoNames(how) { const all = duo === 'all', pick = !how; $('duoSay').textContent = !all ? '말로 하기' : pick ? '모두에게 말하기' : '말로 하기'; $('duoWrite').textContent = !all ? '글로 쓰기' : pick ? '모두에게 글쓰기' : '글로 쓰기'; for (const id of ['duoSaySome', 'duoWriteSome', 'duoQuick']) $(id).hidden = !all || !pick; for (const id of ['duoFill', 'duoTo']) $(id).hidden = !all || how !== 'write'; $('duoPlus').hidden = !all || !!duoTo; $('duoTo').textContent = duoTo ? '모두에게로' : '지정하기'; }
-/** 이름을 고르고 이어서 */ const duoPick = go1 => { dropRec(); waveOff(); whoPick([...chatPeople(), ...(preset?.crowd() ?? [])], duoTo ?? [], l => { if (duo !== 'all') return; duoTo = l.map(w => w.id); go1(); }, '보내기'); };
+/** 이름을 고르고 이어서 */ const duoPick = (go1, word = '글쓰기') => { dropRec(); waveOff(); whoPick([...chatPeople(), ...(preset?.crowd() ?? [])], duoTo ?? [], l => { if (duo !== 'all') return; duoTo = l.map(w => w.id); go1(); }, word); };
 function duoDone(text, keep = 7000) { $('duoDone').textContent = text; $('duoDone').hidden = !text; clearTimeout(duoDone.t); duoDone.t = setTimeout(() => { $('duoDone').hidden = true; }, keep); }
 // 말하는 동안 목소리 크기대로 움직이는 물결. 소리 크기를 알 수 없는 휴대폰은 글자가 들어올 때마다 움직인다
 const wave = { on: false, real: 0, level: 0, bars: Array(40).fill(0), off: null };
@@ -2295,12 +2295,12 @@ function openDuo(kind) {
 }
 let duoRun = 0; /** 보내기를 눌렀다: 끝말까지 받되 1.5초 안에 반드시 보내고 닫는다 */ function duoSend() { const my = duoRun, kind = duo; $('duoForm').querySelector('p').textContent = '보내는 중이에요'; rec.stop(); setTimeout(() => { if (duo !== kind || my !== duoRun || $('duoForm').hidden) return; const v = $('duoForm').querySelector('textarea').value.trim(); duoRun++; if (v) return sayDuo(v); closeDuo(); duoDone('말소리가 안 들려서 보내지 않았어요. 다시 말하려면 [말하기]를 누르세요.', 7000); }, 1500); }
 function hearDuo() {
-  const kind = duo, f = $('duoForm'), box = f.querySelector('textarea'), p = f.querySelector('p'); if (!kind) return; const my = ++duoRun; dropRec(); duoTyped = false; box.value = ''; duoHow('say'); f.querySelector('div :last-child').textContent = kind === 'all' ? '전체에게 보내기' : '기록하기';
+  const kind = duo, f = $('duoForm'), box = f.querySelector('textarea'), p = f.querySelector('p'); if (!kind) return; const my = ++duoRun; dropRec(); duoTyped = false; box.value = ''; duoHow('say'); f.querySelector('div :last-child').textContent = kind !== 'all' ? '기록하기' : duoL().length ? '보내기' : '전체에게 보내기';
   const head = kind === 'all' ? `${duoWhom()} 말하는 중` : '기록만 하는 중 (전파 안 됨)'; p.textContent = `${head} · ${pushed ? '손을 떼면 보내져요' : '말이 끝나면 저절로 보내져요'}`; waveOn();
   (kind === 'all' ? speakIn : listenLong)(p, text => { if (duo !== kind || my !== duoRun) return; box.value = text; if (text && text !== $('duoWords').textContent) { $('duoWords').classList.remove('wait'); $('duoWords').textContent = text; $('duoWords').scrollTop = 1e6; waveWord(); } }, (text, clip) => { if (duo !== kind || f.hidden || my !== duoRun) return; waveOff(); if (text === null) return writeDuo('', '마이크를 쓸 수 없어요. 글로 적어 주세요'); /* 마이크가 끝말을 못 돌려줘도 화면에 적힌 말을 보낸다 */ const said = text.trim() || box.value.trim(); if (said) return sayDuo(said, clip); closeDuo(); duoDone('말소리가 안 들려서 보내지 않았어요. 다시 말하려면 [말하기]를 누르세요.', 7000); });
 }
 $('duoSay').onclick = () => { if (!rec || $('duoSay').getAttribute('aria-pressed') !== 'true') hearDuo(); }; $('duoWrite').onclick = () => { if ($('duoWrite').getAttribute('aria-pressed') === 'true') return $('duoForm').querySelector('textarea').focus(); const w = $('duoWords'); writeDuo($('duoForm').classList.contains('hear') && !w.classList.contains('wait') ? w.textContent : ''); };
-$('duoSaySome').onclick = () => duoPick(hearDuo); $('duoWriteSome').onclick = () => duoPick(() => writeDuo());
+$('duoSaySome').onclick = () => duoPick(hearDuo, '말하기'); $('duoWriteSome').onclick = () => duoPick(() => writeDuo());
 $('duoTo').onclick = () => { const old = $('duoForm').querySelector('textarea').value; if (duoTo) { duoTo = null; return writeDuo(old); } duoPick(() => writeDuo(old)); };
 /* 기본 답변은 쓰는 칸에 넣어 준다. 고쳐서 [보내기] */ $('duoQuick').onclick = $('duoFill').onclick = () => { const old = $('duoForm').classList.contains('write') ? $('duoForm').querySelector('textarea').value.trim() : ''; openQuick(QUICKBOSS, duoWhom().replace(/에게$/, ''), t => writeDuo(old ? `${old} ${t}` : t), true); };
 $('toAll').onclick = () => openDuo('all'); $('toLog').onclick = () => openDuo('log'); $('duoForm').querySelector('div button').onclick = closeDuo;
