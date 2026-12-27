@@ -1,0 +1,7 @@
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { pickHouse, size, storeys, oneShape, inOne, oneText } from '../lib/onehouse.js';
+const box = (x, y, w, d) => { const k = 1 / (111320 * Math.cos(37.29 * Math.PI / 180)), q = 1 / 110540, a = [127.38 + x * k, 37.29 + y * q]; return [a, [a[0] + w * k, a[1]], [a[0] + w * k, a[1] + d * q], [a[0], a[1] + d * q], a]; };
+const f = (r, h) => ({ properties: { render_height: h }, geometry: { type: 'Polygon', coordinates: [r] } });
+test('누른 건물을 고르고, 타일에 잘린 조각이면 온전한 것으로', () => { const cut = f(box(0, 0, 10, 20), 16), full = f(box(0, 0, 40, 20), 16), other = f(box(100, 0, 20, 20), 9), o = pickHouse([cut], [other, cut, full], { lng: box(0, 0, 1, 1)[2][0], lat: box(0, 0, 1, 1)[2][1] }); assert.equal(size(o.r).w, 40); assert.equal(o.h, 16); });
+test('건물이 없는 곳이면 고르지 않는다', () => assert.equal(pickHouse([], [f(box(0, 0, 10, 10), 6)], { lat: 37.28, lng: 127.37 }), null));
+test('층 바닥은 층수만큼, 안에 있는 이름만', () => { const o = { r: box(0, 0, 40, 20), h: 16.5 }, a = box(5, 5, 1, 1)[0], b = box(200, 5, 1, 1)[0], l = oneShape(o, [{ name: '안', lng: a[0], lat: a[1] }, { name: '밖', lng: b[0], lat: b[1] }]).features; assert.equal(storeys(o.h), 5); assert.equal(l.filter(x => x.properties.part === 'plate').length, 5); assert.deepEqual(l.filter(x => x.properties.part === 'name').map(x => x.properties.name), ['안']); assert.ok(inOne(o, { lng: a[0], lat: a[1] })); assert.match(oneText(o), /5층쯤 · 높이 17m · 40×20m/); });
