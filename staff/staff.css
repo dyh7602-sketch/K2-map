@@ -899,3 +899,5 @@ body #meTop { box-sizing:border-box; flex:none !important; width:100%; margin:0 
 /* 담긴 목소리를 듣고 적는 창 */
 #wordBox { width: min(92vw, 420px); border: 0; border-radius: 18px; padding: 18px; } #wordBox h2 { margin: 0 0 6px; font-size: 1.15rem; } #wordBox p { margin: 0 0 10px; color: #475569; }
 #wordBox textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px; border: 1.5px solid #cbd5e1; border-radius: 12px; } #wordBox button { min-height: 46px; border-radius: 12px; font: inherit; font-weight: 700; padding: 0 14px; } #wordBox .hear { width: 100%; margin-bottom: 10px; border: 0; background: #ea580c; color: #fff; } #wordBox .wordGo { display: flex; gap: 8px; margin-top: 12px; } #wordBox .wordGo .main { flex: 1; }
+
+.relayBox canvas { display: block; width: 100%; max-height: 34vh; min-height: 120px; border-radius: 10px; background: #000; object-fit: contain; } .relayBox [hidden] { display: none; } .tile.fullTile .relayBox, .tile:fullscreen .relayBox { flex: 1; min-height: 0; } .tile.fullTile .relayBox canvas, .tile:fullscreen .relayBox canvas { height: 100%; max-height: none; }
