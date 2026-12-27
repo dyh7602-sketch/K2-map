@@ -895,3 +895,7 @@ body #meTop { box-sizing:border-box; flex:none !important; width:100%; margin:0 
 /* 행사장 범위 그리기: 도구 줄 */
 #toolBox .lowMore.areaRow { display:grid; flex:1 0 100%; grid-auto-flow:row; grid-template-columns:repeat(6, auto) !important; gap:5px; margin:0 0 6px; } #toolBox .areaRow button, #toolBox .areaRow button:nth-child(2) { min-height:42px; margin:0; padding:0 4px; border:0; border-radius:11px; background:#e8eefc; color:#10204a; font-size:13.5px; font-weight:800; white-space:nowrap; } #toolBox .areaRow button[aria-pressed=true] { background:#1d4ed8; color:#fff; } @media (min-width:1000px) { #toolBox .lowMore.areaRow { grid-template-columns:repeat(3, 1fr) !important; } }
 #toolBox.low.two:has(.areaRow) > b { flex:1 0 100%; text-align:center; } #toolBox.low.two:has(.areaRow) > button { flex:1; width:auto; }
+
+/* 담긴 목소리를 듣고 적는 창 */
+#wordBox { width: min(92vw, 420px); border: 0; border-radius: 18px; padding: 18px; } #wordBox h2 { margin: 0 0 6px; font-size: 1.15rem; } #wordBox p { margin: 0 0 10px; color: #475569; }
+#wordBox textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px; border: 1.5px solid #cbd5e1; border-radius: 12px; } #wordBox button { min-height: 46px; border-radius: 12px; font: inherit; font-weight: 700; padding: 0 14px; } #wordBox .hear { width: 100%; margin-bottom: 10px; border: 0; background: #ea580c; color: #fff; } #wordBox .wordGo { display: flex; gap: 8px; margin-top: 12px; } #wordBox .wordGo .main { flex: 1; }
