@@ -3,7 +3,8 @@ import { packTerm, termCode } from '../lib/term.js';
 import { glue } from '../lib/reel.js';
 import { initializeApp, getApps } from '../vendor/firebase/firebase-app.js';
 import { getAuth, connectAuthEmulator, GoogleAuthProvider, signInWithPopup, signInWithCredential, signInAnonymously, signOut, onAuthStateChanged } from '../vendor/firebase/firebase-auth.js';
-import { getDatabase, connectDatabaseEmulator, ref, onValue, onDisconnect, get, set, update } from '../vendor/firebase/firebase-database.js';
+import { getDatabase, connectDatabaseEmulator, ref, onValue, onDisconnect, get, set, update, goOffline, goOnline } from '../vendor/firebase/firebase-database.js';
+import { healer } from '../lib/heal.js';
 import { phoneText } from '../lib/staff.js';
 import { liveCasts } from '../lib/cast.js';
 import { sealer, siteKey, newKey, lockKey, openKey, units, bizNumber, bizText, weakPass, b64, un64 } from '../lib/seal.js';
@@ -13,7 +14,7 @@ import { ownerView, workerView, changes, hydrate, stale, keptPics, clean, ROOTS 
 export const CONFIG = { apiKey: 'AIzaSyDEo0MbQ4Pkkr6Jd0egiO5ch_Qsr-12pJs', authDomain: 'staff-map-5a1cc.firebaseapp.com', databaseURL: 'https://staff-map-5a1cc-default-rtdb.asia-southeast1.firebasedatabase.app', projectId: 'staff-map-5a1cc', appId: '1:178001870626:web:aed5e030b783ab2fb96f7b' };
 const $ = id => document.getElementById(id), LOCAL = location.hostname === 'localhost' && ['test', null].includes(new URLSearchParams(location.search).get('live'));
 const h = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
-function screen(title, text, ...more) { $('login').hidden = false; $('login').replaceChildren(h('div', {}, h('h2', { textContent: title }), h('p', { textContent: text }), ...more)); }
+function screen(title, text, ...more) { $('login').hidden = false; /* 어느 안내 화면에서든 아무것도 안 고르고 나갈 수 있다 */ const out = /^(ON-지기)$/.test(title) ? [] : [h('button', { type: 'button', className: 'sheetX', textContent: '✕ 나가기', onclick: () => { try { sessionStorage.setItem('onj-out', '1'); } catch { /* 못 적어도 된다 */ } location.href = location.pathname; } })]; $('login').replaceChildren(h('div', {}, ...out, h('h2', { textContent: title }), h('p', { textContent: text }), ...more)); }
 
 /** 신청한 회사 칸에는 전화번호가 함께 들어 있다: '가나 경비 · 010-0000-0000' */
 export const splitAsk = a => { const m = /^(.*) · (01[\d-]+)$/.exec(a.company); return { company: m?.[1] ?? a.company, phone: m?.[2] ?? '', name: a.name }; };
@@ -51,6 +52,7 @@ export async function start(board, { makePlan, center }) {
   /** 온이가 함께 기억하는 것 */ api.memo = async (site, id, m) => { await set(ref(db, `memo/${site}/${id}`), await seal.lock(`memo/${site}/${id}`, { ...m, w: api.uid })); }; api.dropMemo = (site, id) => set(ref(db, `memo/${site}/${id}`), null);
   const fail = what => e => { console.warn(what, e?.code ?? e); api.trouble = `${what} 보내지 못했어요. 인터넷을 확인해 주세요.`; };
   onValue(ref(db, '.info/connected'), s => { api.offline = !s.val(); if (!api.offline) api.trouble = ''; api.onchange(); });
+  /* 화면이 꺼진 동안 끊겨도 바로 다시 붙는다. 물어보기는 아무것도 바꾸지 않는 ‘취소’ 하나(거절당해도 답이 온 것이다) */ { let was = false; onValue(ref(db, '.info/connected'), s => { was ||= !!s.val(); }); const heal = healer({ offline: () => was && !!api.offline, again: () => { goOffline(db); goOnline(db); }, ask: () => onDisconnect(ref(db, 'alive/x')).cancel() }); setInterval(heal.tick, 2500); const now = () => setTimeout(() => heal.look(true), 300); addEventListener('online', now); navigator.connection?.addEventListener?.('change', now); document.addEventListener('visibilitychange', now); }
   api.picOf = id => pics.get(id)?.url ?? '';
   /** 사진은 볼 때 한 장씩 받는다 */
   /** 상황실이 보낸 파일의 속: 누를 때만 받아 온다 */ api.file = (site, id) => read(`files/${site}/${id}`).then(v => v?.data ?? null); api.putFile = async (site, id, v) => { const p = `files/${site}/${id}`; await set(ref(db, p), await seal.lock(p, v)); }; api.dropFile = (site, id) => set(ref(db, `files/${site}/${id}`), null).catch(() => {});

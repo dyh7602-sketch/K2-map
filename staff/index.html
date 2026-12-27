@@ -57,9 +57,9 @@
     <div id="castCard" role="status" hidden></div>
     <div id="selfCard" role="dialog" aria-label="지도에 내 위치" hidden></div><div id="goalTower" role="dialog" aria-label="길 안내 묻기" hidden></div>
     <div id="bossCard" hidden></div><div id="leadCard" role="status" hidden></div>
-    <form id="duoForm" hidden autocomplete="off"><p></p><nav id="duoHow"><button type="button" id="duoSay" aria-pressed="false">말로 하기</button><button type="button" id="duoSaySome">지정해서 말하기</button><button type="button" id="duoAgain">▶ 무전 다시 듣기</button><button type="button" id="duoWrite" aria-pressed="false">글로 쓰기</button><button type="button" id="duoWriteSome">지정해서 글쓰기</button><button type="button" id="duoQuick">기본 답변</button></nav><section id="duoTalk" hidden><canvas id="duoWave" width="640" height="88" role="img" aria-label="내 목소리 크기"></canvas><button type="button" id="duoWords" aria-label="적힌 말. 누르면 고칠 수 있어요"></button></section><button type="button" id="duoPlus" class="plusB" aria-label="사진이나 파일 올리기">＋</button><button type="button" id="duoFill">기본 답변</button><button type="button" id="duoTo">받을 사람</button><textarea class="grow" rows="1" enterkeyhint="send" maxlength="300" aria-label="할 말" placeholder="메시지 쓰기"></textarea><button type="button" id="duoMic" class="inMic" aria-label="말하기">말하기</button><div><button type="button">취소</button><button>보내기</button></div></form>
+    <form id="duoForm" hidden autocomplete="off"><p></p><nav id="duoHow"><button type="button" id="duoSay" aria-pressed="false">말로 하기</button><button type="button" id="duoSaySome">지정해서 말하기</button><button type="button" id="duoAgain">▶ 무전 다시 듣기</button><button type="button" id="duoWrite" aria-pressed="false">글로 쓰기</button><button type="button" id="duoWriteSome">지정해서 글쓰기</button><button type="button" id="duoQuick">기본 답변</button><button type="button" id="duoToday" hidden>금일 무전 내용</button><button type="button" id="duoX" aria-label="말하기 창에서 나가기" hidden>✕ 나가기</button></nav><section id="duoTalk" hidden><canvas id="duoWave" width="640" height="88" role="img" aria-label="내 목소리 크기"></canvas><button type="button" id="duoWords" aria-label="적힌 말. 누르면 고칠 수 있어요"></button></section><button type="button" id="duoPlus" class="plusB" aria-label="사진이나 파일 올리기">＋</button><button type="button" id="duoFill">기본 답변</button><button type="button" id="duoTo">받을 사람</button><textarea class="grow" rows="1" enterkeyhint="send" maxlength="300" aria-label="할 말" placeholder="메시지 쓰기"></textarea><button type="button" id="duoMic" class="inMic" aria-label="말하기">말하기</button><div><button type="button">취소</button><button>보내기</button></div></form>
     <p id="duoDone" role="status" hidden></p>
-    <div class="tabs" role="tablist"><button data-tab="people" aria-pressed="true"><span class="pcWord">근무자</span><span class="phWord">근무자 등록</span></button><button data-tab="manual" aria-pressed="false">대응 <span>매뉴얼</span></button><button data-tab="talk" aria-pressed="false">메시지 <b id="openCount" hidden></b></button><button data-tab="radio" aria-pressed="false">금일 <span>무전<i> 내용</i></span></button><button data-tab="gate" aria-pressed="false">승인 <b id="askCount" hidden></b></button><button data-tab="place" aria-pressed="false">행사 <span>관련</span></button></div>
+    <div class="tabs" role="tablist"><button data-tab="people" aria-pressed="true"><span class="pcWord">근무자</span><span class="phWord">근무자 등록</span></button><button data-tab="manual" aria-pressed="false">대응 <span>매뉴얼</span></button><button data-tab="talk" aria-pressed="false">메시지 <b id="openCount" hidden></b></button><button type="button" id="waitTab" aria-expanded="false">답 없음 <b>0</b></button><button data-tab="radio" aria-pressed="false">금일 <span>무전<i> 내용</i></span></button><button data-tab="gate" aria-pressed="false">승인 <b id="askCount" hidden></b></button><button data-tab="place" aria-pressed="false">행사 <span>관련</span></button></div>
     <div id="tabHead"><b></b><button type="button" id="manBig" hidden>크게 보기</button><button type="button" id="tabShut">✕ <span class="pcWord">닫기</span><span class="phWord">나가기</span></button></div>
     <div id="people"></div>
     <div id="talk" hidden></div>
@@ -107,7 +107,7 @@
       <h3 id="addTitle">내가 직접 등록하기</h3><p class="hint" id="addHint" hidden>등록하면 그 사람만의 링크가 생겨요. 그 링크를 열면 따로 허가하지 않아도 바로 들어와요. 상황실 앱이 켜져 있어야 해요.</p>
       <p class="hint">이름 앞에 <b>순찰</b>을 붙이면(예: 순찰 홍길동) 긴급 때 가까운 순서로 3명에게 자동으로 출동을 알려요.</p><label>이름 <input id="fName" maxlength="20" required></label>
       <label>전화번호 <input id="fPhone" type="tel" inputmode="tel" placeholder="010-0000-0000"></label>
-      <label>포지션 <select id="fPost"></select></label>
+      <label>포지션 (안 골라도 돼요) <select id="fPost"></select></label>
       <div id="fTerm"></div>
       <p class="hint">본인에게 먼저 알리고 적어 주세요. 근무자가 링크를 열면 개인정보 동의를 직접 체크해야 들어와요.</p>
       <p id="fError" role="alert"></p>
@@ -135,9 +135,9 @@
   <form id="join" class="sheet" hidden autocomplete="off">
     <h2 id="joinTitle">이 행사장에 참여하시겠습니까?</h2>
     <p id="joinText">총괄 팀장이 허락해야 쓸 수 있어요.</p>
-    <label id="jSiteBox">근무지 <select id="jSite"></select></label>
+    <label id="jSiteBox">행사장 (안 골라도 돼요) <select id="jSite"></select></label>
     <label id="jNameBox">이름 <input id="jName" maxlength="20" placeholder="가짜 이름을 적어 주세요"></label>
-    <label id="jPhoneBox" hidden>전화번호 <input id="jPhone" type="tel" inputmode="tel" maxlength="20" placeholder="010-0000-0000"></label>
+    <label id="jPhoneBox" hidden>전화번호 (안 적어도 돼요) <input id="jPhone" type="tel" inputmode="tel" maxlength="20" placeholder="010-0000-0000"></label>
     <label id="jPostBox">포지션 (안 골라도 돼요) <select id="jPost"></select></label>
     <div id="jTerm"></div>
     <div class="privacy" id="jPrivacy"></div>
