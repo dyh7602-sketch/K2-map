@@ -234,7 +234,7 @@ function makeMap(container, zoom) {
     for (const { x, spot, m: msg, t } of list) {
       let m = hubs.get(x.id); if (!m) { const el = document.createElement('div'); el.className = 'hub'; el.innerHTML = '<button type="button" class="hubSay"><b></b><span></span></button><button type="button" class="hubName"><b></b><small></small></button>'; el.children[1].onclick = e => { e.stopPropagation(); stepIn(siteOf(x.id)); }; m = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(ll(spot)).addTo(map); hubs.set(x.id, m); }
       m.setLngLat(ll(spot)); const el = m.getElement(), [say, name] = el.children, set = (e, v) => { if (e.textContent !== v) e.textContent = v; }; say.hidden = !msg; el.classList.toggle('hot', !!t.hot); el.style.zIndex = t.hot ? 3 : msg ? 2 : 1;
-      if (msg) { set(say.children[0], `${x.name} · ${board.find(msg.worker).name}`); set(say.children[1], msg.text); name.hidden = true; say.onclick = e => { e.stopPropagation(); openSaid(msg); }; } else name.hidden = false; set(name.children[0], x.name); set(name.children[1], t.hot ? `긴급 ${t.hot}건` : `켜짐 ${t.on} · 꺼짐 ${t.off}`);
+      if (msg) { set(say.children[0], msg.who); set(say.children[1], msg.text); say.classList.toggle('stay', !!msg.stay); if (say.dataset.id !== msg.id) { /* 새 말마다 다시 떠오른다 */ say.dataset.id = msg.id; say.style.animation = 'none'; void say.offsetWidth; say.style.animation = ''; } say.onclick = e => { e.stopPropagation(); msg.log ? openSaid(msg.log) : stepIn(siteOf(x.id)); }; } set(name.children[0], x.name); set(name.children[1], t.hot ? `긴급 ${t.hot}건` : `켜짐 ${t.on} · 꺼짐 ${t.off}`);
     }
     spread();
   }, draw(list, trailOf, way) {
@@ -2741,10 +2741,17 @@ function openSites(on) { $('siteCard').hidden = !on; if (!on) return; $('invited
 let many = new Set(), coLink = null; const manySites = () => S.sites.filter(x => many.has(x.id)), tally = x => { const w = S.workers.filter(p => p.site === x.id && !['waiting', 'refused', 'blocked', 'left'].includes(p.status)), on = w.filter(awakeNow).length; return { on, off: w.length - on, hot: S.log.filter(m => m.urgent && !m.resolved && board.find(m.worker)?.site === x.id).length, ask: board.waiting().filter(p => p.site === x.id).length }; }, tallyText = t => `켜짐 ${t.on}명 · 꺼짐 ${t.off}명${t.ask ? ` · 허가 기다림 ${t.ask}명` : ''}${t.hot ? ` · 긴급 ${t.hot}건` : ''}`;
 /** 전체 관리: 모든 행사장에서 들어온 말을 한곳에서. 말을 누르면 그 행사장 지도로 간다 */
 const spotOf = x => { if (x.center) return x.center; const p = S.posts.filter(q => q.site === x.id && q.lat != null), l = p.length ? p : S.workers.filter(w => w.site === x.id && w.pos).map(w => w.pos); return l.length ? { lat: l.reduce((n, q) => n + q.lat, 0) / l.length, lng: l.reduce((n, q) => n + q.lng, 0) / l.length } : null; };
-const said = () => S.log.filter(m => m.from === 'worker' && board.find(m.worker)), alive = m => m.open || m.urgent && !m.resolved || now - m.at < 6e5;
-function hubList() { const last = new Map(); for (const m of said()) { if (!alive(m)) continue; const id = board.find(m.worker).site, was = last.get(id); if (!was || !(was.urgent && !was.resolved) || m.urgent && !m.resolved) last.set(id, m); } return S.sites.map(x => ({ x, spot: spotOf(x), m: last.get(x.id) ?? null, t: tally(x) })).filter(v => v.spot); }
+const said = () => S.log.filter(m => m.from === 'worker' && board.find(m.worker));
+/** 전체 관리 지도: 행사장 이름은 늘 있고, 그곳에서 오가는 말이 그 위로 떠올랐다가 8초 뒤 사라진다. 긴급은 풀릴 때까지 남는다. 다른 회사 것은 뜨지 않는다 */
+const HUB_SAY = 8000, hubShow = new Map(); function hubList() {
+  const last = new Map(), put = (id, m) => { const was = last.get(id); if (!id || otherCo(id) && !m.stay) return; if (!was || m.stay && !was.stay || !!m.stay === !!was.stay && m.at >= was.at) last.set(id, m); }, t0 = Date.now(), name = id => board.find(id)?.name ?? '근무자';
+  for (const m of S.log) { if (!m.text || m.kind === 'AI' || !board.find(m.worker)) continue; const stay = m.urgent && !m.resolved; if (!stay && t0 - m.at > 6e5) continue; put(board.find(m.worker).site, { id: m.id, at: m.at, stay, who: m.from === 'worker' ? name(m.worker) : `상황실 → ${name(m.worker)}`, text: m.text.endsWith(VOICE_TEXT) ? '무전이 왔어요' : plainSay(m.text), log: m.from === 'worker' ? m : null }); }
+  for (const n of S.notices) if (n.text && n.id[0] !== 'b' && t0 - n.at < 6e5) put(n.site, { id: n.id, at: n.at, who: `상황실 → ${n.to === 'all' ? '모두' : name(n.to)}`, text: n.text });
+  for (const [id, m] of last) { const was = hubShow.get(id); if (was?.id !== m.id) { hubShow.set(id, { id: m.id, at: t0 }); setTimeout(() => whole && render(), HUB_SAY + 50); } else if (!m.stay && t0 - was.at >= HUB_SAY) last.delete(id); }
+  return S.sites.map(x => ({ x, spot: spotOf(x), m: last.get(x.id) ?? null, t: tally(x) })).filter(v => v.spot);
+}
 function seeWhole() {
-  whole = true; many.clear(); placing = selected = bossWay = null; stackOn = crewOpen = false; openSites(false); closeFind(); closePin(); render(); const list = hubList(); if (!list.length) return; const b = new maplibregl.LngLatBounds(); list.forEach(v => b.extend(ll(v.spot)));
+  hubShow.clear(); whole = true; many.clear(); placing = selected = bossWay = null; stackOn = crewOpen = false; openSites(false); closeFind(); closePin(); render(); const list = hubList(); if (!list.length) return; const b = new maplibregl.LngLatBounds(); list.forEach(v => b.extend(ll(v.spot)));
   T.map.jumpTo({ pitch: 0, bearing: 0 }); T.map.fitBounds(b, { padding: { top: 110, bottom: 30, left: 60, right: 60 }, maxZoom: 14, pitch: 0, bearing: 0, duration: 0 }); if (!live) chatter();
 }
 /** 말풍선을 누르면 그 행사장, 그 층, 그 사람에게 간다 */
