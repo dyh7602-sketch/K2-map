@@ -1,0 +1,2 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import { hallPlan, hallPosts } from '../lib/venues.js';
+test('수원컨벤션센터: 공식 도면의 크기, 하역장 네 곳, 출입구 여섯 곳', () => { const p = hallPlan('수원컨벤션센터'); assert.deepEqual([p.list[0].wide, p.list[0].tall], [124.5, 62]); const l = hallPosts(p).map(x => x.name); assert.equal(l.filter(n => /하역장/.test(n)).length, 4); assert.equal(l.filter(n => /출입구/.test(n)).length, 6); for (const q of hallPosts(p)) assert.ok(/하역장/.test(q.name) ? q.y > 25 : q.y < -25); });
