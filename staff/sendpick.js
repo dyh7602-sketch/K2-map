@@ -6,14 +6,16 @@ export function sendPicker(h) {
   /** o: { title, text, file(만드는 함수 또는 File), log(일지로 보내기), say(알림), voice(목소리 파일이면 [목소리]와 [글] 가운데 고르게) } */
   return function open(o) {
     const msg = h('p', { className: 'hint', role: 'status' }), tell = t => { msg.textContent = t; }, shut = () => box.close(); let ready = null, words = false; const file = () => ready ??= Promise.resolve(typeof o.file === 'function' ? o.file(tell) : o.file).catch(() => null); if (o.file) file();
-    const share = async (app, f) => { const d = f ? { files: [f] } : { text: o.text, title: o.title }; if (!navigator.share || f && !navigator.canShare?.(d)) return false; try { await navigator.share(d); shut(); } catch (e) { if (e.name !== 'AbortError') return false; if (o.now) shut(); } return true; };
+    const share = async (app, f) => { const d = f ? { files: [f] } : { text: o.text, title: o.title }; if (!navigator.share || f && !navigator.canShare?.(d)) return false; try { await navigator.share(d); shut(); } catch (e) { if (e.name !== 'AbortError') { why = e.name; return false; } if (o.now) shut(); } return true; }; let why = '';
     const copy = async t => { try { await navigator.clipboard.writeText(t); return true; } catch { return false; } };
     const say = { kakao: '카카오톡을', sms: '[메시지]를', mail: '메일을' }, next = h('div', { className: 'sendNext' }), offer = (...l) => next.replaceChildren(...l), kakaoApp = () => { location.href = /Android/i.test(navigator.userAgent) ? 'intent://launch#Intent;scheme=kakaotalk;package=com.kakao.talk;end' : 'kakaotalk://launch'; };
     /** 휴대폰: 파일을 붙인 채로 앱 고르기가 바로 열린다. 웹에서 카카오톡 하나만 골라 파일을 넘기는 길은 없다. 막히면 내려받지 않고 한 번 더 누르게 한다 */
     const fromPhone = async (kind, app, f) => {
-      tell(`나오는 목록에서 ${say[kind]} 누르세요`); if (await share(app, f)) return;
-      if (navigator.share && navigator.canShare?.({ files: [f] })) { tell('준비됐어요. 아래 단추를 한 번 더 누르면 바로 열려요.'); return offer(b(`${{ kakao: 'toKakao', sms: 'toSms', mail: 'toMail' }[kind]} big`, `${app} 열기`, async () => { if (!await share(app, f)) hand(kind, app, f); })); }
-      hand(kind, app, f);
+      const cls = `${{ kakao: 'toKakao', sms: 'toSms', mail: 'toMail' }[kind]} big`, open = `${app} 목록 열기`, live = () => navigator.userActivation?.isActive ?? true; tell(`나오는 목록에서 ${say[kind]} 누르세요. 받을 사람을 바로 고를 수 있어요.`);
+      if (!navigator.share || !navigator.canShare?.({ files: [f] })) return hand(kind, app, f); const pressed = live(); if (await share(app, f)) return;
+      /* 파일을 만드는 동안 시간이 지나 휴대폰이 막은 것: 한 번 더 누르면 열린다. 방금 눌렀는데도 막히면 이 휴대폰이 그 파일 종류를 안 받는 것: 흔한 소리 파일로, 그다음은 글로 */
+      const offerOne = g => { tell('준비됐어요. 아래 단추를 누르면 바로 열려요.'); offer(b(cls, open, async () => { if (!await share(app, g)) refused(g); })); }, refused = async g => { const p = g.plain && await g.plain().catch(() => null); if (p) { ready = Promise.resolve(p); return offerOne(p); } if (o.voice && o.text) { hand(kind, app, g); next.append(b(cls, '파일 대신 글로 보내기', () => { words = true; paint(); go(kind); })); return; } hand(kind, app, g); };
+      return pressed && f.plain && why === 'NotAllowedError' ? refused(f) : offerOne(f);
     };
     /** 이 파일은 휴대폰이 바로 넘기지 못한다: 내려받고 그 앱을 연다 */ const hand = (kind, app, f) => { down(f); tell(`이 휴대폰은 이 파일을 바로 넘기지 못해서 내려받았어요. ${app}을 열고 ＋에서 “${f.name}”을 고르세요.`.replace('문자을', '문자를')); offer(...(kind === 'kakao' ? [b('toKakao big', '카카오톡 열기', kakaoApp)] : kind === 'sms' ? [b('toSms big', '문자 열기', () => smsGo('sms:'))] : [])); };
     /** 노트북: 사진은 복사해서 Ctrl+V 한 번이면 붙는다. 영상과 다른 파일은 복사할 수 없어 내려받는다 */
