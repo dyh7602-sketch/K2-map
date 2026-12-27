@@ -7,7 +7,8 @@ up 8126 || (cd "$REPO" && setsid python3 -m http.server 8126 >/dev/null 2>&1 &)
 if ! up 9000; then cp fb.json fb/firebase.json; (cd "$REPO" && node firebase/make-rules.mjs) > fb/rules.json; (cd fb && { [ -d node_modules/firebase-tools ] || npm i --silent firebase-tools@14; } && setsid npx firebase emulators:start --only database,auth --project staff-map-test > emu.log 2>&1 &); for i in $(seq 90); do up 9000 && break; sleep 1; done; fi
 ALL="home org co rows eve aiapp aidoc teach seal evelive give aifile del mates voicelive jdel lock cast crew ask know sos place drive door hall car wave memo sosay asklive two labs chat say dark conv neat goto wq flow laptop chatflow one lead leadp tool web write room addr bossos term roof find pmove pre preon keepon diary sostry killpost mine sendpick fence duty hold back quick job whom docview open sayfix side sayend sham deal gpsmap regfind panelout manual crewsham wins toolphone saysome shamsync smsdesk talklive carflow calm carwork earwire story jpics feat behind pttbtn pttdemo lapover air airmiss tall tallive talkdrill talldrill arena nearme saytext floordown regps handspot ptttwice okall putin overlap chatvoice films wayout coach othersite rest3 mute exits far dayfind mp4 voices private"; [ $# = 0 ] && set -- $ALL
 export KIND; PRE="-r ./aitext.cjs -r ./lane.cjs"; [ "$KIND" = 컴 ] && PRE="-r ./pc.cjs $PRE"; n=$((RANDOM % 9000 + 1000)); bad=0
-while [ $# -gt 0 ]; do set -- "$@"; B=("${@:1:4}"); shift ${#B[@]}
-  for t in "${B[@]}"; do n=$((n+1)); (LANE=$n timeout 180 node $PRE $t.cjs > "log/$KIND-$t.log" 2>&1 || grep -q "^FAIL" "log/$KIND-$t.log" || echo "FAIL 시험이 도중에 멈췄다" >> "log/$KIND-$t.log") & done; wait
-  for t in "${B[@]}"; do f=$(grep -c '^FAIL' "log/$KIND-$t.log"); echo "$KIND $t OK=$(grep -c '^OK' "log/$KIND-$t.log") FAIL=$f"; [ $f -gt 0 ] && { bad=1; grep '^FAIL' "log/$KIND-$t.log" | cut -c1-200; }; done
-done; exit $bad
+# 네 개까지 함께. 하나가 끝나면 바로 다음 것을 돌린다(느린 하나를 기다리지 않는다)
+one() { t=$1; LANE=$2 timeout 180 node $PRE $t.cjs > "log/$KIND-$t.log" 2>&1 || grep -q "^FAIL" "log/$KIND-$t.log" || echo "FAIL 시험이 도중에 멈췄다" >> "log/$KIND-$t.log"
+  f=$(grep -c '^FAIL' "log/$KIND-$t.log"); { echo "$KIND $t OK=$(grep -c '^OK' "log/$KIND-$t.log") FAIL=$f"; [ $f -gt 0 ] && grep '^FAIL' "log/$KIND-$t.log" | cut -c1-200; } ; [ $f -eq 0 ]; }
+export -f one; export PRE
+for t in "$@"; do n=$((n+1)); echo "$t $n"; done | xargs -P 4 -L 1 bash -c 'one "$0" "$1"'
