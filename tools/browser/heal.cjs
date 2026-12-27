@@ -1,0 +1,8 @@
+// 예전 파일과 새 파일이 섞여 앱이 시작하지 못하면 저절로 새로 받아 다시 연다
+const {chromium}=require('playwright');const ok=(n,v,x='')=>console.log(v?'OK  ':'FAIL',n,v?'':x),pc=process.env.KIND==='컴',U='http://localhost:'+(process.env.PORT||8126)+'/staff/?demo';
+(async()=>{const b=await chromium.launch(),mk=async set=>{const c=await b.newContext({viewport:{width:pc?1366:390,height:800},locale:'ko-KR'}),p=await c.newPage();p.setDefaultTimeout(25000);p.loads=0;p.on('load',()=>p.loads++);await set(p);await p.goto(U).catch(()=>{});return p},up=p=>p.waitForSelector('#towerMap .w').then(()=>true,()=>false);
+const bad={contentType:'text/javascript',body:'export const old=1;'};
+await Promise.all([(async()=>{let n=0;const p=await mk(p=>p.route('**/lib/voice.js*',r=>n++?r.continue():r.fulfill(bad)));ok('섞인 파일: 저절로 다시 열린다',await up(p)&&p.loads===2,p.loads);ok('가림막이 없다',!await p.isVisible('#healBox'))})(),
+(async()=>{let n=0;const p=await mk(p=>p.route('**/staff/staff.js*',r=>n++?r.continue():r.abort()));ok('파일을 못 받음: 저절로 다시 열린다',await up(p),p.loads)})(),
+(async()=>{const p=await mk(p=>p.route('**/lib/voice.js*',r=>r.fulfill(bad)));ok('계속 안 되면 단추',await p.waitForSelector('#healBox button').then(()=>true,()=>false));await p.waitForTimeout(2500);ok('끝없이 다시 열지 않는다',p.loads===3,p.loads);await p.screenshot({path:'HEAL.png'});await p.unroute('**/lib/voice.js*');await p.click('#healBox button');ok('단추를 누르면 열린다',await up(p))})(),
+(async()=>{const p=await mk(async()=>{});ok('평소에는 한 번만 연다',await up(p)&&p.loads===1&&!await p.isVisible('#healBox'),p.loads)})()]);await b.close()})().catch(e=>{console.log('FAIL',e.message.slice(0,300));process.exit(1)});
