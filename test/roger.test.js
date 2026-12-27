@@ -1,0 +1,8 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import { roger } from '../lib/roger.js';
+const posts = [['a', '정문'], ['b', '주차장 A'], ['c', '안내소'], ['d', '의무실']].map(([id, name], i) => ({ id, name, lat: 37 + i / 1000, lng: 127 })), crew = [['1', '김하늘', 'a'], ['2', '이바다', 'b'], ['3', '박구름', 'c'], ['4', '순찰1 강산', 'd']].map(([id, name, post], i) => ({ id, name, post, pos: { lat: 37 + i / 1000, lng: 127 } }));
+const say = t => { const r = roger(t, crew, posts); return r.list.map(x => `${x.id}${x.go ? `>${x.go.id}` : ''}`).join() + (r.named ? '' : ' 모두'); };
+test('이름을 부르면 그 사람만 그곳으로', () => { assert.equal(say('이바다 정문으로 이동해 주세요'), '2>a'); assert.equal(say('이바다님 정문으로 가 주세요.'), '2>a'); assert.equal(say('정문으로 이바다 이동 바랍니다'), '2>a'); assert.equal(say('바다씨 안내소로 가줘'), '2>c'); assert.equal(say('강산 정문 지원 바랍니다'), '4>a'); });
+test('여러 사람을 한 번에', () => { assert.equal(say('이바다 박구름 정문으로 이동하세요'), '2>a,3>a'); assert.equal(say('김하늘은 주차장 A로, 이바다는 안내소로 이동해 주세요'), '1>b,2>c'); assert.equal(say('안내소 근무자 정문으로 이동'), '3>a'); assert.equal(say('이바다 주차장A에서 의무실로 이동해 주세요'), '2>d'); });
+test('부르지 않은 말은 모두 대답만', () => { assert.equal(say('오늘도 안전하게 근무해 주세요'), '1,2,3,4 모두'); assert.equal(say(''), '1,2,3,4 모두'); assert.equal(say('정문에 줄이 깁니다'), '1,2,3,4 모두'); });
+test('모두 모이기와 가까운 사람', () => { assert.equal(say('전원 안내소로 집합하세요'), '1>c,2>c,3,4>c'); assert.equal(say('한 명 정문으로 지원 가 주세요'), '2>a'); });
+test('가지 말라는 말과 묻는 말에는 움직이지 않는다', () => { assert.equal(say('이바다 정문으로 가지 말고 그대로 계세요'), '2'); assert.match(roger('이바다 지금 어디예요', crew, posts).list[0].say, /주차장 A에 있/); assert.match(roger('이바다 정문으로 이동', crew, posts).list[0].say, /^네, 알겠습니다/); });
