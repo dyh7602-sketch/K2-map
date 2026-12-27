@@ -853,3 +853,4 @@ body #meTop { box-sizing:border-box; flex:none !important; width:100%; margin:0 
 .hereAsk .pair .hereNo, #hereCard .hereMan { background:#eef1f8; } #findList .ownHit { border-color:#0b7a4b; background:#e6f6ee; color:#131722; }
 @media (max-width:999px) { .hering :is(#pttRow, #duo, #duoDone) { display:none !important; } } .hering #tower .hold > #pttAll { display:none; }
 /* 끄기를 누르면 말하기 칸은 바로 사라진다 */ #duoForm.gone { display:none !important; }
+/* 근무자를 누르면 늘 있는 작은 단추, 그린 테두리를 행사장으로 */ .hereMini { display:flex; gap:7px; margin:0 0 8px; } .hereMini button { flex:1; min-height:40px; padding:0 8px; border:1.5px solid #0b7a4b; border-radius:12px; background:#e6f6ee; color:#0b5c39; font:inherit; font-size:14.5px; font-weight:800; } .fixAsk .areaB { background:#0b7a4b; color:#fff; } #toolBox .toolAsk .siteB { border-color:#0b7a4b; background:#0b7a4b; color:#fff; }
