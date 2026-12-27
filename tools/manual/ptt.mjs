@@ -1,0 +1,26 @@
+// 무선 PTT 버튼 연결하는 법(PDF). 쓰는 법: OUT=그림폴더/ node tools/manual/ptt.mjs  (연습 앱이 PORT(8126)에서 열려 있어야 한다)
+import { createRequire } from 'module'; import { fileURLToPath } from 'url';
+const { chromium } = createRequire(import.meta.url)('playwright'), docs = fileURLToPath(new URL('../../docs/', import.meta.url)), b = await chromium.launch();
+const c = await b.newContext({ viewport: { width: 390, height: 780 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, locale: 'ko-KR' }), p = await c.newPage(), pics = [];
+await p.addInitScript(() => { localStorage.setItem('onj-no-install', '1'); localStorage.setItem('onj-no-first', '1'); });
+await p.goto(`http://localhost:${process.env.PORT || 8126}/staff/?demo`); await p.waitForTimeout(3000); await p.evaluate(() => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); });
+const bar = await p.evaluate(() => { const r = document.querySelector('#soundTop'), v = [...document.querySelectorAll('button')].find(b => b.offsetParent && b.textContent.trim() === '소리 선택') ?? r; const q = v.getBoundingClientRect(); return { x: 0, y: Math.max(0, q.top - 60), width: 390, height: Math.min(780 - Math.max(0, q.top - 60), 120) }; });
+const shot = async clip => pics.push('data:image/png;base64,' + (await p.screenshot(clip ? { clip } : {})).toString('base64')), box = async () => { const g = p.locator('#pttBox'); await g.scrollIntoViewIfNeeded(); const r = await g.boundingBox(); await shot({ x: r.x - 6, y: r.y - 6, width: r.width + 12, height: Math.min(r.height + 12, 780 - r.y + 6) }); };
+await shot(bar); await p.evaluate(() => document.querySelector('#soundTop').click()); await p.waitForTimeout(500); await box(); await p.click('#pttGo'); await p.waitForTimeout(300); await box(); await p.keyboard.press('Enter'); await p.waitForTimeout(400); await box();
+const html = `<meta charset="utf-8"><style>@page{size:A4;margin:14mm}body{font:15px/1.6 'Noto Sans KR','Noto Sans CJK KR',sans-serif;color:#111;margin:0}h1{font-size:27px;margin:0 0 4px}h2{font-size:19px;margin:20px 0 8px;padding:6px 12px;background:#0f1f4b;color:#fff;border-radius:8px;break-after:avoid}p{margin:6px 0}.s{display:grid;grid-template-columns:34px 1fr 235px;gap:12px;align-items:center;border:1px solid #cbd5e1;border-radius:12px;padding:10px 12px;margin:8px 0;break-inside:avoid}.s.t{grid-template-columns:34px 1fr}.n{width:34px;height:34px;border-radius:50%;background:#c2410c;color:#fff;font-weight:700;font-size:18px;display:grid;place-items:center}.s img{width:235px;border:1px solid #cbd5e1;border-radius:8px}table{border-collapse:collapse;width:100%;break-inside:avoid}td,th{border:1px solid #94a3b8;padding:7px 10px;text-align:left;vertical-align:top}th{background:#e2e8f0}.w{border:2px solid #c2410c;border-radius:12px;padding:8px 14px;margin:12px 0;break-inside:avoid}small{color:#475569}</style>
+<h1>무선 PTT 버튼 연결하는 법</h1><small>ON-지기 근무자 앱·관리자 앱 (안드로이드 휴대폰 기준)</small>
+<div class="w"><b>먼저 아실 것.</b> 무선 버튼은 두 가지입니다. <b>키보드나 리모컨처럼 이어지는 버튼</b>은 ON-지기에서 쓸 수 있습니다. <b>젤로(Zello) 같은 앱 전용 버튼</b>은 지금은 신호가 ON-지기까지 오지 않습니다. 겉모습으로는 알기 어려우니, 아래 순서대로 해 보면 5분 안에 알 수 있습니다.</div>
+<h2>1. 휴대폰과 버튼 잇기 (처음 한 번)</h2>
+<div class="s t"><div class="n">1</div><div>버튼을 켜고 길게 눌러 불빛이 깜빡이게 합니다. <small>버튼마다 달라서, 안 되면 버튼 설명서의 “페어링”을 보세요.</small></div></div>
+<div class="s t"><div class="n">2</div><div>휴대폰 <b>설정 → 연결 → 블루투스</b>를 켜고, 목록에 새로 나온 버튼 이름을 누릅니다.</div></div>
+<div class="s t"><div class="n">3</div><div>버튼 이름 아래에 <b>“연결됨”</b>이 나오면 됩니다. <small>젤로 같은 다른 무전 앱이 켜져 있으면 닫아 주세요.</small></div></div>
+<h2>2. ON-지기에서 말하기 버튼으로 정하기</h2>
+<div class="s"><div class="n">4</div><div>ON-지기를 열고 <b>[소리 선택]</b>을 누릅니다. <small>근무자 앱은 화면 맨 위쪽에 있습니다.</small></div><img src="${pics[0]}"></div>
+<div class="s"><div class="n">5</div><div>맨 아래로 내려 <b>“블루투스 버튼으로 말하기”</b>의 <b>[말하기 버튼 정하기]</b>를 누릅니다.</div><img src="${pics[1]}"></div>
+<div class="s"><div class="n">6</div><div>15초 안에 <b>무선 버튼을 한 번</b> 누릅니다.</div><img src="${pics[2]}"></div>
+<div class="s"><div class="n">7</div><div>“○○ 버튼을 누르면 말하기가 켜져요”로 바뀌면 끝입니다.</div><img src="${pics[3]}"></div>
+<h2>3. 쓰는 법</h2><table><tr><th style="width:38%">이렇게 누르면</th><th>이렇게 됩니다</th></tr><tr><td><b>누르고 있는 동안</b> 말하기</td><td>삑 소리가 나면 말하고, 손을 떼면 보내집니다.</td></tr><tr><td><b>한 번 톡</b> 누르고 말하기</td><td>말이 끝나면 저절로 보내집니다. 한 번 더 누르면 바로 보내집니다.</td></tr></table>
+<p><b>ON-지기가 화면에 켜져 있을 때만</b> 버튼이 됩니다. 화면을 끄거나 카톡을 보는 동안에는 무전이 들리기는 하지만, 버튼으로 말할 수는 없습니다. 웹앱이라서 생기는 한계입니다.</p>
+<h2>4. 6번에서 버튼을 눌러도 아무 일이 없으면</h2><table><tr><th style="width:38%">확인할 것</th><th>하는 법</th></tr><tr><td>연결이 끊겼다</td><td>블루투스 목록에 “연결됨”인지 봅니다. 버튼을 껐다 켜고 다시 해 봅니다.</td></tr><tr><td>버튼에 모드가 여러 개 있다</td><td>설명서에서 <b>“HID”, “키보드”, “리모컨”</b> 모드를 찾아 바꿉니다. “Zello”, “BLE”, “SPP” 모드에서는 안 됩니다.</td></tr><tr><td>음악 버튼처럼 되는 버튼이다</td><td>[소리 선택]에서 <b>“유선 이어폰 버튼으로 말하기”</b>의 체크를 뺐다가 다시 넣고, 버튼을 눌러 봅니다. <small>될 수도 있고 안 될 수도 있습니다.</small></td></tr><tr><td>누르면 휴대폰 소리 크기만 바뀐다</td><td>셀카 리모컨 방식입니다. 이 신호는 휴대폰이 먼저 가져가서 쓰기 어렵습니다.</td></tr><tr><td>다 해도 안 된다</td><td>앱 전용 버튼입니다. <b>버튼 이름이나 사진</b>을 만능이에게 보내 주시면 이을 수 있는지 따로 찾아보겠습니다.</td></tr></table>
+<p><small>이 순서는 컴퓨터로 만든 시험용 휴대폰 화면에서 확인했습니다. 실제 무선 버튼으로는 아직 확인하지 못했습니다. 아이폰도 확인하지 못했습니다.</small></p>`;
+const q = await b.newPage(); await q.setContent(html); await q.waitForTimeout(300); await q.pdf({ path: docs + '무선_PTT_버튼_연결하는_법.pdf', format: 'A4', printBackground: true, preferCSSPageSize: true }); await b.close();
