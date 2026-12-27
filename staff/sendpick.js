@@ -5,7 +5,7 @@ export function sendPicker(h) {
   const down = f => { const u = URL.createObjectURL(f); h('a', { href: u, download: f.name }).click(); setTimeout(() => URL.revokeObjectURL(u), 6e4); };
   /** o: { title, text, file(만드는 함수 또는 File), log(일지로 보내기), say(알림) } */
   return function open(o) {
-    const msg = h('p', { className: 'hint', role: 'status' }), tell = t => { msg.textContent = t; }, shut = () => box.close(); let ready = null; const file = () => ready ??= Promise.resolve(typeof o.file === 'function' ? o.file() : o.file).catch(() => null); if (o.file) file();
+    const msg = h('p', { className: 'hint', role: 'status' }), tell = t => { msg.textContent = t; }, shut = () => box.close(); let ready = null; const file = () => ready ??= Promise.resolve(typeof o.file === 'function' ? o.file(tell) : o.file).catch(() => null); if (o.file) file();
     const share = async (app, f) => { const d = f ? { files: [f] } : { text: o.text, title: o.title }; if (!navigator.share || f && !navigator.canShare?.(d)) return false; try { await navigator.share(d); shut(); } catch (e) { if (e.name !== 'AbortError') return false; if (o.now) shut(); } return true; };
     const copy = async t => { try { await navigator.clipboard.writeText(t); return true; } catch { return false; } };
     const say = { kakao: '카카오톡을', sms: '[메시지]를', mail: '메일을' }, next = h('div', { className: 'sendNext' }), offer = (...l) => next.replaceChildren(...l), kakaoApp = () => { location.href = /Android/i.test(navigator.userAgent) ? 'intent://launch#Intent;scheme=kakaotalk;package=com.kakao.talk;end' : 'kakaotalk://launch'; };
