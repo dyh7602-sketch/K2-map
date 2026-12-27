@@ -1,0 +1,4 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import { joinSound, wavBytes } from '../lib/voicefile.js';
+test('목소리 여러 개를 사이를 두고 하나로 잇는다', () => { const a = new Float32Array(10).fill(.5), o = joinSound([a, a], 10, .4); assert.equal(o.length, 24); assert.equal(o[9], .5); assert.equal(o[12], 0); assert.equal(o[14], .5); });
+test('너무 길면 정한 길이에서 끝낸다', () => { const a = new Float32Array(100).fill(1), o = joinSound([a, a, a], 10, 0, 15); assert.equal(o.length, 150); assert.equal(o[149], 1); });
+test('wav 머리글이 맞고 소리가 넘치지 않는다', () => { const b = wavBytes(Float32Array.of(0, 2, -2), 16000), d = new DataView(b.buffer); assert.equal(String.fromCharCode(...b.subarray(0, 4)), 'RIFF'); assert.equal(d.getUint32(24, true), 16000); assert.equal(d.getUint32(40, true), 6); assert.equal(d.getInt16(46, true), 32767); assert.equal(d.getInt16(48, true), -32767); });
