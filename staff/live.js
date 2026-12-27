@@ -33,6 +33,7 @@ export function joinBox() {
 }
 export async function start(board, { makePlan, center }) {
   const S = board.state, own = new URLSearchParams(location.hash.slice(1)), sid = own.get('s'), role = sid ? 'worker' : 'owner', tree = {}, pics = new Map(), wanted = new Set(), sent = new Set(), calls = {}; S.sites.length = 0;
+  /* 근무자가 확인한 지시: 저장소의 확인 기록은 상황실만 읽을 수 있어서, 새로 고치면 모두 ‘안 본 것’으로 되살아났다. 이 기기에도 적어 둔다(8일) */ const readKey = `onj-my-read-${sid}`; if (sid) try { tree.mineRead = Object.fromEntries(Object.entries(JSON.parse(localStorage.getItem(readKey) ?? '{}')).filter(([, t]) => Date.now() - t < 6912e5)); } catch { tree.mineRead = {}; }
   const here = location.href, wantsIn = new URLSearchParams(location.search).has('join'); document.title = 'ON-지기'; screen('ON-지기', '연결하고 있어요');
   if (/KAKAOTALK/i.test(navigator.userAgent)) { screen('크롬에서 열어 주세요', '카카오톡 안에서는 위치와 마이크가 잘 안 될 수 있어요.', h('a', { className: 'main', href: `kakaotalk://web/openExternal?url=${encodeURIComponent(here)}`, textContent: '크롬으로 열기' })); return new Promise(() => {}); }
   const { auth, db } = connect(role);
@@ -131,7 +132,7 @@ export async function start(board, { makePlan, center }) {
     const closeOld = async id => { const x = await val(`lobby/${id}`); if (!x || x.e) return; for (const root of ROOTS.filter(r => r !== 'pics')) { const v = await val(`${root}/${id}`); const list = units(root, id, v); if (list.length) await sendAll(Object.fromEntries(list)); } for (const m of Object.keys(await val(`log/${id}`) ?? {})) { const p = await val(`pics/${id}/${m}`).catch(() => null); if (p && !p.e) await send(`pics/${id}/${m}`, p); } };
     // 실시간 영상: 상황실은 켜져 있는 영상을 보기만 한다. 규칙이 예전 것이면 이 기능만 빠진다
     const castOf = {}, castStop = new Map(); api.casts = () => liveCasts(castOf); api.oncast = () => {};
-    /** 실시간 무전을 그 행사장 모두에게. 칸 하나를 덮어쓴다. null이면 비운다 */ api.airOut = async (id, p) => { const at = `files/${id}/air`; await set(ref(db, at), await seal.lock(at, { at: Date.now(), all: true, data: JSON.stringify(p ?? { air: 1, k: '-', n: 0, z: 1 }) })); };
+    /** 실시간 무전을 그 행사장 모두에게. 칸 하나를 덮어쓴다. null이면 비운다 */ /* 잠그는 동안 순서가 바뀌면 받는 쪽이 앞 조각을 버린다. 차례대로 */ let airLine = Promise.resolve(); api.airOut = (id, p) => airLine = airLine.catch(() => {}).then(() => airOut1(id, p)); const airOut1 = async (id, p) => { const at = `files/${id}/air`; await set(ref(db, at), await seal.lock(at, { at: Date.now(), all: true, data: JSON.stringify(p ?? { air: 1, k: '-', n: 0, z: 1 }) })); };
     const memoStop = new Map(), goStop = new Map(), airs = new Map(), airSeen = (id, v) => { for (const [who, c] of Object.entries(v ?? {})) { const k = `cast/${id}/${who}/ans/air`; if (!c?.ans?.air || airs.has(k)) continue; airs.set(k, hearAir(k, x => { if (x === null) { airs.get(k)?.stop(); airs.delete(k); } else api.onair?.(id, who, x); }, () => airs.delete(k))); } }, watchCast = id => { if (castStop.has(id)) return; /* 근무자가 들을 칸을 미리 만들어 둔다 */ get(ref(db, `files/${id}/air`)).then(q => { if (!q.exists()) return api.airOut(id, null); }).catch(e => console.warn('air', e?.code ?? e)); const l = listen(`cast/${id}`, v => { castOf[id] = v; airSeen(id, v); api.oncast(); }, () => { castStop.delete(id); delete castOf[id]; }); castStop.set(id, l); };
     /** 근무자가 보낸 목소리. 1분 반 뒤에 저장소에서 지워지고, 이 휴대폰은 최근 것만 기억한다 */
     /** 근무자가 찍어 보낸 영상 가운데 조각이 다 온 것 */
@@ -199,6 +200,7 @@ export async function start(board, { makePlan, center }) {
     api.cutOff = async (s, id) => { await set(ref(db, `cast/${s}/${id}`), null).catch(() => {}); };
     /** 고른 기록만 지운다: { log: [번호], notices: [지시] } */
     /** 잘못 들린 근무자의 말을 바로잡은 글로 바꾼다 */
+    /** 그 사람 머리 위 말풍선의 글도 */ api.fixBubble = (s, w, id, text) => { const p = `live/${s}/${w}/bubble`, old = tree.live?.[s]?.[w]?.bubble; if (old?.id !== id) return Promise.resolve(); const v = clean({ ...old, text: text.slice(0, 200) }); put(p, v); fresh(); return send(p, v); };
     api.fixLog = (s, id, text) => { const p = `log/${s}/${id}`, old = tree.log?.[s]?.[id]; if (!old) return Promise.resolve(); const v = clean({ ...old, text: text.slice(0, 200) }); put(p, v); fresh(); return send(p, v); };
     api.dropRecords = async (s, gone) => { const kept = keptPics(tree), out = {}; for (const m of gone.log) { out[`log/${s}/${m}`] = out[`answers/${s}/${m}`] = out[`office/${s}/calls/${m}`] = null; if (!kept.has(m)) out[`pics/${s}/${m}`] = null; } for (const n of gone.notices) { out[n.to === 'all' ? `notices/${s}/${n.id}` : `to/${s}/${n.to}/notices/${n.id}`] = null; out[`read/${s}/${n.id}`] = null; } for (const p of Object.keys(out)) put(p, null); if (Object.keys(out).length) await update(ref(db), out); };
     /** 근무자 한 사람과 그 사람이 남긴 것을 지운다 */
@@ -274,7 +276,7 @@ export async function start(board, { makePlan, center }) {
         sent.add(m.id); const up = [send(`log/${sid}/${m.id}`, clean({ w: me, text: m.text, at: m.at, kind: m.radio ? `무전${m.kind}` : m.kind, place: m.ref ? `#${m.ref}` : m.place, urgent: m.urgent, open: m.open, pic: m.voice ? 'voice' : m.media?.type }))]; if (m.voice && m.clip) { const v = `cast/${sid}/${me}/ans/v${m.id}`; up.unshift(send(v, m.clip)); onDisconnect(ref(db, v)).remove().catch(() => {}); setTimeout(() => set(ref(db, v), null).catch(() => {}), 9e4); } if (m.media) up.push(send(`pics/${sid}/${m.id}`, clean({ w: me, url: m.media.still, width: m.media.w, height: m.media.h, at: m.at })));
         Promise.all(up).catch(fail('메시지를'));
       }
-      for (const n of board.noticesFor(me)) if (n.read[me] && calls[n.id] !== 1) { calls[n.id] = 1; set(ref(db, `read/${sid}/${n.id}/${me}`), n.read[me]).catch(fail('확인을')); }
+      for (const n of board.noticesFor(me)) if (n.read[me] && calls[n.id] !== 1) { calls[n.id] = 1; if (tree.mineRead && !tree.mineRead[n.id]) { tree.mineRead[n.id] = n.read[me]; try { localStorage.setItem(readKey, JSON.stringify(tree.mineRead)); } catch { /* 적을 수 없는 휴대폰 */ } } set(ref(db, `read/${sid}/${n.id}/${me}`), n.read[me]).catch(fail('확인을')); }
       // 전체 맵을 허락받은 동안에만 동료의 위치를 듣는다
       const see = board.canSeeAll(me); if (see && !watching) { watching = listen(`live/${sid}`, v => { const own = tree.live?.[sid]?.[me]; put(`live/${sid}`, v); if (own) put(`live/${sid}/${me}`, own); fresh(); }, () => { watching = null; }); } else if (!see && watching) { watching.stop(); watching = null; const own = tree.live?.[sid]?.[me]; put(`live/${sid}`, own ? { [me]: own } : null); fresh(); }
     };
