@@ -912,3 +912,20 @@ body #meTop { box-sizing:border-box; flex:none !important; width:100%; margin:0 
 .sheetX, #duoX, #worker #exit { border-color:var(--red) !important; background:var(--red) !important; color:#fff !important; }
 /* 12/29: 길 안내 "가고 싶은 건물이나…" 글을 조금 더 크게 */
 #heard.pickTip, #duoDone.pickTip { font-size:19px !important; font-weight:800; line-height:1.35; }
+/* 12/29 근무자 스케줄: 맨 아래 긴 단추, 왼쪽 숫자가 깜빡 */
+#meTabs #planMe { flex:2.4 1 0; display:flex; align-items:center; justify-content:center; gap:6px; background:#1d4ed8; color:#fff; }
+#meTabs #planMe .planN { display:inline-grid; place-items:center; min-width:22px; height:22px; padding:0 6px; border-radius:11px; background:#ffd02e; color:#131722; font-style:normal; font-size:13px; animation:planBlink .8s infinite alternate; }
+#meTabs #planMe .planN[hidden] { display:none; }
+@keyframes planBlink { from { opacity:1; transform:scale(1.12); } to { opacity:.3; transform:scale(.92); } }
+#planBox { width:min(520px, calc(100vw - 24px)); max-height:calc(var(--vh, 100dvh) - 40px); overflow-y:auto; }
+#planBox .planLabel { display:block; margin:6px 0 4px; font-weight:800; }
+#planBox textarea { width:100%; min-height:90px; white-space:pre-wrap; overflow-wrap:anywhere; resize:vertical; font:inherit; font-size:16px; }
+#planBox .todayOne.fresh { border-left:5px solid #ffd02e; }
+#planBox .past { opacity:.55; }
+#planBox > .main { width:100%; margin-top:10px; }
+#today .todayWho { display:flex; gap:6px; margin:0 0 8px; }
+#today .todayWho button { flex:1 1 0; min-height:42px; }
+/* 12/29: 근무자 위 줄은 [지정 관리]만 남기고, 새로 고침은 조금 크게 */
+#meTop #pastMe, #meTop #soundMe { display:none !important; }
+#meTop #freshMe { min-width:54px; min-height:48px; }
+#meTop #freshMe svg { width:28px; height:28px; }
