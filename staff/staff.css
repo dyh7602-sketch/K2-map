@@ -943,3 +943,12 @@ body #meTop { box-sizing:border-box; flex:none !important; width:100%; margin:0 
 #pttQuick[hidden] { display:none; }
 #pttQuick button { min-height:28px; padding:2px 8px; border:1.5px solid #1d4ed8; border-radius:9px; background:#fff; color:#10204a; font:inherit; font-size:12px; font-weight:700; line-height:1.15; text-align:start; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; box-shadow:0 1px 6px #0003; }
 #pttQuick button.qX { border-color:var(--red); background:var(--red); color:#fff; text-align:center; }
+/* 12/29: [말하기] 창을 작게. 지도를 덜 가리게 (근무자·관리자 휴대폰·노트북) */
+body #duoForm.pick #duoHow button { min-height:44px; font-size:15px; }
+body #duoForm.pick { gap:5px; padding:6px 8px 7px; }
+body #duoForm.pick p { font-size:13px; }
+@media (min-width:1000px) { body #duoForm:not([hidden]) { width:330px; } body #duoForm.pick #duoHow button { min-height:38px; font-size:14px; } body #duoForm div button { min-height:38px; } }
+body #sayBox { padding:10px 12px; max-height:min(62dvh, calc(100dvh - 24px)); margin:auto auto 10px; }
+body #sayBox .preHead { font-size:16px; margin-bottom:4px; } body #sayBox .preHead button { min-height:38px; font-size:14px; }
+body #sayBox .sayBig { margin-top:5px; padding:6px 8px 6px 11px; } body #sayBox .sayBig b { font-size:15.5px; } body #sayBox .sayBig small { font-size:11.5px; }
+body #sayBox .sayBig :is(.v, .t) { min-height:42px; font-size:14px; } body #sayBox .fill, body #sayBox .fileB { min-height:40px; font-size:14.5px; }
