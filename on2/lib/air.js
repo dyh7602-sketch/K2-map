@@ -18,7 +18,8 @@ export function thin(from, to = RATE) { let left = [], at = 0; const k = from / 
 export function readAir(v) { try { const p = typeof v === 'string' ? JSON.parse(v) : null; return p?.air === 1 && typeof p.k === 'string' && p.k.length < 40 && Number.isInteger(p.n) && (p.d === undefined || typeof p.d === 'string' && p.d.length < 20000) ? p : null; } catch { return null; } }
 const TAP = `registerProcessor('air', class extends AudioWorkletProcessor { process(i) { const c = i[0][0]; if (c) this.port.postMessage(c.slice()); return true; } })`;
 /** 말하기 시작. put(조각): 조각마다 부른다 → { stop(): Promise<{ peak, secs }> } · 마이크를 못 쓰면 Error */
-export async function airMic(put, { id, bitMs = BIT, device = null, ready = null, onLevel = null } = {}) {
+export async function airMic(put, { id, bitMs = BIT, device = null, ready = null, onLevel = null, tap = null } = {}) {
+  /* tap: 손이 닿은 순간 이미 열어 둔 마이크와 소리 처리 상자(lib/micwarm.js). 모아 둔 앞소리부터 보낸다 */ if (tap) return airTap(put, { id, bitMs, onLevel, tap });
   /* 마이크가 켜지기를 기다리는 동안 나머지를 미리 준비해, 첫마디가 늦거나 잘리지 않게 한다(아이폰은 마이크가 열린 뒤에 만들어야 소리가 맞다) */
   const early = !/iPhone|iPad|Macintosh/.test(navigator.userAgent), make = () => { const c = new AudioContext(), u = URL.createObjectURL(new Blob([TAP], { type: 'text/javascript' })); return { c, tap: Promise.resolve(c.audioWorklet?.addModule(u)).then(() => !!c.audioWorklet, () => false).finally(() => URL.revokeObjectURL(u)) }; }; let kit = early ? make() : null, stream;
   try { /* ready: 단추에 손이 닿은 순간 미리 켠 마이크 */ stream = await ready?.catch(() => null) ?? await navigator.mediaDevices.getUserMedia({ audio: { ...(device && { deviceId: { ideal: device } }), ...MIC } }); } catch (e) { kit?.c.close().catch(() => {}); throw e; }
@@ -30,6 +31,13 @@ export async function airMic(put, { id, bitMs = BIT, device = null, ready = null
     const mute = ctx.createGain(); mute.gain.value = 0; src.connect(node).connect(mute).connect(ctx.destination);
     return { stream, get peak() { return peak; }, stop(more = {}) { if (over) return { peak, secs: all / RATE }; buf.push(...wash.rest()); flush(true); over = true; off(); put({ air: 1, k: id, n: ++n, z: 1, ok: peak > .008 ? 1 : 0, ...more }); return { peak, secs: all / RATE }; } };
   } catch (e) { off(); throw e; }
+}
+/** 열어 둔 마이크로 무전: 마이크와 상자는 닫지 않고 돌려준다(이어지는 무전을 바로 잡게) */
+async function airTap(put, { id, bitMs, onLevel, tap }) {
+  const ctx = tap.ctx; ctx.resume?.(); const small = thin(ctx.sampleRate), wash = cleaner(RATE), st = { p: 0, i: 0 }, want = Math.round(RATE * bitMs / 1000) & ~1; let buf = [], n = 0, peak = 0, all = 0, over = false, sq = 0, cnt = 0;
+  const flush = last => { while (buf.length >= want || last && buf.length > 1) { const x = buf.splice(0, want); let s = 0; for (const v of x) s += v * v; peak = Math.max(peak, Math.sqrt(s / x.length)); all += x.length; put({ air: 1, k: id, n: ++n, d: pack(x, st) }); } }, eat = x => { if (over) return; const y = small(x); if (onLevel) { for (const v of y) sq += v * v; cnt += y.length; if (cnt >= RATE / 10) { onLevel(Math.sqrt(sq / cnt)); sq = cnt = 0; } } buf.push(...wash(y)); flush(false); };
+  for (const x of tap.take()) eat(x); tap.feed(eat);
+  return { stream: tap.stream, get peak() { return peak; }, stop(more = {}) { if (over) return { peak, secs: all / RATE }; buf.push(...wash.rest()); flush(true); over = true; tap.done(); put({ air: 1, k: id, n: ++n, z: 1, ok: peak > .008 ? 1 : 0, ...more }); return { peak, secs: all / RATE }; } };
 }
 /** ON-지기2 무전 신호음(사용자 말, 2026-12-29): 받는 쪽에서 목소리 앞에 짧은 "삑", 끝나면 짧은 "삑삑". 이어폰에서 귀가 아프지 않은 크기. [주파수, 길이(초)], 주파수 0은 쉼 */
 export const CHIRP = [[1000, .13]], END_BEEP = [[1200, .05], [0, .03], [1200, .05]];
