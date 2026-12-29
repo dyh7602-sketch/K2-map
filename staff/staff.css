@@ -937,3 +937,9 @@ body #meTop { box-sizing:border-box; flex:none !important; width:100%; margin:0 
 #bar #moreOpen, #worker #more { display:none !important; }
 #schedBox .planMore { display:grid; gap:6px; margin-top:10px; }
 #schedBox .planMore button { width:100%; min-height:44px; }
+/* 12/29: 무전을 받으면 PTT 오른쪽에 작게 뜨는 기본 답변 */
+#pttMeRow { position:relative; }
+#pttQuick { position:absolute; left:calc(50% + 92px); right:6px; bottom:4px; display:flex; flex-direction:column; gap:3px; pointer-events:auto; z-index:6; }
+#pttQuick[hidden] { display:none; }
+#pttQuick button { min-height:28px; padding:2px 8px; border:1.5px solid #1d4ed8; border-radius:9px; background:#fff; color:#10204a; font:inherit; font-size:12px; font-weight:700; line-height:1.15; text-align:start; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; box-shadow:0 1px 6px #0003; }
+#pttQuick button.qX { border-color:var(--red); background:var(--red); color:#fff; text-align:center; }
