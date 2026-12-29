@@ -2307,8 +2307,8 @@ let backTo = null; function sayBack(b, c) {
 }
 /** 자주 안 쓰는 것은 접어 두어 지도를 넓게 쓴다 */
 const openMore = on => { $('shotMenu').hidden = true; if (!on) $('mySpot').hidden = true; $('more').hidden = !on; $('moreOpen').textContent = on ? '접기' : '더보기'; $('moreOpen').setAttribute('aria-expanded', on); }; $('moreOpen').onclick = () => openMore($('more').hidden);
-const small = () => innerWidth < 1000; let panelOpen = false; try { panelOpen = localStorage.getItem('on2-staff-panel') === 'open'; } catch { /* 기억을 못 해도 된다 */ }
-function openPanel(on) { panelOpen = on; if (wide0()) tabShow(on); try { localStorage.setItem('on2-staff-panel', on ? 'open' : 'closed'); } catch { /* 위와 같음 */ } fitPanel(); }
+const small = () => innerWidth < 1000; let panelOpen = false; try { panelOpen = localStorage.getItem('on2-panel') === 'open'; } catch { /* 기억을 못 해도 된다 */ }
+function openPanel(on) { panelOpen = on; if (wide0()) tabShow(on); try { localStorage.setItem('on2-panel', on ? 'open' : 'closed'); } catch { /* 위와 같음 */ } fitPanel(); }
 /** 지도는 화면 가득 두고, 아래를 덮는 만큼 가운데를 위로 올린다 */
 function fitPanel() { $('panel').classList.toggle('closed', small() && !panelOpen && !whole); document.body.classList.toggle('panelUp', small() && panelOpen && !whole); T.map.setPadding?.({ top: 0, left: 0, right: 0, bottom: small() ? $('panel').offsetHeight : 0 }); M.map.setPadding?.({ top: 40, left: 0, right: 0, bottom: small() ? 80 : 0 }); }
 addEventListener('resize', fitPanel); fitPanel();
