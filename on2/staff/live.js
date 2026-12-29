@@ -11,7 +11,7 @@ import { sealer, siteKey, newKey, lockKey, openKey, units, bizNumber, bizText, w
 import { ownerView, workerView, changes, hydrate, stale, keptPics, clean, ROOTS } from '../lib/sync.js';
 
 // 비밀번호가 아니라 저장소 주소다. 정보는 저장소의 보안 규칙이 지킨다
-export const CONFIG = { apiKey: 'AIzaSyDEo0MbQ4Pkkr6Jd0egiO5ch_Qsr-12pJs', authDomain: 'staff-map-5a1cc.firebaseapp.com', databaseURL: 'https://staff-map-5a1cc-default-rtdb.asia-southeast1.firebasedatabase.app', projectId: 'staff-map-5a1cc', appId: '1:178001870626:web:aed5e030b783ab2fb96f7b' };
+export const CONFIG = {"apiKey": "AIzaSyC7am6UqBc0YQWvSY8pSGkvbQLLSJuT1BE", "authDomain": "onjigi-2.firebaseapp.com", "databaseURL": "https://onjigi-2-default-rtdb.asia-southeast1.firebasedatabase.app", "projectId": "onjigi-2", "appId": "1:22979955056:web:e687b191797b04a78527b5"};
 const $ = id => document.getElementById(id), LOCAL = location.hostname === 'localhost' && ['test', null].includes(new URLSearchParams(location.search).get('live'));
 const h = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 function screen(title, text, ...more) { $('login').hidden = false; /* 어느 안내 화면에서든 아무것도 안 고르고 나갈 수 있다 */ const out = /^(ON-지기)$/.test(title) ? [] : [h('button', { type: 'button', className: 'sheetX', textContent: '✕ 나가기', onclick: () => { try { sessionStorage.setItem('on2-out', '1'); } catch { /* 못 적어도 된다 */ } location.href = location.pathname; } })]; $('login').replaceChildren(h('div', {}, ...out, h('h2', { textContent: title }), h('p', { textContent: text }), ...more)); }
