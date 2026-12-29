@@ -1372,7 +1372,7 @@ function liveTick() {
     heardOf.ask = new Set(asks); msgs.forEach(id => heardOf.log.add(id)); if (askId && board.find(askId)?.status !== 'waiting') askId = null;
   }
   if (live.master) { if (!$('bossPhone').dataset.on) { $('bossPhone').dataset.on = 1; $('bossPhone').value = live.contact ? phoneText(live.contact) : ''; } companies(); }
-  live.push(); live.shareAll?.(); $('mode').textContent = live.trouble || (live.offline ? '인터넷 연결이 끊겼어요' : role === 'owner' ? !live.first(site.id) ? '함께 맡은 총괄 · 연결됨' : live.master ? '관리자 K2 · 연결됨' : `${live.org.name} · ${dayText(live.org.until)}까지` : `${labOf('crew')} · 연결됨`);
+  live.push(); live.shareAll?.(); $('mode').textContent = live.trouble || (live.offline ? '인터넷 연결이 끊겼어요' : role === 'owner' ? !live.first(site.id) ? '함께 맡은 총괄 · 연결됨' : live.master ? '개발자 K2 · 연결됨' : `${live.org.name} · ${dayText(live.org.until)}까지` : `${labOf('crew')} · 연결됨`);
 }
 /** 회사 허가(마스터만): 요청 허락, 한 번 쓰는 코드, 기간 늘리기와 멈추기 */
 const dayText = t => new Date(t).toLocaleDateString('ko-KR', { ...(new Date(t).getFullYear() !== new Date().getFullYear() && { year: 'numeric' }), month: 'long', day: 'numeric' }) + ` ${clock(t)}`, codeText = c => `${c.slice(0, 4)}-${c.slice(4)}`;
