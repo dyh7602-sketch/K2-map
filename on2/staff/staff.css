@@ -915,3 +915,5 @@ body #meTop { box-sizing:border-box; flex:none !important; width:100%; margin:0 
 /* ON-지기2 근무자: 안 본 말 네모 줄·[모두 확인] 줄 대신 PTT 옆 말풍선 하나 (2026-12-29) */ #okRow, #noteLine { display:none !important; }
 
 /* ON-지기2 근무자: 맨 아래 [무전 다시 듣기]도 [사진]처럼 색 단추, 오늘 무전 수 숫자 (2026-12-29) */ #meTabs #againMe { position:relative; background:#1d4ed8; color:#fff; } #meTabs #againMe .roomNew { top:-7px; right:-3px; }
+
+/* ON-지기2 근무자: 숫자는 맨 아래 [무전 다시 듣기]에만. 말하기 단추 숫자 없앰, 다시 듣기 글씨 한 단계 크게 (2026-12-29) */ body[data-role=worker] #mic[data-miss]::after { display:none; } body[data-role=worker] #mic[data-miss] { animation:none; } #meTabs #againMe { font-size:15px; }
