@@ -53,6 +53,7 @@ import { moveWith, wasPlan, facing, VENUES, findVenues, splitHall, guessKind, PL
 import { wallGrid, findPath, toRoute, fitPlan } from '../lib/indoor.js';
 import { MOVED, wordless, digest, movedIds } from '../lib/digest.js'; import { byCrew, withFiles, last3 } from '../lib/again.js'; import { roger } from '../lib/roger.js'; import { behind, hum } from '../lib/behind.js'; import { soundWay } from '../lib/session.js'; import { story, byAi, idsOf, rawOf, SKIP, WAIT, LONG } from '../lib/story.js'; import { findSos, sosKind } from '../lib/sos.js'; import { parseRoute, joinEnds, createGuide, roundMeters, naverUrl } from '../lib/nav.js';
 import { distanceText, walkText, distance } from '../lib/geo.js';
+/** 길 안내를 누르면 나오는 글 (크게 보이고, 한 번 더 누르면 사라진다) */ const PICK_TIP = '가고 싶은 건물이나 길, 사람을 지도에서 누르세요';
 
 // 연습 화면: 이천 예스파크의 실제 도로 지도 위에 지어낸 포지션과 가짜 근무자를 올린다. 아무것도 저장하거나 보내지 않는다(말하기를 쓰면 휴대폰의 음성 인식 서비스가 소리를 듣는다).
 const $ = id => document.getElementById(id), O = { lat: 37.2917, lng: 127.3822 };
@@ -719,7 +720,7 @@ async function slim(m) { const i = new Image(); i.src = m.still; await i.decode(
 $('shoot').onclick = () => { const on = $('shotMenu').hidden; openMore(false); $('shotMenu').hidden = !on; };
 for (const b of $('shotMenu').children) b.onclick = () => { $('shotMenu').hidden = true; if ('cast' in b.dataset) return cast ? stopCast() : startCast(); $(b.dataset.pick).click(); };
 // ---- 실시간 영상: 근무자만 켤 수 있고, 상황실은 보기만 한다 ----
-let cast = null; const tiles = new Map(), skipped = new Set(); const working = () => !!me.consent && ['placed', 'moving'].includes(me.status), /* 쉬는 동안에도 앱은 켜 둔다(위치는 안 보낸다) */ onShift = () => working() || !!me.consent && me.status === 'rest', told = t => { $('heard').textContent = t; };
+let cast = null; const tiles = new Map(), skipped = new Set(); const working = () => !!me.consent && ['placed', 'moving'].includes(me.status), /* 쉬는 동안에도 앱은 켜 둔다(위치는 안 보낸다) */ onShift = () => working() || !!me.consent && me.status === 'rest', told = t => { $('heard').textContent = t; $('heard').classList.toggle('pickTip', t === PICK_TIP); };
 /* 짧은 안내는 7초 뒤 저절로 사라진다. 지도를 가리지 않게 */ { let gone = null; new MutationObserver(() => { clearTimeout(gone); if ($('heard').textContent) gone = setTimeout(() => { if (!hearing) $('heard').textContent = ''; }, 7000); }).observe($('heard'), { childList: true, characterData: true, subtree: true }); }
 const openCamera = facing => navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 20, max: 24 } }, audio: { echoCancellation: true, noiseSuppression: true } });
 async function startCast() {
@@ -2065,7 +2066,7 @@ function calm() {
 // ---- 지도를 찍어 길 안내 받기: 건물이든 길이든, 모두가 쓴다 ----
 let goal = null, goalPin = null;
 const clearGoal = () => { goalPin?.remove(); goalPin = null; goal = null; $('goalCard').hidden = $('goalTower').hidden = true; };
-function setPicking(side) { picking = picking === side ? null : side; for (const b of document.querySelectorAll('.wayPick')) b.setAttribute('aria-pressed', picking === b.dataset.side); if (!picking) { leadWho = null; leadMove = false; } if (picking) { if (side === 'tower' && small()) openPanel(false); if (!leadWho) (side === 'tower' ? duoDone : told)('가고 싶은 건물이나 길, 사람을 지도에서 누르세요', 9000); } render(); }
+function setPicking(side) { picking = picking === side ? null : side; for (const b of document.querySelectorAll('.wayPick')) b.setAttribute('aria-pressed', picking === b.dataset.side); if (!picking) { leadWho = null; leadMove = false; /* 한 번 더 누르면 안내 글도 바로 없앤다 */ if ($('heard').textContent === PICK_TIP) told(''); if ($('duoDone').textContent === PICK_TIP) duoDone('', 0); } if (picking) { if (side === 'tower' && small()) openPanel(false); if (!leadWho) (side === 'tower' ? duoDone : told)(PICK_TIP, 9000); } render(); }
 for (const b of document.querySelectorAll('.wayPick')) b.onclick = () => { const w = b.dataset.side === 'tower' && picking !== 'tower' && board.find(talkTo ?? ''); w ? askLead(w) : setPicking(b.dataset.side); };
 /** 찍은 자리의 이름: 우리가 넣은 이름 → 지도에 적힌 건물·가게·길 이름 → 공개 지도에 묻기 */
 async function goalName(map, e, p, x) {
@@ -2646,7 +2647,7 @@ function drawFix() {
 let duo = null, duoTo = null; /** 지정해서: 고른 근무자 */ const duoL = () => (duoTo ?? []).map(id => board.find(id) ?? preset?.who(id)).filter(Boolean), duoWhom = () => duoL().length ? `${nameList(duoL().map(w => w.name))}에게` : '모두에게';
 /** 말하기를 누르면 나오는 단추. how가 없으면 고르는 중 */ function duoNames(how) { const all = duo === 'all', pick = !how; $('duoSay').textContent = !all ? '말로 하기' : pick ? '모두에게 말하기' : '말로 하기'; $('duoWrite').textContent = !all ? '글로 쓰기' : pick ? '모두에게 글쓰기' : '글로 쓰기'; for (const id of ['duoSaySome', 'duoWriteSome', 'duoQuick', 'duoAgain']) $(id).hidden = !all || !pick; for (const id of ['duoFill', 'duoTo']) $(id).hidden = !all || how !== 'write'; $('duoPlus').hidden = !all; $('duoSay').hidden = all && pick;  $('duoTo').textContent = duoTo ? '모두에게로' : '지정하기'; { const off = all && how === 'say', b = $('duoForm').querySelector('div button'); b.textContent = off ? 'PTT 끄기' : '취소'; b.classList.toggle('pttOff', off); /* 휴대폰: 고르는 칸에는 [취소] 대신 [금일 무전 내용]. 나가기는 그 옆에 작게 */ const ph = small() && all && pick; b.hidden = ph; $('duoToday').hidden = $('duoX').hidden = !ph; } }
 /** 이름을 고르고 이어서 */ const duoPick = (go1, word = '글쓰기') => { dropRec(); waveOff(); whoPick([...chatPeople(), ...(preset?.crowd() ?? [])], duoTo ?? [], l => { if (duo !== 'all') return; duoTo = l.map(w => w.id); go1(); }, word); };
-function duoDone(text, keep = 7000) { $('duoDone').textContent = text; $('duoDone').hidden = !text; clearTimeout(duoDone.t); duoDone.t = setTimeout(() => { $('duoDone').hidden = true; }, keep); }
+function duoDone(text, keep = 7000) { $('duoDone').textContent = text; $('duoDone').classList.toggle('pickTip', text === PICK_TIP); $('duoDone').hidden = !text; clearTimeout(duoDone.t); duoDone.t = setTimeout(() => { $('duoDone').hidden = true; }, keep); }
 // 말하는 동안 목소리 크기대로 움직이는 물결. 소리 크기를 알 수 없는 휴대폰은 글자가 들어올 때마다 움직인다
 const wave = { on: false, real: 0, level: 0, bars: Array(40).fill(0), off: null };
 const waveHear = n => { wave.real = Date.now(); if (isTalk(n, wave.real)) talkAt = wave.real; wave.level = Math.max(wave.level, Math.min(1, Math.sqrt(n) * 2.4)); }, waveWord = () => { if (Date.now() - wave.real > 400) wave.level = .45 + Math.random() * .55; };
