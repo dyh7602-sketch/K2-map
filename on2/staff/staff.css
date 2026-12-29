@@ -911,3 +911,5 @@ body #meTop { box-sizing:border-box; flex:none !important; width:100%; margin:0 
 
 /* 건물 안의 층: 근무자 몸 바로 밑, 이름표와 다른 색 */ .w .flr, .flr { margin-top:3px; padding:1px 8px; border-radius:10px; background:rgba(245,158,11,.35); color:#7a3e00; font-size:12px; font-weight:800; white-space:nowrap; border:1px solid rgba(245,158,11,.6); text-shadow:0 0 3px #fff, 0 0 2px #fff; } .flr[hidden] { display:none; }
 .me .flr, .w.me .flr { cursor:pointer; text-decoration:underline dotted; }
+
+/* ON-지기2 근무자: 안 본 말 네모 줄·[모두 확인] 줄 대신 PTT 옆 말풍선 하나 (2026-12-29) */ #okRow, #noteLine { display:none !important; } #missBub { pointer-events:auto; align-self:center; position:relative; margin-inline-start:14px; padding:9px 14px; border:0; border-radius:18px; background:#fff; color:#b42318; font:inherit; font-size:15px; font-weight:900; box-shadow:0 2px 12px #0006; } #missBub::before { content:''; position:absolute; left:-7px; top:50%; margin-top:-7px; border:7px solid transparent; border-left:0; border-right-color:#fff; } #missBub[hidden] { display:none; }
