@@ -1362,7 +1362,7 @@ function liveTick() {
     for (const x of S.sites) { const e = autoEnd(x, t); if (e) { finishEvent(x, e); duoDone(`“${e.name}” 행사가 끝났어요. 근무자도 모두 나갔어요. 모인 사진·영상·대화는 보관함의 끝난 행사에 있어요.`, 15000); } }
     { const names = new Map(); for (const m of S.log) if (m.kind === '이름' && m.from === 'worker') { const o = names.get(m.worker); if (!o || o.at <= m.at) names.set(m.worker, m); } for (const [id, m] of names) { const w = board.find(id), old = w?.name; if (w && m.at > Math.max(w.asked ?? 0, w.named ?? 0) && (w.named = m.at) && board.rename(id, m.text)) duoDone(`${old}님이 이름을 “${w.name}”(으)로 바꿨어요`); } }
     for (const m of S.log) if (m.kind === '포지션삭제' && board.post(m.ref)?.by === m.worker) { const n = board.post(m.ref).name, r = board.dropOwn(m.worker, m.ref); if (!r.error) duoDone(`${board.find(m.worker).name}님이 자기가 만든 “${n}” 포지션을 지웠어요`); }
-    takeAdds(); readyMic(); stayAwake(true); const came = board.admit(); if (came.length) { chime(); duoDone(`${came.map(w => w.name).join(', ')}님이 들어왔어요 (미리 등록한 근무자)`); for (const w of came) if (w.soonChief && live.first(w.site)) { const t = w.soonChief; w.soonChief = null; makeChief(w, t); } }
+    takeAdds(); readyMic(); stayAwake(true); /* 미리 등록한 근무자도 처음에는 총괄이 [허가]를 눌러야 들어온다(사용자 말, 2026-12-29). 허가한 뒤 총괄로 세울 사람은 여기서 세운다 */ for (const w of S.workers) if (w.soonChief && !['waiting', 'refused'].includes(w.status) && live.first(w.site)) { const t = w.soonChief; w.soonChief = null; makeChief(w, t); }
     for (const w of S.workers) if (w.status === 'done' && siteOf(w.site).recheck) board.checkout(w.id);
     const asks = board.waiting().map(w => w.id), msgs = S.log.filter(m => m.from === 'worker').map(m => m.id);
     const first = !heardOf.ask; heardOf.ask ??= new Set(asks); heardOf.log ??= new Set(msgs);
