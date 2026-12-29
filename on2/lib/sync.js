@@ -59,10 +59,12 @@ export function ownerView(S, tree) {
   return out;
 }
 /** 근무자가 저장소에 남길 것: 자기 것뿐 */
+/** 내 휴대폰이 걸음을 느끼면 1(걷는 중), 서 있으면 0, 모르면 null. 근무자 화면(staff.js)이 알려 준다 */
+const walkNow = () => { try { return globalThis.on2Walk?.() ?? null; } catch { return null; } };
 export function workerView(S, me) {
   const k = `${me.site}/${me.id}`, out = {}, on = ['placed', 'moving'].includes(me.status), m = S.log.findLast(x => x.worker === me.id && x.urgent && !x.resolved && !x.loose) ?? (me.bubble && S.log.find(x => x.id === me.bubble)), b = m?.worker === me.id ? m : null;
   if (['waiting', ...SHUT].includes(me.status)) return out;
-  out[`live/${k}`] = me.status === 'invited' ? null : { status: me.status, consent: me.status === 'done' ? null : me.consent, seen: me.hid ? -me.hid : me.dark && me.seen ? me.seen + .5 : me.seen, pos: on && me.consent ? me.pos && { lat: +me.pos.lat.toFixed(6), lng: +me.pos.lng.toFixed(6), f: me.pos.f ?? null } : null, post: me.post, heard: me.call?.heard ? me.call.id : me.heardId, departed: me.order?.departed, went: me.order?.departed ? me.order.at : null, came: me.came, postAt: me.postAt, spot: me.spot && me.status !== 'done' ? me.spot : null,
+  out[`live/${k}`] = me.status === 'invited' ? null : { status: me.status, consent: me.status === 'done' ? null : me.consent, seen: me.hid ? -me.hid : me.dark && me.seen ? me.seen + .5 : me.seen, pos: on && me.consent ? me.pos && { lat: +me.pos.lat.toFixed(6), lng: +me.pos.lng.toFixed(6), f: me.pos.f ?? null, ...(walkNow() != null && { m: walkNow() }) } : null, post: me.post, heard: me.call?.heard ? me.call.id : me.heardId, departed: me.order?.departed, went: me.order?.departed ? me.order.at : null, came: me.came, postAt: me.postAt, spot: me.spot && me.status !== 'done' ? me.spot : null,
     bubble: b && me.status !== 'done' ? { id: b.id, text: b.text, kind: b.kind, at: b.at, urgent: b.urgent, pic: b.media?.type } : null };
   return out;
 }
@@ -71,7 +73,7 @@ export function changes(view, tree, { now = 0, lastPos = -Infinity, moving = fal
   const out = {};
   for (const [path, v] of Object.entries(view)) {
     const old = at(tree, path); if (same(v, old)) continue;
-    if (path.startsWith('live/') && v && old) { const rest = o => ({ ...o, pos: o.pos ? 1 : null, seen: null }); if (same(rest(v), rest(old)) && now - lastPos < (v.pos && old.pos && distance(v.pos, old.pos) > 6 ? 2500 : moving ? 5000 : 12000)) continue; }
+    if (path.startsWith('live/') && v && old) { const rest = o => ({ ...o, pos: o.pos ? 1 : null, seen: null }); if (same(rest(v), rest(old)) && now - lastPos < (v.pos?.m === 1 ? 1500 /* 걷는 중: 동료 지도에 바로 따라가게 */ : v.pos && old.pos && distance(v.pos, old.pos) > 6 ? 2500 : moving ? 5000 : 12000)) continue; }
     out[path] = clean(v);
   }
   return out;
@@ -108,7 +110,7 @@ export function hydrate(S, tree, { self = null, pics = new Map(), makePlan = nul
     if (state !== 'ok') { Object.assign(w, { status: state, consent: null, pos: null, seen: null, trail: [], order: null, bubble: null, call: null, inbox: null }); continue; }
     if (!mine || w.fresh || ['waiting', ...SHUT].includes(w.status)) {
       Object.assign(w, { status: live?.status ?? 'invited', consent: live?.consent ?? null, /* 0보다 작으면 그때부터 화면을 잠근 것이고, 끝이 .5면 까만 화면(절전)으로 켜 둔 것이다 */ seen: live?.seen ? Math.floor(Math.abs(live.seen)) : null, locked: live?.seen < 0 ? -live.seen : null, saving: live?.seen > 1 && live.seen % 1 === .5, came: live?.came ?? w.came, heardId: live?.heard });
-      w.pos = mine ? null : live?.pos ?? null; /* 거르지 않은 자리: 이탈 알림은 늦으면 안 되니 이것으로 본다 */ w.raw = w.pos; if (w.pos && s0(s)?.kind !== 'indoor') { /* 가만히 있는데 신호만 흔들리는 것은 옮기지 않는다 */ if (!rests.has(w)) rests.set(w, resting()); const q = rests.get(w).take(w.pos, w.seen ?? 0, w.status === 'moving'); w.pos = { ...w.pos, lat: q.lat, lng: q.lng }; w.calm = rests.get(w).still; } else { rests.delete(w); w.calm = false; } if (!w.pos) w.trail = []; else { const last = w.trail.at(-1); if (!last || last.f !== w.pos.f || distance(last, w.pos) >= 5) w.trail.push({ ...w.pos, at: w.seen }); if (w.trail.length > 2000) w.trail.shift(); }
+      w.pos = mine ? null : live?.pos ?? null; /* 거르지 않은 자리: 이탈 알림은 늦으면 안 되니 이것으로 본다 */ w.raw = w.pos; if (w.pos && s0(s)?.kind !== 'indoor') { /* 가만히 있는데 신호만 흔들리는 것은 옮기지 않는다 */ if (!rests.has(w)) rests.set(w, resting()); const q = rests.get(w).take(w.pos, w.seen ?? 0, w.status === 'moving' || live?.pos?.m === 1 /* 그 휴대폰이 걷는다고 하면 거르지 않고 바로 따라간다 */, live?.pos?.m === 0); w.pos = { ...w.pos, lat: q.lat, lng: q.lng }; w.calm = rests.get(w).still; } else { rests.delete(w); w.calm = false; } if (!w.pos) w.trail = []; else { const last = w.trail.at(-1); if (!last || last.f !== w.pos.f || distance(last, w.pos) >= 5) w.trail.push({ ...w.pos, at: w.seen }); if (w.trail.length > 2000) w.trail.shift(); }
       const b = live?.bubble; w.bubble = b && b.id !== to?.cleared ? b.id : null; if (b && !S.log.some(x => x.id === b.id)) S.log.push({ id: b.id, at: b.at, worker: id, site: s, place: w.name, from: 'worker', text: b.text, urgent: !!b.urgent, kind: b.kind, open: false, loose: true, media: b.pic && b.pic !== 'voice' ? { type: b.pic, url: '' } : undefined });
       if (mine) w.fresh = false;
     }
