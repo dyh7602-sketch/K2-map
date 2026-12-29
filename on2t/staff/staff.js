@@ -60,7 +60,7 @@ const at = (x, y) => ({ lat: O.lat + y / 111195, lng: O.lng + x / (111195 * Math
 const POSTS = [...[['gate', '정문', 40, -150], ['info', '안내소', -125, 0], ['medic', '의무실', -20, -70], ['market', '판매 구역', 80, -45], ['craft', '체험관', 182, -25], ['stage', '중앙 무대', -30, 75], ['parkA', '주차장 A', -139, -100], ['parkB', '주차장 B', 168, -185]].map(([id, name, x, y]) => ({ id, name, ...at(x, y) })), /* 축제 때 더 서는 자리: 지도 자료의 진짜 로터리·사거리·하나로마트·길. 자리 배치는 연습용으로 지어냈다 */ ...[['road', '853번길 통제', 393, 971], ['cross', '영광갤러리 사거리', 393, 1037], ['round', '로터리', 456, 1318], ['mart', '하나로마트 앞', 390, 1262], ['parkC', '임시 주차장', 580, 1248], ['vip', 'VIP 주차장', 440, 1195], ['bus', '셔틀 승강장', 489, 1012], ['kids', '미아보호소', 108, 1150], ['food', '먹거리 마당', 235, 1150]].map(([id, name, x, y]) => ({ id, name, lng: 127.38 + x / 1e5, lat: 37.28 + y / 1e5 }))];
 const COLOR = { invited: '#64748b', ready: '#64748b', placed: '#1d4ed8', moving: '#c2410c', rest: '#64748b', done: '#64748b' };
 /* 파일이 모두 맞게 이어져 앱이 시작됐다(index.html이 본다) */ window.onjUp = true;
-const ASK = new URLSearchParams(location.search), LIVE = ASK.has('live');
+const ASK = new URLSearchParams(location.search), LIVE = false; /* 시험용: 진짜 자료에 잇지 않고 늘 연습 화면으로 연다 */ if (ASK.has('live')) location.replace(`${location.pathname}?demo`);
 // 주소만 열면 먼저 고르게 한다: 회사 등록, 총괄 로그인, 연습
 /** 바탕화면 아이콘으로 열면 이 기기에서 마지막에 쓰던 자기 화면으로 바로 간다 */
 const MYHOME = (() => { try { return JSON.parse(localStorage.getItem('on2t-home') ?? 'null'); } catch { return null; } })(), goHome = !LIVE && !ASK.has('demo') && ASK.has('home') && /^\?live/.test(MYHOME?.search ?? '');
