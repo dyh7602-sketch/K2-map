@@ -429,10 +429,11 @@ function splitOff(from, list, name) { const r = makeSite({ name, kind: 'outdoor'
 /* [동선]: 먼저 근무자 이름을 고르고, 그 사람 동선만 본다. 최근 10분·30분·1시간 또는 하루(08~22시), 3분 넘게 머문 곳, 무전을 보낸 곳 */
 var routeReady = false, routeWho = null, routeSpan = '30', routeSig = '', routeFit = '', routeBarKey = '', routeMarks = [], routeBox = null, routeBar = null;
 function routeWalk(w) { return [...(w.past ?? []), ...(w.trail ?? [])]; }
-function routeOf() { const w = routeWho && board.find(routeWho); if (!w || w.site !== site.id) return null; return { w, l: cutRoute(routeWalk(w), routeSpan, Date.now()) }; }
+var routeRead = false; function routeInit() { if (routeRead) return; routeRead = true; routeSpan = pref('route-span') || '30'; /* pref는 아래에서 만들어져서 처음 쓸 때 읽는다 */ }
+function routeOf() { routeInit(); const w = routeWho && board.find(routeWho); if (!w || w.site !== site.id) return null; return { w, l: cutRoute(routeWalk(w), routeSpan, Date.now()) }; }
 function routeTrail() { if (!routeReady) return []; const r = routeOf(); return r && r.l.length > 1 ? [Object.assign(Object.create(r.w), { trail: r.l })] : []; }
 function routeSpans(after) { return SPANS.map(([k, t]) => { const b = h('button', { type: 'button', textContent: t, onclick: e => { e.stopPropagation(); routeSpan = k; pref('route-span', k); routeFit = ''; after?.(); render(); } }); b.setAttribute('aria-pressed', routeSpan === k); return b; }); }
-function openRoute() { const l = here().filter(w => w.pos || routeWalk(w).length), draw1 = () => routeBox.replaceChildren(
+function openRoute() { routeInit(); const l = here().filter(w => w.pos || routeWalk(w).length), draw1 = () => routeBox.replaceChildren(
   h('div', { className: 'preHead' }, h('b', { textContent: '확인할 근무자의 이름을 선택하세요' }), h('button', { type: 'button', textContent: '✕ 닫기', onclick: () => routeBox.close() })),
   h('div', { className: 'routeSpans' }, ...routeSpans(draw1)),
   ...(l.length ? [h('div', { className: 'routeWhos' }, ...l.map(w => { const b = h('button', { type: 'button', textContent: w.post ? `${postName(w.post)} ${w.name}` : w.name, onclick: () => { routeWho = w.id; routeFit = ''; routeBox.close(); render(); } }); b.setAttribute('aria-pressed', routeWho === w.id); return b; }))] : [h('p', { className: 'empty', textContent: '아직 동선이 있는 근무자가 없어요.' })]),
@@ -449,7 +450,7 @@ function drawRoute() { if (!routeReady) return; const r = role !== 'worker' && !
   }
   const fk = `${w.id}/${routeSpan}`; if (fk !== routeFit && l.length > 0) { routeFit = fk; const bb = new maplibregl.LngLatBounds(); for (const p of l) bb.extend(ll(p)); requestAnimationFrame(() => T.map.fitBounds(bb, { padding: { top: 90, bottom: 120, left: 60, right: 60 }, maxZoom: 19, duration: 700 }, { mine: true })); }
 }
-routeSpan = pref('route-span') || '30'; routeBox = h('dialog', { id: 'routeBox' }); document.body.append(routeBox); routeBox.addEventListener('click', e => { if (e.target === routeBox) routeBox.close(); }); routeBar = h('div', { id: 'routeBar', hidden: true }); $('towerMap').parentElement.append(routeBar); routeReady = true;
+routeBox = h('dialog', { id: 'routeBox' }); document.body.append(routeBox); routeBox.addEventListener('click', e => { if (e.target === routeBox) routeBox.close(); }); routeBar = h('div', { id: 'routeBar', hidden: true }); $('towerMap').parentElement.append(routeBar); routeReady = true;
 $('trailTop').onclick = openRoute;
 /** 한 번 보고 닫은 것은 다시 알리지 않는다. 새로 멀리 찍힌 것이 생기면 다시 나온다 */ const straySeen = id => { try { return new Set(JSON.parse(pref(`stray-${id}`) ?? '[]')); } catch { return new Set(); } };
 function drawStray() { $('trailTop').setAttribute('aria-pressed', !!routeWho); keepTrails(); if (siteWas.id !== site.id && (!live || live.ready)) siteWas = { id: site.id, sig: mapSig(site) }; const a = role !== 'worker' && !whole && site.kind !== 'indoor' && !laying && !many.size ? homeOf(site, herePosts(site.id)).away : [], n = a.flat().filter(p => !straySeen(site.id).has(p.id)).length ? a.flat().length : 0; $('strayBar').hidden = !n; if (n) $('strayBar').textContent = `다른 곳에 찍은 포지션 ${n}개 보기`; }
