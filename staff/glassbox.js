@@ -1,4 +1,4 @@
-// [투명]을 누르면 나오는 칸: 주위 농도, 건물 하나·원·네모로 고르기, 고른 건물 농도와 크기, 보는 방향
+// [투명 건물 선택]을 누르면 나오는 칸: 주위 농도, 건물 하나·원·네모로 고르기, 고른 건물 농도와 크기, 보는 방향
 import { MOST } from '../lib/bigger.js';
 const h = (t, o = {}, ...k) => { const e = Object.assign(document.createElement(t), o); e.append(...k); return e; };
 /** 두 지도가 같이 쓰는 보기 값. 이 기기에만 남는다 */
