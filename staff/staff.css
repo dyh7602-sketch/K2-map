@@ -929,3 +929,7 @@ body #meTop { box-sizing:border-box; flex:none !important; width:100%; margin:0 
 #meTop #pastMe, #meTop #soundMe { display:none !important; }
 #meTop #freshMe { min-width:54px; min-height:48px; }
 #meTop #freshMe svg { width:28px; height:28px; }
+/* 12/29: 긴급 칸의 [사진 찍기]·[실시간 영상] */
+#sosCard .sosShot { display:flex; gap:6px; margin:6px 0; }
+#sosCard .sosShot button { flex:1 1 0; min-height:44px; border:0; border-radius:12px; background:#0b7a4b; color:#fff; font:inherit; font-weight:800; }
+#sosCard .sosShot button.castStop { background:#b42318; }
