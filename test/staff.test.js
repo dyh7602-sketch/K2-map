@@ -34,7 +34,7 @@ test('마지막 위치가 언제인지', () => { assert.equal(agoText(null, 0), 
 
 test('지정한 사람만 전체 맵을 보고, 풀거나 근무가 끝나면 못 본다', () => {
   const [b, id] = make(), { worker: x } = b.add({ name: '이바다', phone: '', post: 'b' }); for (const i of [id, x.id]) { b.consent(i, 1); b.start(i); b.move(i, P[0], 2); }
-  assert.deepEqual(b.visibleTo(id).map(w => w.name), ['김하늘']); b.setViewer(id, true); assert.equal(b.visibleTo(id).length, 2); assert.equal(b.visibleTo(x.id).length, 1);
+  /* 처음에는 모두 켜져 있다. 상황실이 끄면 자기만 */ assert.equal(b.visibleTo(id).length, 2); b.setAllViewers(false); assert.deepEqual(b.visibleTo(id).map(w => w.name), ['김하늘']); b.setViewer(id, true); assert.equal(b.visibleTo(id).length, 2); assert.equal(b.visibleTo(x.id).length, 1);
   b.setAllViewers(true); assert.equal(b.visibleTo(x.id).length, 2); b.end(id); assert.equal(b.canSeeAll(id), false); b.setAllViewers(false); assert.equal(b.visibleTo(x.id).length, 1); assert.equal(b.visibleTo('모르는링크').length, 0);
 });
 test('상황실이 말로 부르면 그 사람에게 가고, 장소를 말하면 이동 지시가 된다', () => {
@@ -75,7 +75,7 @@ test('지시사항은 받는 사람에게만 가고 확인한 사람이 보인�
 });
 test('다른 근무지 사람은 전체 맵을 허락받아도 안 보인다', () => {
   const [b, , post] = two(), a = b.add({ name: '가람', phone: '', post: 'gate' }).worker, d = b.add({ name: '다온', phone: '', post: post.id }).worker; for (const w of [a, d]) { b.consent(w.id, 1); b.start(w.id); b.move(w.id, P[0], 2); }
-  b.setAllViewers(true, 'main'); assert.deepEqual(b.visibleTo(a.id).map(w => w.name), ['가람']); assert.equal(d.viewer, false);
+  b.setAllViewers(false); b.setAllViewers(true, 'main'); assert.deepEqual(b.visibleTo(a.id).map(w => w.name), ['가람']); assert.equal(d.viewer, false);
 });
 test('길을 묻는 말', () => {
   const W = [{ name: '김하늘' }, { name: '이바다' }]; assert.equal(wayTo('지금 김하늘로 이동하려고 하는데 가장 가까운 경로로 안내해서 줘', P, W).worker.name, '김하늘'); assert.equal(wayTo('주차장 비 가는 길 알려줘', P, W).post.id, 'b');
@@ -84,7 +84,7 @@ test('길을 묻는 말', () => {
 
 test('사진과 영상은 말풍선으로 뜨고, 허락받은 사람만 연다', () => {
   const [b, , post] = two(), a = b.add({ name: '가람', phone: '', post: 'gate' }).worker, c = b.add({ name: '나래', phone: '', post: 'gate' }).worker, d = b.add({ name: '다온', phone: '', post: post.id }).worker, v = { type: 'video', url: 'blob:1' };
-  assert.equal(b.share(a.id, v, '', 1), null); for (const w of [a, c, d]) { b.consent(w.id, 1); b.start(w.id); } const m = b.share(a.id, v, '', 2); assert.equal(m.kind, '영상'); assert.equal(m.open, true); assert.equal(a.bubble, m.id);
+  assert.equal(b.share(a.id, v, '', 1), null); b.setAllViewers(false); for (const w of [a, c, d]) { b.consent(w.id, 1); b.start(w.id); } const m = b.share(a.id, v, '', 2); assert.equal(m.kind, '영상'); assert.equal(m.open, true); assert.equal(a.bubble, m.id);
   assert.deepEqual([a, c, d].map(w => b.canOpen(w.id, m.id)), [true, false, false]); b.setAllViewers(true); assert.deepEqual([a, c, d].map(w => b.canOpen(w.id, m.id)), [true, true, false]); assert.equal(b.share(a.id, v, '상황 발생', 3).urgent, true);
 });
 

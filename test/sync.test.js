@@ -29,7 +29,7 @@ test('말풍선, 답, 긴급 해결이 오가고 지운 말풍선이 되살아�
   const u = a.b.say('ua', '상황 발생', 22); a.save(); W.readBoss(); assert.equal(W.boss.emergency().id, u.id); W.boss.resolve(u.id, 23); W.saveBoss(); W.readBoss(); assert.equal(W.boss.emergency(), null); a.read(); assert.equal(a.me().bubble, null);
 });
 test('지정된 사람만 동료 위치와 말풍선을 받는다. 전화번호는 아무에게도 안 간다', () => {
-  const W = world(), a = W.join('ua', '가람'), c = W.join('uc', '나래'); W.readBoss(); W.boss.approveAll(W.site.id); W.saveBoss(); for (const x of [a, c]) { x.read(); go(x); } a.b.say('ua', '생수가 부족해요', 20); a.save(); c.read(); assert.equal(c.b.find('ua').pos, null); assert.equal(c.b.find('ua').name, '가람');
+  const W = world(), a = W.join('ua', '가람'), c = W.join('uc', '나래'); W.readBoss(); W.boss.approveAll(W.site.id); W.boss.setAllViewers(false); W.saveBoss(); for (const x of [a, c]) { x.read(); go(x); } a.b.say('ua', '생수가 부족해요', 20); a.save(); c.read(); assert.equal(c.b.find('ua').pos, null); assert.equal(c.b.find('ua').name, '가람');
   W.readBoss(); W.boss.setViewer('uc', true); W.saveBoss(); c.read(); assert.equal(c.b.canSeeAll('uc'), true); assert.equal(c.b.visibleTo('uc').length, 2); assert.equal(c.b.message(c.b.find('ua').bubble).text, '생수가 부족해요'); assert.equal(c.b.find('ua').phone, '');
 });
 test('전체 전달과 한 명 지시', () => {
