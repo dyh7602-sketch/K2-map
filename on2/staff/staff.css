@@ -917,3 +917,5 @@ body #meTop { box-sizing:border-box; flex:none !important; width:100%; margin:0 
 /* ON-지기2 근무자: 맨 아래 [무전 다시 듣기]도 [사진]처럼 색 단추, 오늘 무전 수 숫자 (2026-12-29) */ #meTabs #againMe { position:relative; background:#1d4ed8; color:#fff; } #meTabs #againMe .roomNew { top:-7px; right:-3px; }
 
 /* ON-지기2 근무자: 숫자는 맨 아래 [무전 다시 듣기]에만. 말하기 단추 숫자 없앰, 다시 듣기 글씨 한 단계 크게 (2026-12-29) */ body[data-role=worker] #mic[data-miss]::after { display:none; } body[data-role=worker] #mic[data-miss] { animation:none; } #meTabs #againMe { font-size:15px; }
+
+/* ON-지기2 근무자 글쓰기: [사진·영상·파일]과 [보내기]를 글 칸 바로 밑 한 줄에 (2026-12-29) */ #sayBox .sayRow { display:flex; gap:8px; align-items:stretch; margin:8px 0; } #sayBox .sayRow > button { min-width:0; margin:0 !important; min-height:48px; } #sayBox .sayRow > .fileB { flex:0 0 auto; width:auto; padding:0 12px; font-size:14px; } #sayBox .sayRow > .main { flex:1 1 auto; width:auto; }
