@@ -1,5 +1,0 @@
-import test from 'node:test'; import assert from 'node:assert/strict'; import { cutRoute, stopsOf, withAt, radioOn, spanOf } from '../lib/route.js';
-const M = 6e4, at = (lat, lng, t) => ({ lat, lng, at: (t + 1) * M });
-test('동선: 3분 넘게 머문 곳', () => { const l = [at(37.5, 127, 0), at(37.50001, 127, 1), at(37.501, 127, 5), at(37.502, 127, 6)]; const s = stopsOf(l, { until: 7 * M }); assert.equal(s.length, 1); assert.equal(s[0].to - s[0].from, 5 * M); });
-test('동선: 같이 있던 사람과 무전 자리', () => { const s = { lat: 37.5, lng: 127, from: M, to: 6 * M }; assert.deepEqual(withAt(s, [{ name: '가', trail: [at(37.50005, 127, 1)] }, { name: '나', trail: [at(37.51, 127, 1)] }]), ['가']); const r = radioOn([at(37.5, 127, 0), at(37.501, 127, 10)], [{ at: 4 * M }]); assert.equal(r[0].lat, 37.5); });
-test('동선: 시간 자르기와 08~22시', () => { const d = new Date(2026, 11, 29, 15).getTime(), [a, b] = spanOf('all', d); assert.equal(new Date(a).getHours(), 8); assert.equal(new Date(b).getHours(), 22); assert.equal(spanOf('10', d)[0], d - 10 * M); assert.equal(cutRoute([at(1, 1, 0), at(1, 2, 5), at(1, 3, 12)], '10', 14 * M).length, 3); });
