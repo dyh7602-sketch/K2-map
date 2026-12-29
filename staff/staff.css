@@ -913,3 +913,4 @@ body #meTop { box-sizing:border-box; flex:none !important; width:100%; margin:0 
 .w .flr, .pre .flr { margin-top:3px; padding:1px 8px; border-radius:10px; background:rgba(245,158,11,.35); color:#7a3e00; font-size:12px; font-weight:800; white-space:nowrap; border:1px solid rgba(245,158,11,.6); text-shadow:0 0 3px #fff, 0 0 2px #fff; }
 .w .flr[hidden], .pre .flr[hidden] { display:none; }
 #workerMap .w.me .flr { cursor:pointer; }
+/* 노트북 앱으로 처음 열 때 작업줄 물음 (2026-12-29) */ dialog.taskAsk::backdrop { background:#0006; }
