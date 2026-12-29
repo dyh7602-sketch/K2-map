@@ -34,7 +34,8 @@ export function rules() {
     // 실시간 영상을 잇는 쪽지. 켰다는 표시(on)와 답(ans)은 본인만 쓴다. 상황실은 보겠다는 쪽지(ask)를 남길 뿐 남의 카메라를 켤 수 없다
     cast: { $s: { '.read': own, '.write': `!newData.exists() && (${edit})`, $u: { '.read': `auth != null && auth.uid === $u && ${mem}`, '.write': 'auth != null && auth.uid === $u && !newData.exists()',
       on: { '.write': `auth != null && auth.uid === $u && ${on}`, '.validate': "newData.hasChildren(['at'])", at: { '.validate': num }, $other: no },
-      ans: { $r: { '.write': `auth != null && auth.uid === $u && (${on} || !newData.exists())`, '.validate': text(60000) } },
+      /* 실시간 무전 조각(air)은 같은 행사장의 허가된 근무자도 바로 듣는다. 상황실 앱이 꺼져 있어도 근무자끼리 무전이 된다(사용자 말, 2026-12-29) */
+      ans: { air: { '.read': mem, '.write': `auth != null && auth.uid === $u && (${on} || !newData.exists())`, '.validate': text(60000) }, $r: { '.write': `auth != null && auth.uid === $u && (${on} || !newData.exists())`, '.validate': text(60000) } },
       ask: { $r: { '.write': `(${own}) && (!newData.exists() || root.child('cast/' + $s + '/' + $u + '/on').exists())`, '.validate': text(60000) } }, $other: no } } },
     read: { $s: { '.read': own, '.write': edit, $n: { $u: { '.write': `auth != null && auth.uid === $u && ${mem}`, '.validate': num } } } },
     answers: { $s: { '.read': own, '.write': edit } },
