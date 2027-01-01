@@ -1,4 +1,4 @@
-import { crewText, dayText } from './paper.js';
+import { crewText, whenText } from './paper.js';
 import { classify } from './staff.js';
 
 // ---- 말을 보고서 말투로. 뜻이 달라질 수 있는 것은 바꾸지 않고, 원래 말은 따로 남긴다 ----
@@ -14,6 +14,23 @@ export function formal(raw) {
 const DAWN = 6 * 36e5; // 야간 근무가 자정을 넘기므로 하루는 아침 6시부터 다음 날 아침 6시까지
 const two = n => String(n).padStart(2, '0');
 export const workDay = t => { const d = new Date(t - DAWN); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`; };
+// ---- 일지 한 장의 시간: 날짜마다 시작과 끝을 적는다. 08시부터 다음 날 08시까지면 24시간이 한 장이다 (사용자 말, 2027-01-01) ----
+/** 시간을 적어 두는 기록의 번호. 적지 않은 날은 바로 앞에 적은 시간을 그대로 쓴다 */
+export const spanId = (site, day) => `sp-${site}-${day}`; const SPANS = new WeakMap(), plus = (day, n) => { const [y, m, d] = day.split('-').map(Number), t = new Date(y, m - 1, d + n); return `${t.getFullYear()}-${two(t.getMonth() + 1)}-${two(t.getDate())}`; }, minute = (day, n) => { const [y, m, d] = day.split('-').map(Number); return new Date(y, m - 1, d, 0, n).getTime(); };
+function spansOf(S, site) {
+  const l = S.records ?? []; let c = SPANS.get(l); if (!c || c.n !== l.length || c.rev !== S.rev) { c = { n: l.length, rev: S.rev, by: new Map() }; for (const r of l) if (String(r.id).startsWith('sp-')) { const day = r.id.slice(-10); let v; try { v = JSON.parse(r.raw); } catch { continue; } if (r.id !== spanId(r.site, day) || !(v.s >= 0 && v.s < 1440 && v.len > 0 && v.len <= 1440)) continue; if (!c.by.has(r.site)) c.by.set(r.site, []); c.by.get(r.site).push({ day, s: v.s, len: v.len }); } for (const a of c.by.values()) a.sort((x, y) => x.day.localeCompare(y.day)); SPANS.set(l, c); }
+  return c.by.get(site) ?? [];
+}
+/** 그 일지의 시작과 끝 → { from, to, set 적은 적이 있는가, own 바로 이날 적었는가, s, len } */
+export function spanOf(S, site, day) {
+  const l = spansOf(S, site), v = l.findLast(x => x.day <= day); if (v) return { from: minute(day, v.s), to: minute(day, v.s + v.len), set: true, own: v.day === day, s: v.s, len: v.len };
+  const next = plus(day, 1), n = l.find(x => x.day === next); return { from: minute(day, 360), to: minute(next, n ? n.s : 360), set: false, own: false, s: 360, len: 1440 };
+}
+/** 그 시각의 말이 들어갈 일지의 날짜. 자정이 넘어도 시작한 날의 일지다 */
+export function jday(S, site, t) { const d = new Date(t), day = `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`; return t >= spanOf(S, site, day).from ? day : plus(day, -1); }
+/** 그 날짜의 일지 시간 안인가. 주간만 적었으면 밤에 오간 말은 밖이다 */
+export const inSpan = (S, site, day, t) => jday(S, site, t) === day && t < spanOf(S, site, day).to;
+export const dayPlus = plus;
 export const clock = t => { const d = new Date(t); return `${two(d.getHours())}:${two(d.getMinutes())}`; };
 export const SHIFT = /교대|화장실|바꿔 ?주|쉬고 ?싶|휴식/, REPLY = /(가겠습니다|갈게요|가는 중|도착했|알겠습니다|확인했)/;
 /** 사진 밑에는 보낸 시각과 장소만 적는다(사용자 말, 2027-01-01) */
@@ -27,10 +44,11 @@ export function picked(media, pick, moved = new Set()) {
   for (const m of [...media].sort((a, b) => a.at - b.at)) if (out.size < 8 && m.at > pick.t && !off.has(m.id)) out.add(m);
   /* 나중에 더 넣은 사진은 뒤(다음 페이지)로 */ const no = new Map(pick.on.map((id, i) => [id, i])), n = m => no.get(m.id) ?? 1e6; return media.filter(m => out.has(m)).sort((a, b) => n(a) - n(b) || a.at - b.at);
 }
+/** 손으로 일지에 넣은 기록은 적은 시간 밖이어도 빼지 않는다 */ export const byHand = r => !/^대화:ai( |$)/.test(String(r.raw ?? '')); const pickedIds = (S, site, day) => { const r = S.records.find(q => q.id === `pk-${site}-${day}`); try { return new Set(r ? JSON.parse(r.raw).on : []); } catch { return new Set(); } };
 /** 파일로 오간 사진·영상인가 */ export const isFilm = g => /\.(mp4|webm|mov)$/i.test(g?.name ?? ''), isShot = g => isFilm(g) || /\.(jpe?g|png|webp|gif|heic)$/i.test(g?.name ?? '');
 /** 지시사항, 업무 내용, 특이사항, 사진으로 나눈다. 교대, 이동, 대답은 뺀다 */
-export function build(board, site, day) {
-  const S = board.state, on = x => workDay(x.at) === day, who = w => `${board.post(w.post)?.name ?? ''} ${w.name}`.trim(), orders = [], work = [], special = [], shots = [], talk = [], media = [];
+export function build(board, site, day, on = null) {
+  const S = board.state; on ??= x => inSpan(S, site, day, x.at); const byPick = pickedIds(S, site, day), pic = x => on(x) || byPick.has(x.id),  who = w => `${board.post(w.post)?.name ?? ''} ${w.name}`.trim(), orders = [], work = [], special = [], shots = [], talk = [], media = [];
   for (const n of S.notices) if (n.site === site && on(n)) talk.push([n.at, `상황실 → ${n.to === 'all' ? '전체' : board.find(n.to)?.name ?? ''}: ${n.text}`]);
   for (const n of S.notices) if (n.site === site && on(n) && !SHIFT.test(n.text)) { const { all, left } = board.readers(n), got = all.length - left.length; orders.push([n.at, `${formal(n.text)} (${n.to === 'all' ? '전체' : board.find(n.to).name}, 확인 ${got}/${all.length}명)`]); }
   for (const m of S.log) {
@@ -46,8 +64,8 @@ export function build(board, site, day) {
     else if (m.media && /^(사진|영상)을 보냈어요$/.test(m.text)) continue; // 사진 칸에 이미 들어간다
     else if (!SHIFT.test(m.text) && !REPLY.test(m.text)) work.push([m.at, `${at}: ${formal(m.text)}${answer}`]);
   }
-  /* 상황실이 보낸 사진과 근무자가 파일로 보낸 사진도 사진첩에 (사용자 말, 2027-01-01) */ for (const g of S.gives ?? []) if (g.site === site && on(g) && isShot(g)) { const m = g.by || g.id[0] === 'f' ? S.log.find(y => `f${y.id}`.slice(0, 40) === g.id) : null, w = m && board.find(m.worker); if (m?.media) continue; const e = { id: g.id, at: g.at, hot: !g.by, text: `${clock(g.at)} ${w ? spotOf(board, m, w) : g.by ? '장소 미정' : '상황실'}`, about: '' }, still = S.stillOf?.(g.id); media.push(e); if (still) shots.push({ ...e, still }); } media.sort((a, b) => a.at - b.at); shots.sort((a, b) => a.at - b.at);
-  for (const r of S.records) if (r.site === site && on(r) && r.special !== 'skip') (r.special === 'orders' ? orders : r.special ? special : work).push([r.at, `상황실: ${r.text}`]);
+  /* 상황실이 보낸 사진과 근무자가 파일로 보낸 사진도 사진첩에 (사용자 말, 2027-01-01) */ for (const g of S.gives ?? []) if (g.site === site && pic(g) && isShot(g)) { const m = g.by || g.id[0] === 'f' ? S.log.find(y => `f${y.id}`.slice(0, 40) === g.id) : null, w = m && board.find(m.worker); if (m?.media) continue; const e = { id: g.id, at: g.at, hot: !g.by, text: `${clock(g.at)} ${w ? spotOf(board, m, w) : g.by ? '장소 미정' : '상황실'}`, about: '' }, still = S.stillOf?.(g.id); media.push(e); if (still) shots.push({ ...e, still }); } media.sort((a, b) => a.at - b.at); shots.sort((a, b) => a.at - b.at);
+  for (const r of S.records) if (r.site === site && (on(r) || byHand(r) && jday(S, site, r.at) === day) && r.special !== 'skip') (r.special === 'orders' ? orders : r.special ? special : work).push([r.at, `상황실: ${r.text}`]);
   const list = a => a.sort((x, y) => x[0] - y[0]).map(([t, x]) => `${clock(t)} ${x}`).filter((x, i, all) => all.indexOf(x) === i).join('\n');
   return { orders: list(orders), work: list(work), special: list(special), talk: list(talk), shots, media };
 }
@@ -56,8 +74,8 @@ export function album(shots, n = 8) { if (shots.length <= n) return [...shots]; 
 /** 총괄에게 드리는 짧은 보고: 지금 챙길 것부터 */
 export function brief(board, site, day, now) {
   const S = board.state, here = S.workers.filter(w => w.site === site), place = m => m.place ?? `${board.post(board.find(m.worker).post)?.name ?? ''} ${board.find(m.worker).name}`.trim(), mins = (a, b) => Math.max(1, Math.round((b - a) / 6e4));
-  const log = S.log.filter(m => m.from !== 'tower' && !['갈게요', '해제'].includes(m.kind) && here.some(w => w.id === m.worker) && workDay(m.at) === day), hot = log.filter(m => m.urgent), live = hot.filter(m => !m.resolved), wait = log.filter(m => m.open && !m.urgent), kinds = {}; for (const m of log) if (!m.urgent && !['알림'].includes(m.kind)) kinds[m.kind] = (kinds[m.kind] ?? 0) + 1;
-  const on = here.filter(w => ['placed', 'moving'].includes(w.status)), rest = here.filter(w => w.status === 'rest').length, notes = S.notices.filter(n => n.site === site && workDay(n.at) === day).map(n => [n, board.readers(n).left]).filter(([, l]) => l.length), todo = [], done = [];
+  const log = S.log.filter(m => m.from !== 'tower' && !['갈게요', '해제'].includes(m.kind) && here.some(w => w.id === m.worker) && jday(S, site, m.at) === day), hot = log.filter(m => m.urgent), live = hot.filter(m => !m.resolved), wait = log.filter(m => m.open && !m.urgent), kinds = {}; for (const m of log) if (!m.urgent && !['알림'].includes(m.kind)) kinds[m.kind] = (kinds[m.kind] ?? 0) + 1;
+  const on = here.filter(w => ['placed', 'moving'].includes(w.status)), rest = here.filter(w => w.status === 'rest').length, notes = S.notices.filter(n => n.site === site && jday(S, site, n.at) === day).map(n => [n, board.readers(n).left]).filter(([, l]) => l.length), todo = [], done = [];
   for (const m of live) todo.push(`긴급 처리 중: ${clock(m.at)} ${place(m)}, ${formal(m.text)} (${mins(m.at, now)}분째)`); for (const m of wait) todo.push(`답을 기다림: ${clock(m.at)} ${place(m)}, ${formal(m.text)}`); for (const [n, l] of notes) todo.push(`지시 미확인 ${l.length}명: ${formal(n.text)} (${l.slice(0, 3).map(w => w.name).join(', ')}${l.length > 3 ? ' 등' : ''})`);
   for (const m of hot) if (m.resolved) done.push(`긴급 해결: ${clock(m.at)} ${place(m)}, ${formal(m.text)}${m.resolvedAt ? ` (${mins(m.at, m.resolvedAt)}분 걸림)` : ''}`);
   const busy = {}; for (const m of log) if (m.urgent || !['알림', '사진', '영상', '도착'].includes(m.kind)) { const p = place(m).replace(/ [^ ]+$/, ''); busy[p] = (busy[p] ?? 0) + 1; } const top = Object.entries(busy).sort((a, b) => b[1] - a[1])[0]; if (top?.[1] >= 2) done.push(`일이 가장 많은 곳: ${top[0]} (${top[1]}건)`);
@@ -89,7 +107,7 @@ export function docx(j) {
   const wide = (a, text, tall) => row(cell(W[0] + W[1], para(a, { b: 1, size: 22 }), { span: 2, head: 1 }), 420) + row(cell(W[0] + W[1], (text.trim() || '해당 없음').split('\n').map(x => para(x)).join(''), { span: 2 }), tall);
   const pic = (s, i) => { const k = Math.min(4300000 / s.w, 3000000 / s.h), [cx, cy] = [Math.round(s.w * k), Math.round(s.h * k)]; return `<w:p><w:pPr><w:keepNext/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${i + 1}" name="사진 ${i + 1}" descr="${esc(s.text)}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${i + 1}" name="p${i + 1}.jpg"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="p${i + 1}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>${para(s.text)}`; };
   const edge = ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(e => `<w:${e} w:val="single" w:sz="6" w:space="0" w:color="5B6779"/>`).join('');
-  const body = `${para('업 무 일 지', { b: 1, size: 40, mid: 1 })}${para('')}<w:tbl><w:tblPr><w:tblW w:w="9740" w:type="dxa"/><w:tblBorders>${edge}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="70" w:type="dxa"/><w:left w:w="110" w:type="dxa"/><w:bottom w:w="70" w:type="dxa"/><w:right w:w="110" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${W.map(w => `<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>${one('업무명', j.title)}${one('근무지', j.site)}${one('근무일', dayText(j.date))}${one('작성자', j.author)}${one('근무 인원', crewText(j))}${wide('지시사항', j.orders, 1500)}${wide('업무 내용', j.work, 4600)}${wide('특이사항', j.special, 2000)}${j.talk ? wide('오간 말', j.talk, 1500) : ''}</w:tbl>${j.shots.length ? para('') + para('사진첩', { b: 1, size: 26 }) + j.shots.map(pic).join('') : ''}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1000" w:right="1080" w:bottom="1000" w:left="1080" w:header="500" w:footer="500" w:gutter="0"/></w:sectPr>`;
+  const body = `${para('업 무 일 지', { b: 1, size: 40, mid: 1 })}${para('')}<w:tbl><w:tblPr><w:tblW w:w="9740" w:type="dxa"/><w:tblBorders>${edge}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="70" w:type="dxa"/><w:left w:w="110" w:type="dxa"/><w:bottom w:w="70" w:type="dxa"/><w:right w:w="110" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${W.map(w => `<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>${one('업무명', j.title)}${one('근무지', j.site)}${one('근무일', whenText(j))}${one('작성자', j.author)}${one('근무 인원', crewText(j))}${wide('지시사항', j.orders, 1500)}${wide('업무 내용', j.work, 4600)}${wide('특이사항', j.special, 2000)}${j.talk ? wide('오간 말', j.talk, 1500) : ''}</w:tbl>${j.shots.length ? para('') + para('사진첩', { b: 1, size: 26 }) + j.shots.map(pic).join('') : ''}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1000" w:right="1080" w:bottom="1000" w:left="1080" w:header="500" w:footer="500" w:gutter="0"/></w:sectPr>`;
   return packDoc(body, j.shots);
 }
 /** 워드 파일로 묶는다 */ function packDoc(body, shots = []) {
