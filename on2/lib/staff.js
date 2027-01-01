@@ -1,5 +1,5 @@
 import { gone } from './tall.js';
-import { bare } from './relay.js';
+import { bare, secretly } from './relay.js';
 import { distance } from './geo.js';
 
 export const STATUS = { left: '나감', waiting: '허가 기다림', refused: '거절함', blocked: '사용 막음', invited: '링크 보냄', ready: '근무 전', placed: '배치 중', moving: '이동 중', rest: '쉬는 중', done: '근무 끝' };
@@ -170,7 +170,7 @@ export function createBoard({ event, posts, workers = [], log = [], unique = fal
     /** 사진이나 영상을 말풍선으로 올린다. media = { type: 'photo' | 'video', url } */
     share(id, media, text, now) { const w = find(id); if (!w?.consent || w.status === 'done') return null; const kind = media.type === 'video' || media.clip ? '영상' : '사진', clean = text.trim().slice(0, 200), c = classify(clean), m = note(now, w, clean || `${kind}을 보냈어요`, { media, urgent: c.urgent, kind: c.urgent ? '긴급' : kind, open: true }); w.bubble = m.id; return m; },
     /** 사진·영상은 올린 사람과, 같은 근무지에서 전체 맵을 허락받은 사람만 연다(상황실은 모두) */
-    canOpen(id, messageId) { const m = s.log.find(x => x.id === messageId), w = find(id); return !!(m?.media && w && (m.worker === id ? w.consent : this.canSeeAll(id) && find(m.worker).site === w.site)); },
+    canOpen(id, messageId) { const m = s.log.find(x => x.id === messageId), w = find(id); return !!(m?.media && w && (m.worker === id ? w.consent : /* 지정해서 보낸 사진은 다른 근무자가 열 수 없다 */ !secretly(m.text) && this.canSeeAll(id) && find(m.worker).site === w.site)); },
     /** 상황실이 사진이나 영상을 열어 봤다. 긴급이 아니면 말풍선을 내린다 */
     check(messageId, now) { const m = s.log.find(x => x.id === messageId); if (!m?.media || m.seen) return false; const w = find(m.worker); m.seen = now; if (!m.urgent) { m.open = false; if (w.bubble === m.id) { w.cleared = m.id; w.bubble = null; } } return true; },
     /** 받은 사진과 영상, 새것부터 */
