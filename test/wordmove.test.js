@@ -1,0 +1,6 @@
+import { test } from 'node:test'; import assert from 'node:assert';
+import { cleanShape, features, hit, nameSpot, nameTo, away, under } from '../lib/shapes.js';
+const box = { id: 'sbox01', type: 'rect', lat: 37, lng: 127, w: 100, h: 60, turn: 30, color: '#b42318', name: '무대' }, txt = { id: 'stxt01', type: 'text', big: 1, lat: 37, lng: 127, w: 20, h: 8, turn: 0, color: '#1d4ed8', name: '모여' };
+test('도형 위의 글을 누르면 글이, 그 밖을 누르면 도형이 잡힌다 (순서와 상관없이)', () => { for (const l of [[box, txt], [txt, box]]) { assert.equal(hit(l, box, 1).id, 'stxt01'); assert.equal(under(l, box, 1, 200).id, 'stxt01'); assert.equal(hit(l, away(box, 25, 0), 1).id, 'sbox01'); } });
+test('이름만 옮겨도 도형은 그대로, 근무자가 보내도 남는다', () => { const to = away(box, 20, 12), s = nameTo(box, to), c = nameSpot(s); assert.ok(Math.abs(c.lat - to.lat) < 1e-6 && Math.abs(c.lng - to.lng) < 1e-6); assert.equal(s.lat, box.lat); assert.deepEqual(nameTo(s, s), box); const q = cleanShape(s); assert.equal(q.nx, s.nx); assert.equal(q.ny, s.ny); });
+test('도형은 0%까지 흐려지고 테두리도 함께 흐려진다', () => { const f = op => Object.fromEntries(features([{ ...box, op }]).map(v => [v.properties.part, v.properties])); assert.equal(f(0).fill.op, 0); assert.equal(f(0).line.lop, .4); assert.equal(f(.5).line.lop, undefined); assert.equal(cleanShape({ ...box, op: 0 }).op, 0); });
