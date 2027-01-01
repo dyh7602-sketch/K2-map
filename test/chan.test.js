@@ -1,0 +1,9 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { chanDo, chanName } from '../lib/chan.js';
+import { aim, headFor, nameList, setChans, secretly } from '../lib/relay.js';
+const make = (by = 'a') => chanDo([], { do: 'make', id: '1', name: '경호 1팀방', m: ['b', 'c'] }, by);
+test('방 만들기: 이름은 한 번만 ‘방’, 만든 사람이 팀장이고 함께 들어간다', () => { const [c] = make(); assert.equal(c.name, '경호 1팀'); assert.deepEqual(c.m, ['a', 'b', 'c']); assert.equal(c.by, 'a'); assert.equal(chanName('1구역, ▸'), '1구역'); assert.equal(chanDo(make(), { do: 'make', id: '2', name: '경호 1팀', m: [] }, 'd')[1].name, '경호 1팀 2'); });
+test('초대는 바로, 내보내기는 팀장과 상황실만', () => { let l = chanDo(make(), { do: 'add', id: '1', m: ['d'] }, 'b'); assert.ok(l[0].m.includes('d')); assert.equal(chanDo(l, { do: 'cut', id: '1', u: 'd' }, 'b'), null); assert.ok(!chanDo(l, { do: 'cut', id: '1', u: 'd' }, 'a')[0].m.includes('d')); assert.ok(!chanDo(l, { do: 'cut', id: '1', u: 'd' }, 't:x', true)[0].m.includes('d')); assert.equal(chanDo(l, { do: 'add', id: '1', m: ['e'] }, 'z'), null); });
+test('잠시 들르기와 나가기, 팀장이 나가면 다음 사람', () => { let l = chanDo(make(), { do: 'in', id: '1' }, 'z'); assert.deepEqual(l[0].v, ['z']); assert.ok(!l[0].m.includes('z')); l = chanDo(l, { do: 'out', id: '1' }, 'z'); assert.deepEqual(l[0].v, []); l = chanDo(l, { do: 'leave', id: '1' }, 'a'); assert.equal(l[0].by, 'b'); l = chanDo(chanDo(l, { do: 'leave', id: '1' }, 'b'), { do: 'leave', id: '1' }, 'c'); assert.deepEqual(l, []); });
+test('방에 한 말은 그 방 사람에게만 간다', () => { setChans(chanDo(make(), { do: 'in', id: '1' }, 'z')); const w = ['b', 'c', 'd', 'z'].map(id => ({ id, name: id })); assert.equal(headFor(['경호 1팀방']), '경호 1팀방 ▸ '); const a = aim('경호 1팀방 ▸ 정문으로', w); assert.deepEqual(a.list.map(x => x.id), ['b', 'c', 'z']); assert.equal(a.text, '정문으로'); assert.equal(nameList(a.names), '경호 1팀방'); assert.ok(secretly('경호 1팀방 ▸ 정문으로')); setChans([]); });
