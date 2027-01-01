@@ -27,6 +27,7 @@ export function picked(media, pick, moved = new Set()) {
   for (const m of [...media].sort((a, b) => a.at - b.at)) if (out.size < 8 && m.at > pick.t && !off.has(m.id)) out.add(m);
   return media.filter(m => out.has(m)).sort((a, b) => a.at - b.at);
 }
+/** 파일로 오간 사진·영상인가 */ export const isFilm = g => /\.(mp4|webm|mov)$/i.test(g?.name ?? ''), isShot = g => isFilm(g) || /\.(jpe?g|png|webp|gif|heic)$/i.test(g?.name ?? '');
 /** 지시사항, 업무 내용, 특이사항, 사진으로 나눈다. 교대, 이동, 대답은 뺀다 */
 export function build(board, site, day) {
   const S = board.state, on = x => workDay(x.at) === day, who = w => `${board.post(w.post)?.name ?? ''} ${w.name}`.trim(), orders = [], work = [], special = [], shots = [], talk = [], media = [];
@@ -45,6 +46,7 @@ export function build(board, site, day) {
     else if (m.media && /^(사진|영상)을 보냈어요$/.test(m.text)) continue; // 사진 칸에 이미 들어간다
     else if (!SHIFT.test(m.text) && !REPLY.test(m.text)) work.push([m.at, `${at}: ${formal(m.text)}${answer}`]);
   }
+  /* 상황실이 보낸 사진과 근무자가 파일로 보낸 사진도 사진첩에 (사용자 말, 2027-01-01) */ for (const g of S.gives ?? []) if (g.site === site && on(g) && isShot(g)) { const m = g.by || g.id[0] === 'f' ? S.log.find(y => `f${y.id}`.slice(0, 40) === g.id) : null, w = m && board.find(m.worker); if (m?.media) continue; const e = { id: g.id, at: g.at, hot: !g.by, text: `${clock(g.at)} ${w ? spotOf(board, m, w) : g.by ? '장소 미정' : '상황실'}`, about: '' }, still = S.stillOf?.(g.id); media.push(e); if (still) shots.push({ ...e, still }); } media.sort((a, b) => a.at - b.at); shots.sort((a, b) => a.at - b.at);
   for (const r of S.records) if (r.site === site && on(r) && r.special !== 'skip') (r.special === 'orders' ? orders : r.special ? special : work).push([r.at, `상황실: ${r.text}`]);
   const list = a => a.sort((x, y) => x[0] - y[0]).map(([t, x]) => `${clock(t)} ${x}`).filter((x, i, all) => all.indexOf(x) === i).join('\n');
   return { orders: list(orders), work: list(work), special: list(special), talk: list(talk), shots, media };
