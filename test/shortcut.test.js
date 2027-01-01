@@ -1,0 +1,13 @@
+// 도보 지름길
+import test from 'node:test'; import assert from 'node:assert/strict'; import { shortcut, blocks } from '../lib/shortcut.js';
+const O = { lat: 37.28, lng: 127.44 }, M = 111195, C = Math.cos(37.28 * Math.PI / 180) * M, P = (x, y) => ({ lat: O.lat + y / M, lng: O.lng + x / C }), Q = (x, y) => { const p = P(x, y); return [p.lng, p.lat]; }, box = (x, y, w, h) => [Q(x, y), Q(x + w, y), Q(x + w, y + h), Q(x, y + h), Q(x, y)], xy = p => [(p.lng - O.lng) * C, (p.lat - O.lat) * M];
+const far = [box(-30, 60, 10, 10), box(130, 60, 10, 10), box(130, -30, 10, 10)], round = { a: P(0, 0), b: P(100, 0), points: [P(0, 0), P(0, 110), P(100, 110), P(100, 0)], total: 320 };
+const hits = (r, [x, y, w, h]) => r.points.slice(1).some((q, i) => { const a = xy(r.points[i]), b = xy(q); for (let k = 0; k <= 200; k++) { const X = a[0] + (b[0] - a[0]) * k / 200, Y = a[1] + (b[1] - a[1]) * k / 200; if (X > x + 1 && X < x + w - 1 && Y > y + 1 && Y < y + h - 1) return true; } return false; });
+test('빈 단지는 가로질러 100m쯤', () => { const r = shortcut({ ...round, walls: far }); assert.ok(r.total < 110, r.total); assert.ok(r.off > 70); });
+test('가운데 건물은 돌아서 지나간다', () => { const r = shortcut({ ...round, walls: [...far, box(40, -25, 20, 50)] }); assert.ok(r.total > 105 && r.total < 160, r.total); assert.equal(hits(r, [40, -25, 20, 50]), false); });
+test('건물 사이 좁은 틈으로도 간다', () => { const r = shortcut({ ...round, walls: [...far, box(40, -60, 20, 55), box(40, 7, 20, 95)] }); assert.ok(r && r.total < 125, r?.total); });
+test('큰길은 아무 데서나 건너지 않는다', () => { const road = { properties: { class: 'primary' }, geometry: { type: 'LineString', coordinates: [Q(50, -400), Q(50, 400)] } }, r = shortcut({ ...round, walls: far, ...{ bars: blocks({ roads: [road] }).bars } }); if (r) { const cross = r.points.slice(1).flatMap((q, i) => { const a = xy(r.points[i]), b = xy(q); return (a[0] < 50) !== (b[0] < 50) ? [a[1] + (b[1] - a[1]) * (50 - a[0]) / (b[0] - a[0])] : []; }); assert.ok(cross.every(y => Math.abs(y - 110) < 9), cross.join()); } });
+test('단지 안 작은 길은 건너도 된다', () => assert.ok(shortcut({ ...round, walls: far, bars: blocks({ roads: [{ properties: { class: 'service' }, geometry: { type: 'LineString', coordinates: [Q(50, -400), Q(50, 400)] } }] }).bars }).total < 110));
+test('물은 못 건넌다', () => { const r = shortcut({ ...round, walls: far, wet: [box(45, -200, 10, 300)] }); assert.ok(!r || !hits(r, [45, -200, 10, 300])); });
+test('둘레 건물을 모르면 짐작하지 않는다', () => assert.equal(shortcut({ ...round, walls: [] }), null));
+test('길이 이미 가까우면 그대로', () => assert.equal(shortcut({ a: P(0, 0), b: P(100, 0), points: [P(0, 0), P(100, 0)], total: 105, walls: far }), null));

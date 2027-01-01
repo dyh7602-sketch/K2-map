@@ -178,10 +178,9 @@
     <div id="sosCard" role="status" hidden></div>
     <div id="radioCard" role="status" hidden></div>
     <div id="favCard" role="alert" hidden></div>
-    <div id="goalCard" role="dialog" aria-label="찍은 곳" hidden></div><div id="mateCard" role="dialog" aria-label="고른 사람" hidden></div><div id="chiefCard" role="alert" hidden></div><div id="mineCard" role="dialog" aria-label="내 차량과 스케줄" hidden></div><div id="postMe" role="dialog" aria-label="고른 포지션" hidden></div><div id="planCard" class="planCard" role="alert" hidden></div><div id="gotFile" class="planCard" role="status" hidden></div>
+    <div id="mateCard" role="dialog" aria-label="고른 사람" hidden></div><div id="chiefCard" role="alert" hidden></div><div id="mineCard" role="dialog" aria-label="내 차량과 스케줄" hidden></div><div id="postMe" role="dialog" aria-label="고른 포지션" hidden></div><div id="planCard" class="planCard" role="alert" hidden></div><div id="gotFile" class="planCard" role="status" hidden></div>
     <div id="lateMe" role="alert" hidden></div>
     <div id="orderCard" hidden></div>
-    <div id="guideCard" role="status" hidden></div>
     <div id="orders"></div>
     <div id="inbox" role="status" hidden></div>
 
@@ -210,6 +209,9 @@
     <button id="shoot" aria-label="사진·영상 보내기"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg><span>사진</span></button><input id="shot" type="file" accept="image/*,video/*" hidden><input id="camPhoto" type="file" accept="image/*" capture="environment" hidden><input id="camVideo" type="file" accept="video/*" capture="environment" hidden><input id="bossPhoto" type="file" accept="image/*" capture="environment" hidden><input id="bossVideo" type="file" accept="video/*" capture="environment" hidden><input id="bossPick" type="file" accept="image/*,video/*" hidden>
     <button type="button" id="roomBar">채팅창<i class="roomNew" hidden></i></button><button type="button" id="askBar">온이 AI</button><button id="moreOpen" aria-expanded="false">더보기</button><button id="danger">긴급</button>
     </div>
+    <!-- 관리자 앱과 같은 차례: PTT, 단추 줄, 묻는 칸, 길 안내 칸, 맨 아래 탭 (사용자 말, 2027-01-01) -->
+    <div id="goalCard" role="dialog" aria-label="찍은 곳" hidden></div>
+    <div id="guideCard" role="status" hidden></div>
   </div>
 </section>
 <section id="room" aria-label="채팅창" hidden><div id="roomGrip" role="separator" aria-orientation="horizontal" aria-label="끌어서 채팅창 크기 바꾸기"></div><div class="roomHead"><b>채팅창</b><button type="button" id="roomDiary">근무자별 채팅 내용</button><button type="button" id="roomNewDay">새로 고침</button><button type="button" id="roomOld">지난 대화</button></div><div id="roomMine" hidden><div class="toTop" id="roomTop"><b>모두와 채팅</b><button type="button" id="roomPick" class="toPick">지정해서</button><button type="button" class="toMore">대화 보기</button><button type="button" class="toShut" aria-label="채팅창 닫기">✕</button></div><div id="roomFlow" role="log" aria-live="off"></div><p id="roomMsg" role="status" hidden></p><form id="roomForm" autocomplete="off"><textarea class="grow" rows="1" enterkeyhint="send" id="roomText" maxlength="300" placeholder="메시지 쓰기" aria-label="채팅창에 쓸 말"></textarea><button type="button" id="roomMic" class="inMic">말하기</button><button id="roomSend">보내기</button></form></div></section>
