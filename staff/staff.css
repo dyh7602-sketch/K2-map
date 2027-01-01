@@ -986,3 +986,8 @@ body #meTop { box-sizing:border-box; flex:none !important; width:100%; margin:0 
 #login .bizPick button { width: 100%; min-height: 54px; margin: 0; font-size: 17px; font-weight: 700; }
 #login .codeIn { width: 100%; min-height: 54px; margin-top: 16px; border: 0; border-radius: 14px; background: #1d4ed8; color: #fff; font-weight: 700; }
 #login .main.quiet { margin-top: 8px; border: 1.5px solid var(--line); background: none; color: var(--ink); }
+#codeNew { margin: 14px 0; padding: 14px 16px; border: 2px solid #1d4ed8; border-radius: 16px; }
+#codeNew[hidden] { display: none; }
+#codeNew b { font-size: 19px; }
+#codeNew p { margin: 6px 0 0; font-size: 20px; font-weight: 700; }
+#codeNew .main { display: flex; align-items: center; justify-content: center; min-height: 54px; text-decoration: none; }
