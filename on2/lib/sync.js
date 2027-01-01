@@ -1,3 +1,4 @@
+import { secretly } from './relay.js';
 import { resting } from './rest.js';
 import { distance } from './geo.js'; import { wallTo } from './inside.js';
 import { expires, siteIn } from './keep.js';
@@ -65,7 +66,7 @@ export function workerView(S, me) {
   const k = `${me.site}/${me.id}`, out = {}, on = ['placed', 'moving'].includes(me.status), m = S.log.findLast(x => x.worker === me.id && x.urgent && !x.resolved && !x.loose) ?? (me.bubble && S.log.find(x => x.id === me.bubble)), b = m?.worker === me.id ? m : null;
   if (['waiting', ...SHUT].includes(me.status)) return out;
   out[`live/${k}`] = me.status === 'invited' ? null : { status: me.status, consent: me.status === 'done' ? null : me.consent, seen: me.hid ? -me.hid : me.dark && me.seen ? me.seen + .5 : me.seen, pos: on && me.consent ? me.pos && { lat: +me.pos.lat.toFixed(6), lng: +me.pos.lng.toFixed(6), f: me.pos.f ?? null /* 걸음 표시(m)는 보내지 않는다: 저장소 규칙이 pos 안에 lat·lng·f만 받아서, m을 붙이면 위치·켜져 있음 전체가 거절돼 상황실에서 사라졌다 (2026-12-29) */ } : null, post: me.post, heard: me.call?.heard ? me.call.id : me.heardId, departed: me.order?.departed, went: me.order?.departed ? me.order.at : null, came: me.came, postAt: me.postAt, spot: me.spot && me.status !== 'done' ? me.spot : null,
-    bubble: b && me.status !== 'done' ? { id: b.id, text: b.text, kind: b.kind, at: b.at, urgent: b.urgent, pic: b.media?.type } : null };
+    /* 지정해서 한 말은 모두가 보는 말풍선으로 올리지 않는다. 상황실과 받는 사람에게는 따로 간다 */ bubble: b && me.status !== 'done' && (b.urgent || !secretly(b.text)) ? { id: b.id, text: b.text, kind: b.kind, at: b.at, urgent: b.urgent, pic: b.media?.type } : null };
   return out;
 }
 /** 바뀐 것만 고른다. 위치만 바뀌었으면 10초(이동 중 5초)에 한 번 */

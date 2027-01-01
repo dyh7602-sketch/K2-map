@@ -31,7 +31,7 @@ const TAIL = '\\s*(?:근무자|요원)?\\s*(님|씨|아|야|이)?(?:에게|한�
 /** 말하기에서 이름을 부르며 시작한 말: “나래님, 정문으로 와 주세요” → 'all' | { list, names, post } | null. 부른 사람에게만 간다 */
 /** 단추로 받을 사람을 고르고 한 말의 머리: “나래님, 가람님 ▸ 할 말”, “모두 ▸ 할 말”, “상황실 ▸ 할 말” */
 export const HEAD = /^([^▸]{1,150}?) ▸ /, headFor = names => names === 'all' ? '모두 ▸ ' : names === 'tower' ? '상황실 ▸ ' : `${names.map(n => `${n}님`).join(', ')} ▸ `, bare = text => String(text ?? '').replace(HEAD, '');
-/** 모두에게 한 말이 아니다: 동료 모두가 보는 채팅창에는 넣지 않는다 */ export const secretly = text => { const h = HEAD.exec(text ?? ''); return !!h && h[1] !== '모두'; };
+/** 모두에게 한 말이 아니다: 동료 모두가 보는 채팅창에는 넣지 않는다 */ export const secretly = text => { const h = HEAD.exec(text ?? ''); return !!h && h[1] !== '모두' || /^→[^:]{1,120}: /.test(text ?? ''); /* →이름: 은 지정해서 올린 스케줄 */ };
 export function aim(text, workers = [], posts = []) {
   { const h = HEAD.exec(text.trim()); if (h) { if (h[1] === '모두') return 'all'; const names = h[1].split(', ').map(n => n.replace(/님$/, '')), list = workers.filter(w => names.includes(w.name)); return list.length ? { list, names, post: null, text: bare(text.trim()) } : null; } }
   let t = text.trim(); if (/^(모두|모든\s?근무자|전체|전원|다들|여러분|전\s?근무자)(에게|들|께|는|은)?(\s|,|$)/.test(t)) return 'all'; const said = relay(t, workers, posts); if (said?.all) return 'all'; if (said?.list.length) return { list: said.list, names: said.names, post: said.post ?? null, text: said.text };
