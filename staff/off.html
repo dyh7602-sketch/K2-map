@@ -1,0 +1,7 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>ON-지기 (종료)</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-content:center;gap:14px;padding:24px;box-sizing:border-box;background:#10204a;color:#fff;font:18px/1.5 system-ui,sans-serif;text-align:center;word-break:keep-all}h1{margin:0;font-size:24px}p{margin:0}button{min-height:52px;border:0;border-radius:14px;background:#fff;color:#10204a;font:inherit;font-weight:800}</style></head>
+<body><h1>앱을 종료했어요</h1><p>무전, 마이크, 위치가 모두 꺼졌어요.<br>이제 이 화면을 닫아도 돼요.</p><button type="button" id="back">다시 켜기</button>
+<script>/* 되돌아갈 곳은 이 앱 안의 주소만. 휴대폰이 허락하면 창도 스스로 닫는다 */
+document.getElementById('back').onclick = () => { let to = './'; try { const u = new URL(sessionStorage.getItem('onj-off') || './', location.href); if (u.origin === location.origin && u.pathname === new URL('./', location.href).pathname) to = u.href; } catch { /* 처음 화면으로 */ } location.replace(to); };
+setTimeout(() => window.close(), 400);</script></body></html>
