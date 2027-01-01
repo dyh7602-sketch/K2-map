@@ -36,6 +36,7 @@ export function micWarm({ open, keep = 20000, armWait = 1500, maxSecs = 2 }) {
         /** 무전이 끝났다: 보내기를 멈추고 keep 동안 열어 둔다 */ done: () => { if (c.dead) return; c.fn = null; c.busy = false; c.buf.length = 0; c.n = 0; c.keepTill = Date.now() + keep; later(c, keep); } };
     },
     /** 다른 일이 마이크를 쓰려 한다: 바로 닫는다 */ close() { const c = cur; if (c && !c.busy && !(c.keepTill > Date.now())) shut(c); },
+    /** 전화가 왔다: 말하는 중이 아니면 열어 둔 것도 닫는다 */ cut() { const c = cur; if (c && !c.busy) shut(c); },
     /** 열어 둔 마이크를 다른 담기에 나눠 준다(복제라서 그쪽이 닫아도 여기는 그대로) */ async clone() { const c = cur; if (!c || c.dead) return null; try { await c.ready; } catch { return null; } if (c.dead) return null; if (!c.busy) later(c, c.keepTill ? Math.max(armWait, c.keepTill - Date.now()) : armWait); return c.stream.clone(); },
     get warm() { return !!cur && !cur.dead; },
   };
