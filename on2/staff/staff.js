@@ -844,13 +844,20 @@ function solveSaid(who = null) { const ids = new Set(S.log.filter(m => m.urgent 
 // ---- 직진거리: 누른 사람·포지션·건물·길 안내할 곳까지 건물을 무시하고 곧은 점선을 긋고, 글은 “직진거리 ○m” 하나와 [✕]. [✕]를 누르면 점선과 글이 함께 사라진다 (관리자·총괄·근무자 모두. 사용자 말, 2027-01-01) ----
 const bossAt = () => boss?.pos ?? (live ? null : at(-60, -200));
 let air = null, airMark = null; const airOff = () => { air = null; airPaint(); };
+/** 선 a→b가 네모를 지나는가 */ const cutsBox = (a, b, l, t, r, e) => { let t0 = 0, t1 = 1; for (const [p, d, lo, hi] of [[a.x, b.x - a.x, l, r], [a.y, b.y - a.y, t, e]]) { if (Math.abs(d) < 1e-6) { if (p < lo || p > hi) return false; continue; } const u = (lo - p) / d, v = (hi - p) / d; t0 = Math.max(t0, Math.min(u, v)); t1 = Math.min(t1, Math.max(u, v)); } return t0 <= t1; };
+const wayOn = m => (m === M.map ? guide?.route?.points : leadWay?.points ?? bossWay?.points) ?? [];
+/** 길 안내 중에는 파란 길을 덮은 이름표·말풍선을 흐리게 해서 길이 비쳐 보이게 한다. 나, 찾아가는 사람, 긴급은 그대로. 길에서 비키면 다시 또렷해진다 (사용자 말, 2027-01-01) */
+function clearWay() {
+  for (const m of [T.map, M.map]) { if (!m.project || !m.getContainer) continue; const c = m.getContainer(), old = new Set(c.querySelectorAll('.overWay')), pts = c.offsetParent ? wayOn(m) : []; if (pts.length > 1) { const o = c.getBoundingClientRect(), px = pts.map(p => m.project(ll(p))), end = pts.at(-1), q = m.project(ll(end)); for (const e of c.querySelectorAll('.maplibregl-marker')) { if (e.matches('.airTag, .endDot, .me, .alarm, .sosPin, .boss:not(.other)')) continue; const stem = e.querySelector('.stem')?.getBoundingClientRect(); if (stem && Math.hypot(stem.x + stem.width / 2 - o.x - q.x, stem.y + stem.height / 2 - o.y - q.y) < 24) continue; if ([...e.children].some(k => { const b = k.getBoundingClientRect(); if (!b.width || b.right < o.left || b.left > o.right || b.bottom < o.top || b.top > o.bottom) return false; return px.some((p, i) => i && cutsBox(px[i - 1], p, b.left - o.x, b.top - o.y, b.right - o.x, b.bottom - o.y)); })) { e.classList.add('overWay'); old.delete(e); } } } for (const e of old) e.classList.remove('overWay'); }
+}
 /** 직진거리 글의 자리: 선과 안 겹치고, 단추에 안 가리고, 화면 안인 곳. 지금 자리가 괜찮으면 그대로 둔다(왔다 갔다 하지 않게) */
 function airSpot(m, from, to) {
-  const el = airMark.getElement(), W = el.offsetWidth || 150, H = el.offsetHeight || 36, c = m.getContainer(), box = c.getBoundingClientRect(), q = m.project(ll(to)), f = m.project(ll(from)), way = (m === M.map ? guide?.route?.points : leadWay?.points ?? bossWay?.points) ?? [], px = way.map(p => m.project(ll(p))), lines = [[f, q], ...px.slice(1).map((p, i) => [px[i], p])], side = f.x > q.x ? -1 : 1;
-  const hit = ([a, b], x, y) => { /* 선이 글 칸(여백 5px)을 지나는가 */ let t0 = 0, t1 = 1; for (const [p, d, lo, hi] of [[a.x, b.x - a.x, x - W / 2 - 5, x + W / 2 + 5], [a.y, b.y - a.y, y - H / 2 - 5, y + H / 2 + 5]]) { if (Math.abs(d) < 1e-6) { if (p < lo || p > hi) return false; continue; } const u = (lo - p) / d, v = (hi - p) / d; t0 = Math.max(t0, Math.min(u, v)); t1 = Math.min(t1, Math.max(u, v)); } return t0 <= t1; };
+  const el = airMark.getElement(), W = el.offsetWidth || 150, H = el.offsetHeight || 36, c = m.getContainer(), box = c.getBoundingClientRect(), q = m.project(ll(to)), f = m.project(ll(from)), way = wayOn(m), px = way.map(p => m.project(ll(p))), lines = [[f, q], ...px.slice(1).map((p, i) => [px[i], p])], side = f.x > q.x ? -1 : 1;
+  const hit = ([a, b], x, y) => cutsBox(a, b, x - W / 2 - 7, y - H / 2 - 7, x + W / 2 + 7, y + H / 2 + 7);
   const bad = ([dx, dy]) => { const x = q.x + dx, y = q.y + dy; let n = lines.filter(l => hit(l, x, y)).length * 100; for (const [u, v] of [[-.45, 0], [0, 0], [.45, 0], [-.45, .4], [.45, -.4]]) { const X = x + W * u, Y = y + H * v; if (X < 2 || Y < 2 || X > c.clientWidth - 2 || Y > c.clientHeight - 2) { n += 20; continue; } const e = document.elementFromPoint(box.x + X, box.y + Y); if (e && e.tagName !== 'CANVAS' && !e.closest('.airTag, .w, .endDot, .mk, .maplibregl-marker')) n += 10; } return n; };
-  const near = W / 2 + 15, up = H / 2 + 16, list = [side, -side].flatMap(s => [[s * near, 0], [s * near, -up * .7], [s * near, up * .7], [s * W * .3, -up], [s * W * .3, up], [s * near, -up * 1.6], [s * near, up * 1.6], [s * (near + 30), 0]]);
-  if (airMark.spot && airMark.side === side && !bad(airMark.spot)) return; let best = null, low = Infinity; for (const o of list) { const n = bad(o); if (n < low) { low = n; best = o; } if (!n) break; }
+  /* 도착할 곳이 화면 밖이면 점선이 화면 끝에 닿는 곳 옆에 */ const cw = c.clientWidth, ch = c.clientHeight, out = p => p.x < 0 || p.y < 0 || p.x > cw || p.y > ch; let bx = 0, by = 0; if (out(q) && !out(f)) { let k = 1; for (const [p, v, hi] of [[f.x, q.x - f.x, cw], [f.y, q.y - f.y, ch]]) if (v) k = Math.min(k, ((v > 0 ? hi - 40 : 40) - p) / v); k = Math.max(0, k); bx = (f.x - q.x) * (1 - k); by = (f.y - q.y) * (1 - k); }
+  const near = W / 2 + 15, up = H / 2 + 16, list = [side, -side].flatMap(s => [[s * near, 0], [s * near, -up * .7], [s * near, up * .7], [s * W * .3, -up], [s * W * .3, up], [s * near, -up * 1.6], [s * near, up * 1.6], [s * (near + 30), 0]]).map(([x, y]) => [x + bx, y + by]); /* 도착할 곳 둘레가 단추로 막혔으면 점선을 따라 사람 쪽으로 당긴 빈 자리 */ for (const k of [.15, .3, .45, .6]) for (const z of [side, -side]) for (const y of [0, -up, up]) list.push([bx + (f.x - q.x - bx) * k + z * near, by + (f.y - q.y - by) * k + y]);
+  if (airMark.spot && airMark.side === side && !bad(airMark.spot) && (Math.hypot(airMark.spot[0] - bx, airMark.spot[1] - by) < near + 60 || list.slice(0, 16).every(bad))) return; let best = null, low = Infinity; for (const o of list) { const n = bad(o); if (n < low) { low = n; best = o; } if (!n) break; }
   if (airMark.spot?.join() !== best.join()) airMark.setOffset(best); airMark.spot = best; airMark.side = side;
 }
 function airPaint() {
@@ -871,7 +878,7 @@ const airWas = {}; function airWatch() {
   for (const [src, key, from, to] of l) { if ((airWas[src] || '') === (key || '')) continue; airWas[src] = key || ''; if (key) airShow(map, src, from, to); else if (air?.src === src && src !== 'sel') airOff(); }
   if (air) airPaint(); endDot(T.map, w || !on ? null : g ?? (leadWay?.points ? leadWay.end : bossWay?.points ? bossWay.end : null)); endDot(M.map, w && on ? g ?? (guide?.route ? guide.end : null) : null);
 }
-setInterval(airWatch, 500);
+setInterval(() => { airWatch(); clearWay(); }, 500);
 /** 건물을 누르면 그 자리까지 점선을 긋는다 */
 function airTap(map, e, from) {
   if (!from() || !map.queryRenderedFeatures || e.originalEvent?.target?.closest?.('.maplibregl-marker')) return; const { x, y } = e.point; let l = []; try { l = map.queryRenderedFeatures([[x - 8, y - 8], [x + 8, y + 8]]); } catch { return; }
