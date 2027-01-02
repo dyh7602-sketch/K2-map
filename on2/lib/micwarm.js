@@ -21,18 +21,18 @@ export function micWarm({ open, keep = 20000, armWait = 1500, maxSecs = 2 }) {
       k ??= kit(); c.ctx = k.ctx; c.ctx.resume?.();
       const src = c.src = c.ctx.createMediaStreamSource(c.stream);
       try { if (!await k.ok) throw new Error('no worklet'); c.node = new AudioWorkletNode(c.ctx, 'airw'); c.node.port.onmessage = e => on(e.data); } catch { c.node = c.ctx.createScriptProcessor(2048, 1, 1); c.node.onaudioprocess = e => on(e.inputBuffer.getChannelData(0).slice()); }
-      const mute = c.ctx.createGain(); mute.gain.value = 0; c.node.connect(mute).connect(c.ctx.destination); if (!c.idle) src.connect(c.node); return c;
+      const mute = c.ctx.createGain(); mute.gain.value = 0; c.node.connect(mute).connect(c.ctx.destination); if (!c.idle) src.connect(c.node); c.open = true; return c;
     })();
     c.ready.catch(() => { if (cur === c) cur = null; });
     return c;
   };
   return {
     /** 손이 닿았다: 열어 두었으면 모은 것을 지우고 지금부터 다시 모은다. 아니면 새로 연다. 안 쓰면 armWait 뒤(열어 둔 시간이 남았으면 그때) 닫는다 */
-    arm() { const c = cur; if (c && !c.dead) { if (c.busy) return; wake(c); c.buf.length = 0; c.n = 0; c.armAt = Date.now(); if (!c.keepTill || c.keepTill - Date.now() < armWait) later(c, armWait); return; } cur = build(); cur.armAt = Date.now(); later(cur, armWait); },
+    arm() { const c = cur; if (c && !c.dead) { /* 앞 누르기가 여는 중인 마이크: 새 누르기가 이어받게 지금부터 다시 모은다 */ if (c.busy) { if (!c.open) { c.buf.length = 0; c.n = 0; } return; } wake(c); c.buf.length = 0; c.n = 0; c.armAt = Date.now(); if (!c.keepTill || c.keepTill - Date.now() < armWait) later(c, armWait); return; } cur = build(); cur.armAt = Date.now(); later(cur, armWait); },
     /** PTT가 정말 눌렸다 → { stream, ctx, take(), feed(fn), done() } 또는 null */
     async take() {
-      const c = cur; if (!c || c.dead || c.busy) return null; clearTimeout(c.timer); wake(c); c.busy = true; /* 받는 동안 다른 데서 못 가져가게. 모으기는 이어 간다 */
-      try { await c.ready; } catch { c.busy = false; return null; } if (c.dead) return null;
+      const c = cur; if (!c || c.dead || c.busy && c.open) return null; const own = c.own = {}; clearTimeout(c.timer); wake(c); c.busy = true; /* 받는 동안 다른 데서 못 가져가게. 모으기는 이어 간다 */
+      try { await c.ready; } catch { c.busy = false; return null; } if (c.dead || c.own !== own) return null;
       return { stream: c.stream, ctx: c.ctx, /** 누른 순간부터 모은 소리 */ take: () => { const x = c.buf.splice(0); c.n = 0; return x; }, feed: fn => { c.fn = fn; },
         /** 무전이 끝났다: 보내기를 멈추고 keep 동안 열어 둔다 */ done: () => { if (c.dead) return; c.fn = null; c.busy = false; c.buf.length = 0; c.n = 0; c.keepTill = Date.now() + keep; later(c, keep); } };
     },
