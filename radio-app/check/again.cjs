@@ -1,0 +1,17 @@
+// 컴퓨터 무전 화면 시험: 총괄과 근무자가 들어와 말하고, 채팅과 다시 듣기, PTT 띄우기를 본다. 쓰는 법: CODE=대표총괄 STAFF=근무자 node pc.cjs
+const { chromium } = require('playwright'), fs = require('fs'); let bad = 0; const ok = (t, v) => { console.log(v ? 'OK ' : 'XX ', t); if (!v) bad++; };
+(async () => {
+  const j = JSON.parse(fs.readFileSync(process.env.DIR + '/relay.json')), b = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required', '--disable-features=WebRtcHideLocalIpsWithMdns', '--proxy-bypass-list=<-loopback>;127.0.0.1;localhost'] });
+  const key = k => Object.entries(j).find(([x]) => x.toLowerCase() === k)?.[1];
+  const open = async (name, code) => { const c = await b.newContext({ viewport: { width: 420, height: 820 }, permissions: ['microphone', 'clipboard-write'] }), p = await c.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') p.errs.push(m.text()); }); await p.goto('http://localhost:7883/'); await p.fill('#name', name); await p.fill('#code', code); await p.click('#go'); await p.waitForSelector('.link.ok', { timeout: 20000 }); return p; };
+  const A = await open('상황실', key('boss')), W = await open('정문 가람', key('code'));
+  ok('둘 다 들어옴', true); await A.waitForTimeout(1500); ok('서로 보임', /정문 가람/.test(await A.textContent('#people'))); ok('근무자에겐 설정 없음', !await W.isVisible('#set')); ok('근무자에겐 차례표 없음', !await W.isVisible('#log'));
+  const heard = async p => p.evaluate(async () => { let n = 0; for (const t of slots.values()) (await t.getRTCStatsReport()).forEach(s => { if (s.type === 'inbound-rtp') n += s.totalAudioEnergy || 0; }); return n; });
+  const cp = require('child_process'); cp.execSync('pkill -f "^./relay-k -dir pctest" || true'); await A.waitForFunction(() => !linked, null, { timeout: 30000 }); ok('끊긴 것을 앎', true); await A.screenshot({ path: 'pr1.png' });
+  const t0 = Date.now(); cp.spawn('./relay-k', ['-dir', 'pctest', '-loopback'], { cwd: __dirname + '/..', detached: true, stdio: 'ignore' }).unref();
+  for (const p of [A, W]) await p.waitForFunction(() => linked, null, { timeout: 40000 }); ok(`저절로 다시 이어짐 (${Math.round((Date.now() - t0) / 1000)}초)`, true); await A.waitForTimeout(1500);
+  const e0 = await heard(A); await W.evaluate(() => press()); await W.waitForTimeout(2500); ok('다시 이은 뒤 소리가 들림', await heard(A) - e0 > .0001); await W.evaluate(() => { downAt = 0; release(); });
+  await A.waitForTimeout(1500); await A.evaluate(() => { hub = 'nobody'; }); await A.waitForFunction(() => hub === 'nobody' && !linked, null, { timeout: 9000 }).catch(() => {}); await A.waitForFunction(() => linked && hub !== 'nobody', null, { timeout: 15000 }).catch(() => {}); await A.waitForTimeout(1200); { const e0 = await heard(A); await W.evaluate(() => press()); await W.waitForTimeout(2500); ok('일꾼이 없으면 스스로 다시 이어 들림', await heard(A) - e0 > .0001); await W.evaluate(() => { downAt = 0; release(); }); }
+  await A.setViewportSize({ width: 340, height: 560 }); await A.screenshot({ path: 'pr2.png' }); ok('작은 창에도 PTT가 보임', await A.evaluate(() => { const r = document.getElementById('ptt').getBoundingClientRect(); return r.height >= 60 && r.bottom <= innerHeight; }));
+  await b.close(); console.log(bad ? `FAIL ${bad}` : 'ALL OK'); process.exit(bad ? 1 : 0);
+})().catch(e => { console.log('FAIL', e.message.slice(0, 500)); process.exit(1); });

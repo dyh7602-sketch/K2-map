@@ -28,6 +28,7 @@ class Tape(private val c: Context) {
     private val line = Handler(thread.looper)
     @Volatile private var open = 0 // 지금 담는 말의 번호. 0이면 안 담는다
     private var last = 0
+    private val behind = java.util.concurrent.atomic.AtomicInteger()
     private var cut: Cut? = null
 
     init { safe { clean(c) } }
@@ -52,9 +53,11 @@ class Tape(private val c: Context) {
 
     /** 소리 조각. 소리 길이 기다리지 않게 베껴 두고 바로 돌아간다 */
     fun sound(data: ByteBuffer, rate: Int, channels: Int) {
-        if (open == 0) return
+        // 휴대폰이 느려서 30초 넘게 밀리면 그 조각은 버린다. 다시 듣기보다 무전이 먼저다
+        if (open == 0 || behind.get() > 3000) return
+        behind.incrementAndGet()
         val b = ByteArray(data.remaining()).also { data.duplicate().get(it) }
-        line.post { runCatching { cut?.add(b, rate, channels) }.onFailure { android.util.Log.w("onjigi", "tape", it); cut?.drop(); cut = null } }
+        line.post { behind.decrementAndGet(); runCatching { cut?.add(b, rate, channels) }.onFailure { android.util.Log.w("onjigi", "tape", it); cut?.drop(); cut = null } }
     }
 
     fun close() { stop(); thread.quitSafely() }

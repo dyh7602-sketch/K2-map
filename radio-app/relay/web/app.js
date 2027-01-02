@@ -85,14 +85,14 @@ async function once(my, good) {
   const g = await ask('join', { name: mem.get('name'), code: mem.get('code'), device, channel });
   if (my !== link) return;
   ({ me, hub, boss, owner, makes } = g); lastCh = g.channels || 25; slots.clear(); floor = '';
-  const r = room = new L.Room({ adaptiveStream: false, dynacast: false }), gone = new Promise(ok => r.once('disconnected', ok));
+  const r = room = new L.Room({ adaptiveStream: false, dynacast: false, reconnectPolicy: new L.DefaultReconnectPolicy([0, 300, 600, 1200, 2000]) }), gone = new Promise(ok => r.once('disconnected', ok));
   const listen = () => r.remoteParticipants.get(hub)?.trackPublications.forEach(t => t.setSubscribed(true));
   r.on('trackPublished', listen).on('trackSubscribed', (t, p) => { const n = +p.trackName.replace('slot-', ''); if (Number.isNaN(n)) return; slots.set(n, t); t.attach(); quiet(); })
-    .on('trackUnsubscribed', t => t.detach().forEach(x => x.remove())).on('reconnecting', () => { linked = false; note = '다시 연결하는 중이에요'; talkOff(); draw(); }).on('reconnected', () => { linked = true; draw(); })
+    .on('trackUnsubscribed', t => t.detach().forEach(x => x.remove())).on('reconnecting', () => { linked = false; note = '다시 연결하는 중이에요'; talkOff(); draw(); }).on('reconnected', () => { if (stale()) return void r.disconnect(); linked = true; listen(); draw(); })
     .on('participantConnected', draw).on('participantDisconnected', draw)
     .on('dataReceived', (x, p, _, topic) => { if (p?.identity !== hub) return; let d; try { d = JSON.parse(new TextDecoder().decode(x)); } catch { return; }
       if (topic === 'floor') onFloor(d.who, d.name, d.boss); else if (topic === 'busy') { if (by) cut(); } else if (topic === 'missed') { jot(d.name, true); draw(); }
-      else if (topic === 'chat') { if (!$('talks').hidden) news(); else if (d.who !== me) { unread++; draw(); } } });
+      else if (topic === 'chat') { if (!$('talks').hidden) news(); else if (d.who !== me) { unread++; draw(); } } else if (topic === 'gone') { if (!$('talks').hidden) news(); } });
   try {
     await r.connect(`ws://${location.hostname}:${g.port}`, g.token, { autoSubscribe: false }); listen();
     if (!mic || mic.readyState !== 'live') await openMic();
@@ -103,6 +103,10 @@ async function once(my, good) {
     linked = true; note = ''; good(); draw(); await gone;
   } finally { pub = null; if (room === r) room = null; r.disconnect(); }
 }
+// 크게 끊겼다 이어지면 LiveKit이 마이크를 새로 올린다. 우리가 쥔 옛것을 켜도 말이 안 나가므로 처음부터 다시 잇는다
+const stale = () => !!(room && pub && room.localParticipant.getTrackPublication('microphone') !== pub);
+// 이어져 있어도 중계의 일꾼이 방에 없으면 아무 말도 오가지 않는다. 4초 넘게 없으면 처음부터 다시 잇는다
+let hubLost = 0; setInterval(() => { if (run && linked && stale()) return void room.disconnect(); if (!run || !room || !linked || room.remoteParticipants.has(hub)) return void (hubLost = 0); if (!hubLost) hubLost = now(); else if (now() - hubLost > 4000) { hubLost = 0; console.warn('no hub, relink'); room.disconnect(); } }, 500);
 function stop(msg) { run = false; link++; talkOff(); linked = false; room?.disconnect(); room = null; mic?.stop(); mic = null; pip?.close(); show('enter'); $('told').textContent = msg || ''; log = []; }
 function tune(by) {
   if (mem.get('locked')) return say('채널이 잠겨 있어요. 가운데를 꾹 누르면 풀려요');
@@ -129,33 +133,59 @@ let lines = []; const pics = new Map();
 const head = (m = {}) => Object.fromEntries(Object.entries({ Name: mem.get('name'), Code: mem.get('code'), Device: device, Channel: channel, ...m }).map(([k, v]) => ['X-' + k, encodeURIComponent(v)]));
 const oops = e => { $('told2').textContent = e.message?.startsWith('!') ? e.message.slice(1) : '보내거나 받지 못했어요. 잠깐 뒤에 다시 해 주세요'; };
 const call = async (p, o = {}) => { const r = await fetch(p, { ...o, headers: head(o.more) }); if (!r.ok) throw Error('!' + ((await r.json().catch(() => ({}))).error || '하지 못했어요')); return r; };
-async function pull(q, c = channel) { const j = await (await call('chat?' + q)).json(); return c === channel ? j.lines : []; }
-async function fresh() { lines = []; $('lines').replaceChildren(); $('told2').textContent = ''; try { add(await pull('id=0&before=0')); } catch (e) { oops(e); } }
-async function news() { try { add(await pull(`id=${lines.at(-1)?.id ?? 0}&before=0`)); } catch (e) { oops(e); } }
+let reads = [], answerTo = null; const cells = new Map();
+async function pull(q, c = channel, seen = 0) { const j = await (await call(`chat?${q}&seen=${seen}`)).json(); if (c !== channel) return []; if (seen) marks(j.reads || [], j.gone || []); return j.lines; }
+// 창이 앞에 있을 때만 읽은 것으로 센다
+const seenNow = () => document.hasFocus() || pip ? Math.max(1, lines.at(-1)?.id ?? 0) : 0;
+async function fresh() { lines = []; cells.clear(); reads = []; answer(null); $('lines').replaceChildren(); $('told2').textContent = ''; try { add(await pull('id=0&before=0', channel, seenNow())); } catch (e) { oops(e); } }
+async function news(quiet) { try { add(await pull(`id=${lines.at(-1)?.id ?? 0}&before=0`, channel, seenNow())); } catch (e) { if (!quiet) oops(e); } }
+setInterval(() => { if (run && linked && !$('talks').hidden) news(true); }, 15000);
+const readers = x => { const n = x.who === me && !x.gone ? Math.max(0, reads.filter(r => r >= x.id).length - 1) : 0; return n ? ` · ${n}명 읽음` : ''; };
+const headOf = x => `${x.who === me ? '나' : x.name + (x.boss ? ' · 총괄' : '')} ${hm(x.id)}${readers(x)}`;
+function marks(rs, gone) {
+  reads = rs; const g = new Set(gone); if (g.has(answerTo?.id)) answer(null);
+  for (const x of lines) { const d = cells.get(x.id); let redo = false; if (g.has(x.id) && !x.gone) { Object.assign(x, { gone: true, text: '', file: '', re: null }); pics.delete(x.id); redo = true; } if (x.re && g.has(x.re.id) && x.re.text !== '지운 글') { x.re.text = '지운 글'; redo = true; }
+    if (redo) { const n = item(x, false); d.replaceWith(n); } else if (x.who === me) d.querySelector('small').textContent = headOf(x); }
+}
+const brief = x => x.file ? (PICS.includes(x.type) ? '사진' : x.file) : x.text;
+function answer(x) { answerTo = x; $('re').hidden = !x; if (x) { $('re').textContent = `${x.name}님에게 답장 ✕\n${brief(x)}`; $('text').focus(); } }
 const blob = async l => { if (!pics.has(l.id)) pics.set(l.id, call('chat/file?id=' + l.id).then(r => r.blob()).then(b => new Blob([b], { type: PICS.includes(l.type) ? l.type : 'application/octet-stream' })).catch(e => { pics.delete(l.id); throw e; })); return pics.get(l.id); };
 const PICS = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 const save = (b, n) => { const u = URL.createObjectURL(b); el('a', { href: u, download: n }).click(); setTimeout(() => URL.revokeObjectURL(u), 6e4); };
+// 글 속의 인터넷 주소만 누를 수 있게 한다. 나머지는 모두 글자 그대로
+function dress(t) { const out = []; let at = 0; for (const m of t.matchAll(/https?:\/\/[^\s<>"]+/g)) { const u = m[0].replace(/[.,)!?]+$/, ''); out.push(t.slice(at, m.index), el('a', { href: u, textContent: u, target: '_blank', rel: 'noopener noreferrer' })); at = m.index + u.length; } out.push(t.slice(at)); return out; }
+function item(x, end) {
+  const b = $('lines'), m = x.who === me, d = el('div', { className: 'msg' + (m ? ' me' : '') }, el('small', { textContent: headOf(x) })); cells.set(x.id, d);
+  if (!x.gone) { const acts = el('div', { className: 'acts', hidden: true }), go = (t, f) => acts.append(el('button', { type: 'button', textContent: t, onclick: () => { acts.hidden = true; f(); } }));
+    go('답장', () => answer(x)); if (x.text) go('복사', () => navigator.clipboard.writeText(x.text).catch(oops)); const pack = () => lines.filter(y => x.pack && y.pack === x.pack && y.who === x.who && !y.gone); if (x.pack) go('묶음 모두 저장', async () => { for (const y of pack()) try { save(await blob(y), y.file); await new Promise(z => setTimeout(z, 300)); } catch (e) { return oops(e); } });
+    if (m) go('지우기', async () => { if (!confirm('지울까요? 다른 사람 화면에서도 사라져요.')) return; try { await call('chat/drop?id=' + x.id, { method: 'POST' }); marks(reads, [x.id]); } catch (e) { oops(e); } });
+    d.append(el('button', { type: 'button', className: 'dots', textContent: '⋯', ariaLabel: '답장, 복사, 지우기', onclick: () => { acts.hidden = !acts.hidden; } }), acts); }
+  if (x.re) d.append(el('div', { className: 'quote', textContent: `${x.re.name}: ${x.re.text}` })); else d.append(el('br'));
+  const body = el('div', { className: 'say' + (x.gone ? ' gone' : '') }, ...(x.gone ? ['지운 글이에요'] : dress(x.text || ''))); d.append(body);
+  if (x.file) { if (PICS.includes(x.type)) { const i = el('img', { alt: x.file }); body.replaceWith(i); blob(x).then(z => { i.src = URL.createObjectURL(z); if (end) i.onload = () => { b.scrollTop = b.scrollHeight; }; }).catch(() => { i.alt = '사진을 못 받았어요'; }); i.onclick = () => view(x, i.src); } else { const k = el('button', { textContent: `📎 ${x.file} · 저장` }); k.onclick = () => blob(x).then(z => save(z, x.file)).catch(oops); body.replaceWith(k); } }
+  return d;
+}
 function add(l, before) {
   const have = new Set(lines.map(x => x.id)); l = l.filter(x => !have.has(x.id)); if (!l.length) return; lines = [...lines, ...l].sort((a, b) => a.id - b.id);
-  const b = $('lines'), end = b.scrollHeight - b.scrollTop - b.clientHeight < 80, high = b.scrollHeight;
-  const made = l.map(x => { const m = x.who === me, body = el('div', { className: 'say', textContent: x.text || '' }), d = el('div', { className: 'msg' + (m ? ' me' : '') }, el('small', { textContent: `${m ? '나' : x.name + (x.boss ? ' · 총괄' : '')} ${hm(x.id)}` }), el('br'), body);
-    if (x.file) { if (PICS.includes(x.type)) { const i = el('img', { alt: x.file }); body.replaceWith(i); blob(x).then(z => { i.src = URL.createObjectURL(z); if (end) i.onload = () => { b.scrollTop = b.scrollHeight; }; }).catch(() => { i.alt = '사진을 못 받았어요'; }); i.onclick = () => view(x, i.src); } else { const k = el('button', { textContent: `📎 ${x.file} · 저장` }); k.onclick = () => blob(x).then(z => save(z, x.file)).catch(oops); body.replaceWith(k); } }
-    return d; });
+  const b = $('lines'), end = b.scrollHeight - b.scrollTop - b.clientHeight < 80, high = b.scrollHeight, made = l.map(x => item(x, end));
   if (before) { b.prepend(...made); b.scrollTop = b.scrollHeight - high; } else { b.append(...made); if (end || l.at(-1).who === me) b.scrollTop = b.scrollHeight; }
 }
 async function view(x, src) { const d = $('big'), z = await blob(x), f = new File([z], x.file, { type: x.type }), share = navigator.canShare?.({ files: [f] }); d.replaceChildren(el('img', { src, alt: x.file }), el('div', { className: 'row' }, ...(share ? [el('button', { textContent: '공유', onclick: () => navigator.share({ files: [f] }).catch(() => {}) })] : []), el('button', { textContent: '저장', onclick: () => save(z, x.file) }), el('button', { textContent: '닫기', onclick: () => d.close() }))); d.showModal(); }
 async function shrink(f) { if (!/^image\/(jpeg|png|webp)$/.test(f.type)) return f; try { const i = await createImageBitmap(f), k = Math.min(1, 1600 / Math.max(i.width, i.height)), c = new OffscreenCanvas(Math.round(i.width * k), Math.round(i.height * k)), g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(i, 0, 0, c.width, c.height); return new File([await c.convertToBlob({ type: 'image/jpeg', quality: .85 })], f.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }); } catch { return f; } }
-async function give(l) { $('told2').textContent = ''; for (let [i, f] of [...l].slice(0, 30).entries()) { $('told2').textContent = `보내는 중 ${i + 1} / ${Math.min(30, l.length)}`; try { f = await shrink(f); if (f.size > 30 << 20) throw Error('!30MB보다 큰 파일은 못 보내요'); const c = channel, j = await (await call('chat', { method: 'POST', body: f, more: { File: f.name, Type: f.type || 'application/octet-stream' } })).json(); if (c === channel) add([j]); $('told2').textContent = ''; } catch (e) { return oops(e); } } }
+async function give(l) { $('told2').textContent = ''; const pack = l.length > 1 ? `${Date.now()}-${device.slice(0, 8)}` : ''; for (let [i, f] of [...l].slice(0, 30).entries()) { $('told2').textContent = `보내는 중 ${i + 1} / ${Math.min(30, l.length)}`; try { f = await shrink(f); if (f.size > 30 << 20) throw Error('!30MB보다 큰 파일은 못 보내요'); const c = channel, j = await (await call('chat', { method: 'POST', body: f, more: { File: f.name, Type: f.type || 'application/octet-stream', ...(pack && { Pack: pack }) } })).json(); if (c === channel) add([j]); $('told2').textContent = ''; } catch (e) { return oops(e); } } }
 
 // ── 번호 ──
 let staff = true, firm = true;
-async function nums(q) { $('told3').textContent = ''; try { const r = await ask('leads', { ...q, code: mem.get('code'), device }); cards(r.leads, r.base); return true; } catch (e) { $('told3').textContent = e.refused ? e.message : '중계와 이어지지 않았어요'; } }
+async function nums(q) { $('told3').textContent = ''; $('told3').className = ''; try { const r = await ask('leads', { ...q, code: mem.get('code'), device }); cards(r.leads, r.base); rules(r.policy); return true; } catch (e) { $('told3').textContent = e.refused ? e.message : '중계와 이어지지 않았어요'; } }
 function cards(l, base) { l = [...l]; if (base) l.push({ id: 'base', name: '처음 번호', code: base, until: 0, staff: true });
   $('cards').replaceChildren(...l.map(n => { const over = n.until && n.until < Date.now(), t = `ON-지기 무전 ${n.staff ? '근무자' : '총괄'} 번호: ${n.code}`; const b = (x, c, f) => el('button', { textContent: x, className: c, onclick: f });
-    return el('div', { className: 'card' }, el('b', { textContent: `${n.staff ? '근무자' : '총괄'} · ${n.name}` }), el('div', { className: 'code', textContent: n.code.replace(/(...)/, '$1 ') }), el('div', { textContent: [n.company ? `다른 회사 · 지금 ${n.now || 0}명${n.seats ? ` / ${n.seats}명까지` : ''}` : '', n.who ? `쓰는 사람: ${n.who}` : ''].filter(Boolean).join('\n') }), el('small', { textContent: n.stop ? '끊었어요 · 지금은 쓸 수 없어요' : over ? '기간이 끝났어요' : n.until ? `${new Date(n.until).toLocaleString('ko', { dateStyle: 'medium', timeStyle: 'short' })}까지` : '기간 없음' }),
+    return el('div', { className: 'card' }, el('b', { textContent: `${n.staff ? '근무자' : '총괄'} · ${n.name}` }), ...(n.terms ? [el('small', { textContent: `${n.terms.map ? '무전과 지도' : '무전만'} · ${priceLine(n.terms.price)}` })] : []), el('div', { className: 'code', textContent: n.code.replace(/(...)/, '$1 ') }), el('div', { textContent: [n.company ? `다른 회사 · 지금 ${n.now || 0}명${n.seats ? ` / ${n.seats}명까지` : ''}` : '', n.who ? `쓰는 사람: ${n.who}` : ''].filter(Boolean).join('\n') }), el('small', { textContent: n.stop ? '끊었어요 · 지금은 쓸 수 없어요' : over ? '기간이 끝났어요' : n.until ? `${new Date(n.until).toLocaleString('ko', { dateStyle: 'medium', timeStyle: 'short' })}까지` : '기간 없음' }),
       el('div', { className: 'row' }, b('번호 복사', '', async e => { await navigator.clipboard.writeText(t); e.target.textContent = '복사했어요'; }), ...(over || n.id === 'base' ? [] : [b(n.stop ? '다시 쓰게 하기' : '끊기', n.stop ? '' : 'bad', () => { if (n.stop || confirm(`“${n.name}” 을 끊을까요? 들어와 있는 사람이 바로 나가요.`)) nums({ do: n.stop ? 'start' : 'stop', id: n.id }); })]), b('지우기', 'bad', () => { if (confirm(`“${n.name}” 번호를 지울까요? 들어와 있는 사람은 바로 나가게 돼요.`)) nums({ do: 'drop', id: n.id }); }))); })); }
+const won = n => n.toLocaleString('ko') + '원', priceLine = p => `한 사람 하루 ${won(p.day)} · 한 달 ${won(p.month)} · 1년 계약 월 ${won(p.year)}`; let policy = null;
+function rules(p) { policy = p?.radio ? p : null; $('rule').hidden = !p; if (!p) return; const t = (a, b) => [el('b', { textContent: a }), el('small', { textContent: b })];
+  $('ruleText').replaceChildren(...(policy ? [...t('무전만', priceLine(p.radio)), ...t('무전과 지도', priceLine(p.map))] : t(p.map ? '무전과 지도' : '무전만', priceLine(p.price))), el('div', { textContent: p.text || '' })); $('ruleEdit').hidden = !policy; $('ruleForm').hidden = true; kind(firm); }
 function form(s) { staff = s; $('form').hidden = false; $('kind').hidden = s; $('nameIs').textContent = s ? '근무자 번호 · 행사 이름' : '총괄 번호 · 회사나 총괄 이름'; kind(true); $('newName').focus(); }
-function kind(f) { firm = f; $('seatsBox').hidden = staff || !f; for (const b of $('kind').children) b.classList.toggle('new', !!b.dataset.firm === f); }
+function kind(f) { firm = f; $('seatsBox').hidden = $('useBox').hidden = staff || !f; if (policy) $('cost').textContent = priceLine($('useMap').checked ? policy.map : policy.radio); for (const b of $('kind').children) b.classList.toggle('new', !!b.dataset.firm === f); }
 
 // ── 화면 ──
 let hint = 0; function say(t) { note = t; draw(); clearTimeout(hint); hint = setTimeout(() => { note = ''; draw(); }, 2500); }
@@ -188,11 +218,14 @@ $('hear').onclick = () => { show('replay'); tapes(); }; $('chat').onclick = () =
 for (const b of document.querySelectorAll('[data-back]')) b.onclick = () => show('radio');
 $('end').onclick = () => { if (confirm('무전을 끌까요? 끄면 무전이 안 들려요.')) stop(); };
 $('lines').onscroll = async () => { if ($('lines').scrollTop || !lines.length || add.busy) return; add.busy = true; try { add(await pull(`id=0&before=${lines[0].id}`), true); } catch {} add.busy = false; };
-$('write').onsubmit = async e => { e.preventDefault(); const t = $('text').value.trim(); if (!t) return; const c = channel; $('told2').textContent = ''; try { const j = await (await call('chat', { method: 'POST', body: t })).json(); $('text').value = ''; if (c === channel) add([j]); } catch (x) { oops(x); } };
-$('photo').onclick = () => { $('pick').accept = 'image/*'; $('pick').click(); }; $('file').onclick = () => { $('pick').accept = ''; $('pick').click(); }; $('pick').onchange = e => { const l = [...e.target.files]; e.target.value = ''; give(l); };
+$('write').onsubmit = async e => { e.preventDefault(); const t = $('text').value.trim(); if (!t) return; const c = channel, to = answerTo; $('told2').textContent = ''; try { const j = await (await call('chat', { method: 'POST', body: t, ...(to && { more: { Re: to.id } }) })).json(); $('text').value = ''; answer(null); if (c === channel) add([j]); } catch (x) { oops(x); } };
+$('re').onclick = () => answer(null); $('photo').onclick = () => { $('pick').accept = 'image/*'; $('pick').click(); }; $('file').onclick = () => { $('pick').accept = ''; $('pick').click(); }; $('pick').onchange = e => { const l = [...e.target.files]; e.target.value = ''; give(l); };
 $('talks').ondragover = e => e.preventDefault(); $('talks').ondrop = e => { e.preventDefault(); if (e.dataTransfer.files.length) give(e.dataTransfer.files); };
 $('addBoss').onclick = () => form(false); $('addStaff').onclick = () => form(true); for (const b of $('kind').children) b.onclick = () => kind(!!b.dataset.firm);
-$('form').onsubmit = async e => { e.preventDefault(); const name = $('newName').value.trim(); if (!name) return void ($('told3').textContent = '이름을 적어 주세요'); if (await nums({ do: 'add', name, days: +$('days').value, staff, company: !staff && firm, seats: !staff && firm ? +$('seats').value : 0 })) { $('form').hidden = true; $('newName').value = ''; } };
+$('useRadio').onchange = $('useMap').onchange = () => kind(firm);
+$('ruleEdit').onclick = () => { $('ruleEdit').hidden = true; $('ruleForm').hidden = false; for (const k of ['radio', 'map']) for (const u of ['day', 'month', 'year']) $(`${k}-${u}`).value = policy[k][u]; $('ruleSay').value = policy.text || ''; };
+$('ruleForm').onsubmit = async e => { e.preventDefault(); const g = k => Object.fromEntries(['day', 'month', 'year'].map(u => [u, Math.round(+$(`${k}-${u}`).value) || 0])); if (await nums({ do: 'policy', policy: { radio: g('radio'), map: g('map'), text: $('ruleSay').value } })) $('told3').className = 'good', $('told3').textContent = '저장했어요. 이제부터 만드는 회사 번호에 쓰여요'; };
+$('form').onsubmit = async e => { e.preventDefault(); const name = $('newName').value.trim(); if (!name) return void ($('told3').textContent = '이름을 적어 주세요'); if (await nums({ do: 'add', name, days: +$('days').value, staff, company: !staff && firm, map: $('useMap').checked, seats: !staff && firm ? +$('seats').value : 0 })) { $('form').hidden = true; $('newName').value = ''; } };
 $('name').value = mem.get('name'); $('code').value = mem.get('code');
 $('enter').onsubmit = async e => { e.preventDefault(); const n = $('name').value.trim(), c = $('code').value.trim(); if (!n) return void ($('told').textContent = '이름을 적어 주세요'); if (!/^\d{6}$/.test(c)) return void ($('told').textContent = '6자리 번호를 적어 주세요'); mem.set('name', n); mem.set('code', c);
   if (!navigator.mediaDevices) return void ($('told').textContent = '이 주소에서는 마이크를 쓸 수 없어요. 중계가 켜진 컴퓨터에서 http://localhost:7883 으로 열어 주세요');

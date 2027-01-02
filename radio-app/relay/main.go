@@ -41,12 +41,13 @@ const (
 
 // 이 컴퓨터에만 남는 것. 비밀 열쇠는 화면에도 휴대폰에도 보내지 않는다
 type saved struct {
-	Key    string `json:"key"`
-	Secret string `json:"secret"`
-	Code   string `json:"code"`
-	Boss   string `json:"boss"` // 대표 총괄이 들어오는 번호
-	Leads  []lead `json:"leads,omitempty"`
-	Off    bool   `json:"off,omitempty"` // 처음 근무자 번호를 지웠다
+	Key    string  `json:"key"`
+	Secret string  `json:"secret"`
+	Code   string  `json:"code"`
+	Boss   string  `json:"boss"` // 대표 총괄이 들어오는 번호
+	Leads  []lead  `json:"leads,omitempty"`
+	Off    bool    `json:"off,omitempty"` // 처음 근무자 번호를 지웠다
+	Policy *policy `json:"policy,omitempty"`
 }
 
 func random(n int) string {
@@ -350,7 +351,20 @@ func run() error {
 	}()
 	hs := &hubs{on: map[string]chan struct{}{}, say: map[string]func(string, any){}}
 	mux.Handle("/join", joinHandler(bk, g, hs))
-	talk := openChat(*dir, bk, func(room string, l line) { hs.tell(room, "chat", l) })
+	go hs.watch(s)
+	talk := openChat(*dir, bk, func(room string, l line) {
+		if l.Gone {
+			hs.tell(room, "gone", l) // 지운 것은 새 글로 세지 않는다
+		} else {
+			hs.tell(room, "chat", l)
+		}
+	})
+	mux.Handle("/chat/drop", chatHandler(talk, bk, g))
+	go func() {
+		for range time.Tick(5 * time.Second) {
+			talk.keep()
+		}
+	}()
 	mux.Handle("/chat", chatHandler(talk, bk, g))
 	mux.Handle("/chat/file", chatHandler(talk, bk, g))
 	mux.Handle("/", pageHandler())
@@ -385,6 +399,7 @@ func run() error {
 	defer off()
 	_ = web.Shutdown(c)
 	lk.Stop(true)
+	talk.keep()
 	return err
 }
 

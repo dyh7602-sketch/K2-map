@@ -42,7 +42,7 @@ class GeoService : Service(), LocationListener {
         val all = lm.allProviders
         val use = if (Build.VERSION.SDK_INT >= 31 && LocationManager.FUSED_PROVIDER in all) listOf(LocationManager.FUSED_PROVIDER) else listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER).filter { it in all }
         use.forEach { runCatching { lm.requestLocationUpdates(it, 2000, 0f, this, Looper.getMainLooper()) } }
-        if (use.isEmpty() || !lm.isLocationEnabled()) sink?.invoke(null)
+        if (use.isEmpty() || !locating()) sink?.invoke(null)
     }
 
     override fun onLocationChanged(l: Location) {
@@ -51,13 +51,13 @@ class GeoService : Service(), LocationListener {
         if (b != null && l.provider != b.provider && l.accuracy > b.accuracy * 2 && l.elapsedRealtimeNanos - b.elapsedRealtimeNanos < 10_000_000_000) return
         best = l; sink?.invoke(l)
     }
-    override fun onProviderDisabled(p: String) { if (!lm.isLocationEnabled()) sink?.invoke(null) }
+    override fun onProviderDisabled(p: String) { if (!locating()) sink?.invoke(null) }
     override fun onProviderEnabled(p: String) { }
     @Deprecated("Deprecated in Java") override fun onStatusChanged(p: String?, s: Int, e: Bundle?) { }
     override fun onTaskRemoved(i: Intent?) { stopSelf() }
     override fun onDestroy() { lm.removeUpdates(this); super.onDestroy() }
 
-    private fun LocationManager.isLocationEnabled() = androidx.core.location.LocationManagerCompat.isLocationEnabled(this)
+    private fun locating() = androidx.core.location.LocationManagerCompat.isLocationEnabled(lm)
 
     companion object {
         /** 새 위치를 받는 곳. null은 휴대폰의 위치가 꺼졌다는 뜻 */

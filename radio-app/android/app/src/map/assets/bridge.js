@@ -42,7 +42,13 @@
     const n = name; name = '';
     try { const b = await (await fetch(url)).blob(), r = new FileReader(); r.onload = () => say({ do: 'save', name: n, type: b.type, data: String(r.result).split(',')[1] ?? '' }); r.readAsDataURL(b); } catch { say({ do: 'saveFail' }); }
   };
-  app.onmessage = e => { const m = JSON.parse(e.data); if (m.fix) fix(m.fix); else if (m.fail) fail(m.fail); };
+  // 앱의 새 무전이 켜져 있으면 화면 안의 옛 PTT 단추만 감춘다 (소리 단추는 두고, PTT는 그대로 있고 안 보이기만 한다)
+  const radio = on => {
+    if (!document.head) return void addEventListener('DOMContentLoaded', () => radio(on), { once: true });
+    let s = document.getElementById('onjigiAppStyle'); if (!s) { s = document.createElement('style'); s.id = 'onjigiAppStyle'; document.head.append(s); }
+    s.textContent = on ? '#pttAll,#pttMe{display:none!important}' : '';
+  };
+  app.onmessage = e => { const m = JSON.parse(e.data); if (m.fix) fix(m.fix); else if (m.fail) fail(m.fail); else if ('radio' in m) radio(m.radio); };
   window.onjigiApp = true;
   say({ do: 'hello' });
 })();

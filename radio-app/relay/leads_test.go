@@ -19,7 +19,7 @@ func newBook(t *testing.T) *book {
 
 func TestLeadPeriod(t *testing.T) {
 	b, now := newBook(t), time.Now()
-	l, err := b.add("가람", false, false, "", 1, 0, now)
+	l, err := b.add("가람", false, false, false, "", 1, 0, now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +48,7 @@ func TestLeadPeriod(t *testing.T) {
 
 func TestOnlyOwnerMakes(t *testing.T) {
 	b := newBook(t)
-	l, _ := b.add("가람", false, false, "", 7, 0, time.Now())
+	l, _ := b.add("가람", false, false, false, "", 7, 0, time.Now())
 	h := leadsHandler(b, &guard{bad: map[string][]time.Time{}})
 	ask := func(body string) (int, string) {
 		w := httptest.NewRecorder()
@@ -72,7 +72,7 @@ func TestOnlyOwnerMakes(t *testing.T) {
 
 func TestStaffNumber(t *testing.T) {
 	b, now := newBook(t), time.Now()
-	l, _ := b.add("봄 행사", true, false, "", 3, 0, now)
+	l, _ := b.add("봄 행사", true, false, false, "", 3, 0, now)
 	if r := b.who(l.Code, now); !r.worker || r.boss || r.owner {
 		t.Fatal("근무자 번호가 아니다", r)
 	}
@@ -90,8 +90,8 @@ func TestStaffNumber(t *testing.T) {
 
 func TestOtherCompany(t *testing.T) {
 	b, now := newBook(t), time.Now()
-	c, _ := b.add("나 회사", false, true, "", 7, 0, now)
-	d, _ := b.add("다 회사", false, true, "", 7, 0, now)
+	c, _ := b.add("나 회사", false, true, false, "", 7, 0, now)
+	d, _ := b.add("다 회사", false, true, false, "", 7, 0, now)
 	h := leadsHandler(b, &guard{bad: map[string][]time.Time{}})
 	ask := func(body string) (int, string) {
 		w := httptest.NewRecorder()
@@ -160,7 +160,7 @@ func TestOtherCompany(t *testing.T) {
 
 func TestSeats(t *testing.T) {
 	b, now := newBook(t), time.Now()
-	c, _ := b.add("나 회사", false, true, "", 7, 3, now)
+	c, _ := b.add("나 회사", false, true, false, "", 7, 3, now)
 	b.bind(c.ID, "boss", "홍아무개")
 	if !b.sit(c.ID, "a", false, now) || !b.sit(c.ID, "b", false, now) || b.sit(c.ID, "c", false, now) {
 		t.Fatal("세 자리면 총괄 자리를 남기고 근무자 둘")
@@ -173,7 +173,7 @@ func TestSeats(t *testing.T) {
 	if !b.sit(c.ID, "c", false, later) || b.sit(c.ID, "b", false, later) {
 		t.Fatal("나간 자리에 다음 사람이 앉는다")
 	}
-	d, _ := b.add("다 회사", false, true, "", 7, 0, now)
+	d, _ := b.add("다 회사", false, true, false, "", 7, 0, now)
 	for i := 0; i < 50; i++ {
 		if !b.sit(d.ID, random(4), false, now) {
 			t.Fatal("정하지 않으면 막지 않는다")

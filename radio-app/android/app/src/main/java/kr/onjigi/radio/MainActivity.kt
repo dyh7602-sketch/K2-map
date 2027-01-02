@@ -63,8 +63,22 @@ class MainActivity : Activity() {
 
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); setIntent(i); fromNotice() }
 
+    private fun chat() {
+        head.visibility = View.GONE
+        Chat(this, scope, store, box) { head.visibility = View.VISIBLE; radio(); draw(RadioService.state.value) }.open().also { page = it; it.draw(RadioService.state.value); RadioService.chatRead() }
+    }
+
+    /** 지도 앱에서 바로 채팅을 열었으면, 뒤로 가기는 지도로 */
+    private var visit = false
+
     /** 알림의 [종료]도 여기로 와서 한 번 더 묻는다 */
     private fun fromNotice() {
+        if (intent?.action == OPEN_CHAT) {
+            intent.action = null
+            if (RadioService.state.value.running && page !is Chat) { page?.close(); page = null; if (shown != true) { shown = true; radio() }; visit = true; chat() }
+            return
+        }
+        visit = false
         if (intent?.action != ASK_END) return
         intent.action = null
         if (RadioService.state.value.running) askEnd()
@@ -73,7 +87,7 @@ class MainActivity : Activity() {
     /** 열려 있는 설정 화면. 뒤로 가기는 무전 화면으로 */
     private var page: Page? = null
     @Deprecated("Deprecated in Java")
-    override fun onBackPressed() { page?.let { page = null; it.close() } ?: @Suppress("DEPRECATION") super.onBackPressed() }
+    override fun onBackPressed() { page?.let { page = null; it.close(); if (visit) { visit = false; finish() } } ?: @Suppress("DEPRECATION") super.onBackPressed() }
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(q: Int, r: Int, i: Intent?) { @Suppress("DEPRECATION") super.onActivityResult(q, r, i); if (q == Chat.PICK && r == RESULT_OK) (page as? Chat)?.picked(i) }
@@ -181,7 +195,7 @@ class MainActivity : Activity() {
         col.put(logs, 8, 0, 1.3f)
         col.put(people, 6)
         // PTT 자리(224)를 가로로 갈라 위는 [무전 다시 듣기], 아래는 [채팅]으로 쓴다. 그만큼 PTT가 줄어든다. 잘못 눌리지 않게 사이를 띄운다
-        val talk = button("채팅", 0xFFDDE6FF.toInt(), BLUE).apply { textSize = 17f; minHeight = 0; minimumHeight = 0; setPadding(0, 0, 0, 0); setOnClickListener { head.visibility = View.GONE; Chat(this@MainActivity, scope, store, box) { head.visibility = View.VISIBLE; radio(); draw(RadioService.state.value) }.open().also { page = it; it.draw(RadioService.state.value); RadioService.chatRead() } } }
+        val talk = button("채팅", 0xFFDDE6FF.toInt(), BLUE).apply { textSize = 17f; minHeight = 0; minimumHeight = 0; setPadding(0, 0, 0, 0); setOnClickListener { chat() } }
         var blink: Job? = null
         var lamp = 0
         val hear = button(HEAR, 0xFFDDE6FF.toInt(), BLUE).apply { textSize = 17f; minHeight = 0; minimumHeight = 0; setPadding(0, 0, 0, 0); setOnClickListener { blink?.cancel(); RadioService.keptRead(); Replay(this@MainActivity, scope, box) { radio(); draw(RadioService.state.value) }.open().also { page = it } } }
@@ -285,6 +299,7 @@ class MainActivity : Activity() {
     companion object {
         private const val HEAR = "무전 다시 듣기"
         const val ASK_END = "ask_end"
+        const val OPEN_CHAT = "open_chat"
         private const val NAVY = 0xFF13204B.toInt(); private const val BLUE = 0xFF1B4FD8.toInt(); private const val GREEN = 0xFF0B7A43.toInt(); private const val RED = 0xFFB3261E.toInt(); private const val TALK = 0xFFDB470B.toInt(); private const val GRAY = 0xFF56607E.toInt()
     }
 }

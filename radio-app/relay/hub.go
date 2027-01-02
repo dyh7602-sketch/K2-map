@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -348,6 +349,28 @@ func (hs *hubs) tell(room, topic string, v any) {
 	hs.mu.Unlock()
 	if f != nil {
 		f(topic, v)
+	}
+}
+
+// 중계를 껐다 켜면 휴대폰들은 /join을 거치지 않고 옛 표로 바로 방에 돌아온다.
+// 그 방에도 일꾼을 들여보낸다. 안 그러면 "연결됨"인데 아무 소리도 안 들린다
+func (hs *hubs) watch(s saved) {
+	c := lksdk.NewRoomServiceClient(fmt.Sprintf("http://127.0.0.1:%d", voicePort), s.Key, s.Secret)
+	for range time.Tick(time.Second) {
+		ctx, off := context.WithTimeout(context.Background(), 3*time.Second)
+		l, err := c.ListRooms(ctx, &livekit.ListRoomsRequest{})
+		off()
+		if err != nil {
+			continue
+		}
+		for _, r := range l.Rooms {
+			hs.mu.Lock()
+			_, ok := hs.on[r.Name]
+			hs.mu.Unlock()
+			if !ok && r.NumParticipants > 0 && strings.HasPrefix(r.Name, "onjigi-") {
+				go hs.ready(s, r.Name)
+			}
+		}
 	}
 }
 

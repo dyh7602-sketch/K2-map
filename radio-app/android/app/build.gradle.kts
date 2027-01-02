@@ -7,8 +7,13 @@ android {
     flavorDimensions += "kind"
     productFlavors {
         create("radio") { dimension = "kind" }
-        create("map") { dimension = "kind"; applicationId = "kr.onjigi.map"; versionCode = 8; versionName = "0.8" }
+        create("map") { dimension = "kind"; applicationId = "kr.onjigi.map"; versionCode = 8; versionName = "0.8"
+            // 흉내 휴대폰 시험(-Pemu)에서만 이 컴퓨터의 화면을 연다. 드리는 앱은 늘 진짜 주소
+            val test = project.hasProperty("emu")
+            resValue("string", "home", if (test) "http://10.0.2.2:8200" else "https://dyh7602-sketch.github.io")
+            resValue("string", "start", if (test) "/K2-map/on2/staff/?demo" else "/K2-map/on2/staff/?home") }
     }
+    buildFeatures { resValues = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     packaging { resources.excludes += "META-INF/*" }
 }

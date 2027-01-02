@@ -26,6 +26,8 @@ class Numbers(private val a: Activity, private val scope: CoroutineScope, privat
     private val form = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
     private var busy = false
     private var made = ""
+    private var policy: Relay.Policy? = null
+    private val rule = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
 
     private fun dp(v: Int) = (v * a.resources.displayMetrics.density).toInt()
     private fun round(color: Int, r: Int = 14, line: Int = 0) = GradientDrawable().apply { setColor(color); cornerRadius = dp(r).toFloat(); if (line != 0) setStroke(dp(1), line) }
@@ -48,6 +50,7 @@ class Numbers(private val a: Activity, private val scope: CoroutineScope, privat
         col.put(form, 12)
         col.put(told, 10)
         col.put(list, 4)
+        col.put(rule, 18)
         box.removeAllViews(); box.addView(ScrollView(a).apply { addView(col) })
         send(mapOf("do" to "list"))
         return this
@@ -63,6 +66,7 @@ class Numbers(private val a: Activity, private val scope: CoroutineScope, privat
         form.background = round(Color.WHITE); form.setPadding(dp(14), dp(14), dp(14), dp(14))
         // 총괄 번호는 누구에게 주는지 먼저 고른다. 다른 회사면 그 회사끼리만 듣는 무전망이 따로 생긴다
         var company = !staff
+        var mapped = false
         var seats: EditText? = null
         fun people() = (seats?.text?.toString()?.toIntOrNull() ?: 20).coerceIn(2, 300)
         if (!staff) {
@@ -94,6 +98,20 @@ class Numbers(private val a: Activity, private val scope: CoroutineScope, privat
                 addView(words("명", 20f, bold = true))
                 addView(button("+", SOFT, NAVY, 24f) { put(people() + 5) }.apply { contentDescription = "다섯 명 늘리기" }, LinearLayout.LayoutParams(dp(60), dp(52)).apply { marginStart = dp(8) })
             }, 6)
+            // 무전만 쓸지 지도까지 쓸지에 따라 요금이 다르다
+            lateinit var only: Button; lateinit var both: Button
+            val cost = words("", 15f, GRAY)
+            fun kind(m: Boolean) {
+                mapped = m
+                listOf(only to !m, both to m).forEach { (b, on) -> b.background = round(if (on) NAVY else SOFT); b.setTextColor(if (on) Color.WHITE else NAVY); b.isSelected = on }
+                cost.text = policy?.let { line(if (m) it.map else it.radio) } ?: ""
+            }
+            only = button("무전만", SOFT, NAVY, 17f) { kind(false) }
+            both = button("무전과 지도", SOFT, NAVY, 17f) { kind(true) }
+            crowd.put(words("무엇을 쓰나요?", 16f, bold = true), 14)
+            crowd.put(row(only, both), 6, 52)
+            crowd.put(cost, 6)
+            kind(false)
             form.put(crowd, 14)
             pick(true)
         }
@@ -123,7 +141,7 @@ class Numbers(private val a: Activity, private val scope: CoroutineScope, privat
         form.put(button("번호 만들기", if (staff) GREEN else BLUE) {
             val who = name.text.toString().trim()
             if (who.isEmpty()) { told.text = if (staff) "행사 이름을 적어 주세요" else "이름을 적어 주세요" }
-            else { keys(); send(mapOf("do" to "add", "name" to who, "days" to now(), "staff" to staff, "company" to company, "seats" to if (company) people() else 0)) }
+            else { keys(); send(mapOf("do" to "add", "name" to who, "days" to now(), "staff" to staff, "company" to company, "map" to mapped, "seats" to if (company) people() else 0)) }
         }, 14, 56)
     }
 
@@ -132,7 +150,10 @@ class Numbers(private val a: Activity, private val scope: CoroutineScope, privat
         busy = true; told.text = ""
         scope.launch {
             try {
-                val (l, id) = withContext(Dispatchers.IO) { Relay.numbers(store.host, store.code, store.device, q) }
+                val b = withContext(Dispatchers.IO) { Relay.numbers(store.host, store.code, store.device, q) }
+                val l = b.numbers; val id = b.made
+                policy = b.policy; rules(b)
+                if (q["do"] == "policy") { form.visibility = View.GONE; Toast.makeText(a, "저장했어요. 이제부터 만드는 회사 번호에 쓰여요", Toast.LENGTH_LONG).show() }
                 if (id.isNotEmpty()) { made = id; form.visibility = View.GONE }
                 show(l)
             } catch (e: Relay.Refused) { told.text = e.message }
@@ -140,6 +161,60 @@ class Numbers(private val a: Activity, private val scope: CoroutineScope, privat
             catch (_: Exception) { told.text = "컴퓨터와 이어지지 않았어요. 잠깐 뒤에 다시 해 주세요" }
             finally { busy = false }
         }
+    }
+
+    private fun won(n: Int) = "%,d원".format(Locale.KOREA, n)
+    private fun line(p: Relay.Price) = "한 사람 하루 ${won(p.day)} · 한 달 ${won(p.month)} · 1년 계약 월 ${won(p.year)}"
+
+    /** 맨 아래: 대표는 요금과 안내를 고치고, 다른 회사 총괄은 계약할 때의 것을 본다 */
+    private fun rules(b: Relay.Book) {
+        rule.removeAllViews()
+        val p = b.policy; val m = b.mine
+        if (p == null && m == null) return
+        rule.put(words("요금과 안내", 19f, bold = true))
+        val card = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; background = round(Color.WHITE); setPadding(dp(14), dp(12), dp(14), dp(12)) }
+        if (p != null) {
+            card.put(words("무전만", 16f, bold = true)); card.put(words(line(p.radio), 15f, GRAY), 2)
+            card.put(words("무전과 지도", 16f, bold = true), 8); card.put(words(line(p.map), 15f, GRAY), 2)
+            if (p.text.isNotEmpty()) card.put(words(p.text, 15f), 10)
+            card.put(button("요금과 안내 고치기", SOFT, NAVY, 17f) { edit(p) }, 12, 50)
+        } else if (m != null) {
+            card.put(words(if (m.map) "무전과 지도" else "무전만", 16f, bold = true)); card.put(words(line(m.price), 15f, GRAY), 2)
+            if (m.text.isNotEmpty()) card.put(words(m.text, 15f), 10)
+        }
+        rule.put(card, 8)
+    }
+
+    private fun edit(p: Relay.Policy) {
+        told.text = ""
+        form.removeAllViews(); form.visibility = View.VISIBLE
+        form.background = round(Color.WHITE); form.setPadding(dp(14), dp(14), dp(14), dp(14))
+        fun cell(t: String, n: Int): Pair<View, EditText> {
+            val e = EditText(a).apply {
+                setText(n.toString()); textSize = 19f; setTextColor(NAVY); isSingleLine = true; gravity = Gravity.CENTER; typeface = Typeface.DEFAULT_BOLD
+                inputType = InputType.TYPE_CLASS_NUMBER; imeOptions = EditorInfo.IME_ACTION_NEXT; filters = arrayOf(InputFilter.LengthFilter(7)); background = round(Color.WHITE, 12, LINE); contentDescription = t
+            }
+            return LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; addView(words(t, 14f, GRAY)); addView(e, LinearLayout.LayoutParams(MATCH_PARENT, dp(52)).apply { topMargin = dp(4) }) } to e
+        }
+        fun group(t: String, q: Relay.Price, top: Int): () -> Relay.Price {
+            form.put(words("$t (한 사람, 원)", 16f, bold = true), top)
+            val c = listOf(cell("하루", q.day), cell("한 달", q.month), cell("1년 계약 월", q.year))
+            form.put(row(*c.map { it.first }.toTypedArray()), 6, 80)
+            val n = c.map { it.second }
+            return { Relay.Price(n[0].text.toString().toIntOrNull() ?: 0, n[1].text.toString().toIntOrNull() ?: 0, n[2].text.toString().toIntOrNull() ?: 0) }
+        }
+        val radio = group("무전만", p.radio, 0); val map = group("무전과 지도", p.map, 16)
+        form.put(words("안내 글 (다른 회사 총괄에게 보여요)", 16f, bold = true), 16)
+        val text = EditText(a).apply {
+            setText(p.text); hint = "예: 환불, 문의 방법"; textSize = 17f; setTextColor(NAVY); setHintTextColor(0xFF8A93AD.toInt()); gravity = Gravity.TOP; minLines = 4
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE; filters = arrayOf(InputFilter.LengthFilter(3000)); background = round(Color.WHITE, 12, LINE); setPadding(dp(14), dp(10), dp(14), dp(10))
+        }
+        form.put(text, 6)
+        form.put(words("이미 만든 회사 번호는 계약할 때의 요금 그대로예요.", 15f, GRAY), 10)
+        form.put(row(button("그만두기", SOFT, NAVY) { keys(); form.visibility = View.GONE }, button("저장", GREEN) {
+            keys(); send(mapOf("do" to "policy", "policy" to org.json.JSONObject().put("radio", radio().json()).put("map", map().json()).put("text", text.text.toString())))
+        }), 12, 56)
+        (box.getChildAt(0) as? ScrollView)?.smoothScrollTo(0, 0)
     }
 
     private fun show(all: List<Relay.Number>) {
@@ -159,6 +234,7 @@ class Numbers(private val a: Activity, private val scope: CoroutineScope, privat
             if (!n.staff) card.put(words(if (!n.company) "우리 회사 · 같은 무전" else "다른 회사 · 무전 따로" + if (n.used) "" else " · 아직 안 들어옴", 15f, if (n.company) BLUE else GRAY), 2)
             if (n.who.isNotEmpty()) card.put(words("쓰는 사람: ${n.who}", 17f, bold = true), 2)
             if (n.company) card.put(words("지금 ${n.now}명" + if (n.seats > 0) " / ${n.seats}명까지" else "", 17f, bold = true), 2)
+            n.terms?.let { card.put(words((if (it.map) "무전과 지도 · " else "무전만 · ") + line(it.price), 15f, GRAY), 2) }
             card.put(words(n.code.chunked(3).joinToString(" "), 30f, if (over) GRAY else NAVY, true).apply { contentDescription = n.code.toList().joinToString(" ") }, 2)
             val end = when { n.stop -> "끊었어요 · 지금은 쓸 수 없어요"; n.until == 0L -> "기간 없음 · 지울 때까지 계속 쓸 수 있어요"; over -> "기간이 끝났어요"; else -> "${DAY.format(n.until)}까지 · ${left(n.until)}" }
             card.put(words(end, 15f, if (over || n.stop) RED else GRAY), 2)

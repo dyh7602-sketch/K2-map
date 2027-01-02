@@ -15,9 +15,9 @@ import (
 
 func TestChat(t *testing.T) {
 	b, now := newBook(t), time.Now()
-	c, _ := b.add("나 회사", false, true, "", 7, 0, now)
+	c, _ := b.add("나 회사", false, true, false, "", 7, 0, now)
 	b.bind(c.ID, "phone-c-1", "홍아무개")
-	w, _ := b.add("정문팀", true, false, c.ID, 3, 0, now)
+	w, _ := b.add("정문팀", true, false, false, c.ID, 3, 0, now)
 	told := []string{}
 	ct := openChat(t.TempDir(), b, func(room string, l line) { told = append(told, room) })
 	g := &guard{bad: map[string][]time.Time{}}

@@ -31,6 +31,7 @@ type lead struct {
 	Phone string `json:"phone,omitempty"`
 	Seats int    `json:"seats,omitempty"` // 그 회사에서 함께 쓸 수 있는 사람 수(총괄 포함). 0이면 정하지 않음
 	Who   string `json:"who,omitempty"`   // 총괄 번호로 마지막에 들어온 사람의 이름
+	Terms *terms `json:"terms,omitempty"` // 계약할 때의 요금과 안내. 나중에 요금을 고쳐도 이 회사는 그대로다
 	Stop  bool   `json:"stop,omitempty"`  // 끊어 둔 번호. 회사 총괄 번호면 그 회사 모두가 못 쓴다
 }
 
@@ -179,7 +180,7 @@ func (b *book) list(group string) []map[string]any {
 	out := []map[string]any{}
 	for _, l := range b.s.Leads {
 		if l.seen(group) {
-			out = append(out, map[string]any{"id": l.ID, "name": l.Name, "code": l.Code, "until": l.Until, "staff": l.Staff, "company": l.head(), "used": l.Phone != "", "who": l.Who, "stop": l.Stop, "seats": l.Seats, "now": len(b.in[l.ID])})
+			out = append(out, map[string]any{"id": l.ID, "name": l.Name, "code": l.Code, "until": l.Until, "staff": l.Staff, "company": l.head(), "used": l.Phone != "", "who": l.Who, "stop": l.Stop, "seats": l.Seats, "now": len(b.in[l.ID]), "terms": l.Terms})
 		}
 	}
 	return out
@@ -225,7 +226,7 @@ func (b *book) base() string {
 }
 
 // group: 누구의 무전망에 만드는지. company: 따로 쓰는 무전망을 새로 여는 총괄 번호
-func (b *book) add(name string, staff, company bool, group string, days, seats int, now time.Time) (lead, error) {
+func (b *book) add(name string, staff, company, mapped bool, group string, days, seats int, now time.Time) (lead, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	n, end := 0, now.Add(time.Duration(days)*24*time.Hour+closing).UnixMilli()
@@ -253,6 +254,11 @@ func (b *book) add(name string, staff, company bool, group string, days, seats i
 	l := lead{ID: random(6), Name: name, Code: code, Until: end, Staff: staff, Group: group}
 	if company && !staff && group == "" {
 		l.Group, l.Seats = l.ID, seats
+		p := b.s.rules()
+		l.Terms = &terms{Map: mapped, Price: p.Radio, Text: p.Text}
+		if mapped {
+			l.Terms.Price = p.Map
+		}
 	}
 	next := b.s
 	next.Leads = append(append([]lead{}, b.s.Leads...), l)
@@ -387,9 +393,10 @@ func leadsHandler(b *book, g *guard) http.HandlerFunc {
 		var q struct {
 			Code, Do, Name, ID, Device string
 			Days, Seats                int
-			Staff, Company             bool
+			Staff, Company, Map        bool
+			Policy                     policy
 		}
-		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 2000)).Decode(&q) != nil {
+		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 20000)).Decode(&q) != nil {
 			fail(400, "잘못된 요청이에요")
 			return
 		}
@@ -425,12 +432,21 @@ func leadsHandler(b *book, g *guard) http.HandlerFunc {
 				fail(400, fmt.Sprintf("사람 수는 %d명까지예요", maxPeople))
 				return
 			}
-			l, err := b.add(name, q.Staff, q.Company, in.group, q.Days, q.Seats, time.Now())
+			l, err := b.add(name, q.Staff, q.Company, q.Map, in.group, q.Days, q.Seats, time.Now())
 			if err != nil {
 				fail(500, err.Error())
 				return
 			}
 			made = l.ID
+		case "policy":
+			if !in.owner {
+				fail(403, "대표 총괄만 고칠 수 있어요")
+				return
+			}
+			if err := b.change(q.Policy, time.Now()); err != nil {
+				fail(400, err.Error())
+				return
+			}
 		case "stop", "start":
 			if err := b.pause(q.ID, in.group, q.Do == "stop"); err != nil {
 				fail(500, err.Error())
@@ -451,6 +467,6 @@ func leadsHandler(b *book, g *guard) http.HandlerFunc {
 		if in.owner {
 			base = b.base()
 		}
-		_ = json.NewEncoder(w).Encode(map[string]any{"leads": b.list(in.group), "made": made, "base": base})
+		_ = json.NewEncoder(w).Encode(map[string]any{"leads": b.list(in.group), "made": made, "base": base, "policy": b.policy(in.owner, in.group)})
 	}
 }

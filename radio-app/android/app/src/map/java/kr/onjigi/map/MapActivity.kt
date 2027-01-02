@@ -29,6 +29,7 @@ import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import kotlinx.coroutines.*
 import kr.onjigi.radio.MainActivity
+import kr.onjigi.radio.R
 import kr.onjigi.radio.RadioService
 import org.json.JSONObject
 import java.io.File
@@ -38,7 +39,10 @@ class MapActivity : Activity() {
     private val scope = MainScope()
     private lateinit var web: WebView
     private var page: JavaScriptReplyProxy? = null
+    private val HOME by lazy { getString(R.string.home) }
+    private val START by lazy { getString(R.string.start) }
     private var wantGeo = false
+    private var radio = false
     private var files: ValueCallback<Array<Uri>>? = null
     private var shot: Uri? = null
     private var media: PermissionRequest? = null
@@ -72,9 +76,10 @@ class MapActivity : Activity() {
                 true
             }
         }
+        val chat = key("채팅", SOFT, NAVY).apply { setOnClickListener { startActivity(Intent(this@MapActivity, MainActivity::class.java).setAction(MainActivity.OPEN_CHAT)) } }
         val bar = LinearLayout(this).apply {
             setPadding(dp(8), dp(6), dp(8), dp(6)); setBackgroundColor(NAVY)
-            addView(open, LinearLayout.LayoutParams(0, dp(48), 1f)); addView(ptt, LinearLayout.LayoutParams(0, dp(48), 1.4f).apply { marginStart = dp(8) })
+            addView(open, LinearLayout.LayoutParams(0, dp(48), 1f)); addView(ptt, LinearLayout.LayoutParams(0, dp(48), 1.6f).apply { marginStart = dp(8) }); addView(chat, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginStart = dp(8) })
         }
         setContentView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; fitsSystemWindows = true; setBackgroundColor(NAVY)
@@ -82,7 +87,12 @@ class MapActivity : Activity() {
         })
         scope.launch { RadioService.state.collect { s ->
             ptt.visibility = if (s.running) View.VISIBLE else View.GONE
-            open.text = when { !s.running -> "무전 켜기"; !s.linked -> "무전 · 연결하는 중"; s.unread > 0 -> "무전 ${s.channel}번 · 새 글 ${s.unread}"; else -> "무전 ${s.channel}번" }
+            chat.visibility = ptt.visibility
+            open.text = when { !s.running -> "무전 켜기"; !s.linked -> "연결 중"; s.kept > 0 -> "못 들음 ${s.kept}"; else -> "무전 ${s.channel}번" }
+            chat.text = if (s.unread > 0) "채팅 ${s.unread}" else "채팅"
+            for ((k, hot) in listOf(open to (s.kept > 0), chat to (s.unread > 0))) { k.setTextColor(if (hot) Color.WHITE else NAVY); (k.background as GradientDrawable).setColor(if (hot) TALK else SOFT) }
+            // 새 무전이 켜져 있는 동안에는 화면 안의 옛 PTT 줄을 감춘다. 꺼져 있으면 옛 무전을 그대로 쓴다
+            if (s.running != radio) { radio = s.running; tell("radio", radio) }
             ptt.text = when { s.talking -> "말하는 중"; s.speaker != null -> "${s.speaker}"; else -> "PTT" }
             (ptt.background as GradientDrawable).setColor(if (s.talking) TALK else if (s.linked) BLUE else 0xFF6B7699.toInt())
         } }
@@ -112,7 +122,7 @@ class MapActivity : Activity() {
         val m = runCatching { JSONObject(t) }.getOrNull() ?: return
         page = reply
         when (m.optString("do")) {
-            "hello" -> { wantGeo = false; stopGeo() }
+            "hello" -> { wantGeo = false; stopGeo(); tell("radio", radio) }
             "geo" -> { wantGeo = m.optBoolean("on"); if (wantGeo) startGeo() else stopGeo() }
             "save" -> keep(m.optString("name"), m.optString("type"), m.optString("data"))
             "saveFail" -> toast("파일을 저장하지 못했어요")
@@ -143,7 +153,7 @@ class MapActivity : Activity() {
         val ok = r.resources.filter { it == PermissionRequest.RESOURCE_AUDIO_CAPTURE && has(Manifest.permission.RECORD_AUDIO) || it == PermissionRequest.RESOURCE_VIDEO_CAPTURE && has(Manifest.permission.CAMERA) }
         if (ok.isEmpty()) r.deny() else r.grant(ok.toTypedArray())
     }
-    private fun ours(u: Uri?) = u != null && u.scheme == "https" && u.host == Uri.parse(HOME).host && (u.port == -1 || u.port == 443)
+    private fun ours(u: Uri?) = u != null && Uri.parse(HOME).let { u.scheme == it.scheme && u.host == it.host && u.port == it.port }
 
     private val chrome = object : WebChromeClient() {
         override fun onPermissionRequest(r: PermissionRequest) {
@@ -213,6 +223,9 @@ class MapActivity : Activity() {
     // ── 앱 ──
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() { if (web.canGoBack()) web.goBack() else moveTaskToBack(true) }
+    override fun dispatchKeyEvent(e: android.view.KeyEvent) = RadioService.key(e, web.hasFocus()) || super.dispatchKeyEvent(e)
+    override fun onResume() { super.onResume(); RadioService.front(true) }
+    override fun onPause() { RadioService.front(false); super.onPause() }
     override fun onSaveInstanceState(o: Bundle) { super.onSaveInstanceState(o); web.saveState(o) }
     override fun onDestroy() {
         GeoService.sink = null; stopGeo(); scope.cancel(); files?.onReceiveValue(null)
@@ -220,8 +233,6 @@ class MapActivity : Activity() {
     }
 
     companion object {
-        const val HOME = "https://dyh7602-sketch.github.io"
-        const val START = "/K2-map/on2/staff/?home"
         private const val GEO = 1; private const val MEDIA = 2; private const val FILES = 3
         private const val NAVY = 0xFF13204B.toInt(); private const val BLUE = 0xFF1B4FD8.toInt(); private const val TALK = 0xFFDB470B.toInt(); private const val SOFT = 0xFFE3E8F6.toInt()
     }

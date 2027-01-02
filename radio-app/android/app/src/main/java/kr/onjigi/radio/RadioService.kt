@@ -150,6 +150,7 @@ class RadioService : Service() {
             peak = 0f
             if (p > 0f) talk.level(p, t)
             watchMic(t)
+            watchHub(t)
             talk.tick(t)
             delay(50)
         } }
@@ -251,10 +252,11 @@ class RadioService : Service() {
                     "busy" -> if (talk.on) cut()
                     // 새 채팅: 단추에 숫자를 올리고 짧게 떤다. 무전 중에는 떨지 않는다
                     "chat" -> if (d.getString("who") != me) { if (!talk.on) buzz(longArrayOf(0, 40, 60, 40)); put { copy(chats = chats + 1, unread = unread + 1) } }
+                    "gone" -> put { copy(chats = chats + 1) } // 지운 글: 새 글로 세지 않는다
                     "missed" -> note(d.getString("name"), true)
                 }
             }
-            is RoomEvent.Reconnected -> put { copy(linked = true, note = "연결됐어요", people = names(r)) }
+            is RoomEvent.Reconnected -> if (stale()) gone.complete(Unit) else put { copy(linked = true, note = "연결됐어요", people = names(r)) }
             is RoomEvent.ParticipantConnected -> put { copy(people = names(r)) }
             is RoomEvent.ParticipantDisconnected -> put { copy(people = names(r)) }
             else -> {}
@@ -437,6 +439,29 @@ class RadioService : Service() {
 
     /** 삐릭만 가고 말이 안 가는 일이 없게 마이크를 지켜본다. 판단은 Ear가 하고, 여기서는 시킨 대로 한다 */
     private val ear = Ear()
+    /**
+     * 크게 끊겼다 이어지면(와이파이 바뀜, 중계 다시 켬) LiveKit이 마이크를 새로 올린다.
+     * 우리가 쥔 옛것을 켜도 말이 안 나가므로 처음부터 다시 잇는다
+     */
+    private fun stale(): Boolean {
+        val m = mic ?: return false
+        val now = room?.localParticipant?.audioTrackPublications?.map { it.first } ?: return false
+        return now.none { it === m }
+    }
+
+    /** 이어져 있어도 중계의 일꾼이 방에 없으면 아무 말도 오가지 않는다. 4초 넘게 없으면 처음부터 다시 잇는다 */
+    private fun watchHub(t: Long) {
+        if (t - hubAt < 500) return
+        hubAt = t
+        val r = room
+        if (state.value.linked && stale()) { android.util.Log.w("onjigi", "mic replaced, relink"); goneNow?.complete(Unit); return }
+        if (r == null || !state.value.linked || r.remoteParticipants.values.any { it.identity?.value == hub }) { hubLost = 0; return }
+        if (hubLost == 0L) hubLost = t
+        else if (t - hubLost > 4000) { hubLost = 0; android.util.Log.w("onjigi", "no hub, relink"); goneNow?.complete(Unit) }
+    }
+    private var hubAt = 0L
+    private var hubLost = 0L
+
     private fun watchMic(t: Long) {
         if (t - lookedAt > 300) {
             lookedAt = t

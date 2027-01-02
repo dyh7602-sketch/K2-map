@@ -57,6 +57,10 @@ class Chat(private val a: Activity, private val scope: CoroutineScope, private v
     private val list = ListView(a)
     private val write = EditText(a)
     private var seen = 0
+    private var reads = emptyList<Long>()
+    private var re: Relay.Line? = null
+    private var beat: Job? = null
+    private val reply = words("", 15f, BLUE, true).apply { background = round(0xFFDDE6FF.toInt()); setPadding(dp(14), dp(10), dp(14), dp(10)); maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; visibility = View.GONE; contentDescription = "답장 그만두기"; setOnClickListener { answer(null) } }
     private var busy = false
     private var whole = false // 더 앞의 말이 없다
     private val one = Mutex() // 사진은 한 장씩 받는다
@@ -86,7 +90,7 @@ class Chat(private val a: Activity, private val scope: CoroutineScope, private v
         list.apply {
             adapter = rows; divider = null; dividerHeight = dp(8); setSelector(android.R.color.transparent); clipToPadding = false; setPadding(0, dp(8), 0, dp(8))
             transcriptMode = ListView.TRANSCRIPT_MODE_NORMAL; isStackFromBottom = true
-            setOnItemClickListener { _, _, i, _ -> lines.getOrNull(i)?.let { if (it.file.isNotEmpty()) show(it) } }
+            setOnItemClickListener { _, _, i, _ -> lines.getOrNull(i)?.let { if (it.gone) return@let; if (it.file.isNotEmpty()) show(it) else links(it) } }
             setOnItemLongClickListener { _, _, i, _ -> lines.getOrNull(i)?.let { more(it) }; true }
             setOnScrollListener(object : AbsListView.OnScrollListener {
                 override fun onScrollStateChanged(v: AbsListView, s: Int) { if (s == 0 && v.firstVisiblePosition == 0) older() }
@@ -99,6 +103,7 @@ class Chat(private val a: Activity, private val scope: CoroutineScope, private v
         }
         put(room, 6, 0, 1f, 10)
         put(told, 4)
+        put(reply, 4)
         put(ptt, 6, 128)
         put(LinearLayout(a).apply {
             addView(button("사진", 0xFFDDE6FF.toInt(), BLUE) { pick("image/*") }.apply { minHeight = 0; minimumHeight = 0 }, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f).apply { marginEnd = dp(8) })
@@ -122,22 +127,46 @@ class Chat(private val a: Activity, private val scope: CoroutineScope, private v
         box.removeAllViews(); box.addView(col)
         seen = RadioService.state.value.chats
         load()
+        // 펴 놓은 동안만: 누가 읽었는지 새로 받고, 내가 읽은 것도 알린다
+        beat = scope.launch { while (true) { delay(15_000); if (RadioService.state.value.linked && !busy) load(false) } }
         return this
     }
 
     private fun say(t: String?) { told.text = t ?: ""; told.visibility = if (t == null) View.GONE else View.VISIBLE }
-    private suspend fun <T> ask(f: (Relay.Who) -> T): T? = try {
+    private suspend fun <T> ask(loud: Boolean = true, f: (Relay.Who) -> T): T? = try {
         val who = Relay.Who(store.host, store.name, store.code, store.device, channel)
-        withContext(Dispatchers.IO) { f(who) }.also { say(null) }
-    } catch (e: CancellationException) { throw e } catch (e: Relay.Refused) { say(e.message); null } catch (e: Exception) { say("컴퓨터와 이어지지 않았어요. 잠깐 뒤에 다시 해 주세요"); null }
+        withContext(Dispatchers.IO) { f(who) }.also { if (loud) say(null) }
+    } catch (e: CancellationException) { throw e } catch (e: Relay.Refused) { if (loud) say(e.message); null } catch (e: Exception) { if (loud) say("컴퓨터와 이어지지 않았어요. 잠깐 뒤에 다시 해 주세요"); null }
 
-    private fun load() { scope.launch { val c = channel; ask { Relay.chats(it, after = lines.lastOrNull()?.id ?: 0) }?.let { if (c == channel) add(it, true) } } }
+    private fun load(loud: Boolean = true) { scope.launch {
+        val c = channel
+        val last = lines.lastOrNull()?.id ?: 0
+        // 화면이 꺼졌거나 다른 앱을 보는 동안에는 읽은 것으로 세지 않는다
+        val t = ask(loud) { Relay.chats(it, after = last, seen = if (a.hasWindowFocus()) maxOf(1, last) else 0) } ?: return@launch
+        if (c == channel) { marks(t); add(t.lines, true) }
+    } }
+    /** 읽은 사람 수와 지운 글을 화면에 맞춘다 */
+    private fun marks(t: Relay.Talk) {
+        val gone = t.gone.toSet()
+        val fresh = lines.map { l -> if (!l.gone && l.id in gone) { small.remove(l.id); spot(l).delete(); l.copy(text = "", file = "", type = "", gone = true, re = null) } else if (l.re != null && l.re.id in gone) l.copy(re = l.re.copy(text = "지운 글")) else l }
+        if (re?.id in gone) answer(null)
+        if (t.reads != reads || fresh != lines) { reads = t.reads; lines = fresh; rows.notifyDataSetChanged() }
+    }
+    /** 내 말을 읽은 사람. 나는 뺀다 */
+    private fun readers(l: Relay.Line) = maxOf(0, reads.count { it >= l.id } - 1)
+
+    private fun answer(l: Relay.Line?) {
+        re = l
+        reply.visibility = if (l == null) View.GONE else View.VISIBLE
+        if (l != null) { reply.text = "${l.name}님에게 답장  ✕\n${brief(l)}"; write.requestFocus(); write.post { a.getSystemService(android.view.inputmethod.InputMethodManager::class.java).showSoftInput(write, 0) } }
+    }
+    private fun brief(l: Relay.Line) = if (l.image) "사진" else l.file.ifEmpty { l.text.replace('\n', ' ') }
     private fun older() {
         val first = lines.firstOrNull()?.id ?: return
         if (whole || busy) return
         busy = true
         scope.launch {
-            try { ask { Relay.chats(it, before = first) }?.let { l -> if (l.isEmpty()) whole = true else { add(l, false); list.setSelection(l.size) } } } finally { busy = false }
+            try { ask { Relay.chats(it, before = first).lines }?.let { l -> if (l.isEmpty()) whole = true else { add(l, false); list.setSelection(l.size) } } } finally { busy = false }
         }
     }
     private fun add(l: List<Relay.Line>, end: Boolean) {
@@ -151,7 +180,8 @@ class Chat(private val a: Activity, private val scope: CoroutineScope, private v
         val t = write.text.toString().trim()
         if (t.isEmpty()) return
         write.setText("")
-        scope.launch { val c = channel; val l = ask { Relay.chatText(it, t) }; if (l != null) { if (c == channel) add(listOf(l), true) } else if (write.text.isEmpty()) write.setText(t) }
+        val to = re?.id ?: 0; answer(null)
+        scope.launch { val c = channel; val l = ask { Relay.chatText(it, t, to) }; if (l != null) { if (c == channel) add(listOf(l), true) } else if (write.text.isEmpty()) write.setText(t) }
     }
 
     private fun pick(type: String) {
@@ -163,12 +193,13 @@ class Chat(private val a: Activity, private val scope: CoroutineScope, private v
     fun picked(i: Intent?) {
         val all = i?.clipData?.let { c -> List(c.itemCount) { c.getItemAt(it).uri } } ?: listOfNotNull(i?.data)
         if (all.isEmpty()) return
+        val pack = if (all.size > 1) "${System.currentTimeMillis()}-${store.device.take(8)}" else ""
         scope.launch {
             all.take(30).forEachIndexed { n, u ->
                 say("보내는 중 ${n + 1} / ${minOf(all.size, 30)}")
                 val got = runCatching { withContext(Dispatchers.IO) { ready(u) } }.getOrElse { if (it is CancellationException) throw it; null }
                 if (got == null) { say("이 파일은 보낼 수 없어요. 30MB까지 보낼 수 있어요"); return@launch }
-                val l = ask { Relay.chatFile(it, got.first, got.second, got.third) } ?: return@launch
+                val l = ask { Relay.chatFile(it, got.first, got.second, got.third, pack) } ?: return@launch
                 add(listOf(l), true)
             }
             if (all.size > 30) say("한 번에 30개까지 보내요. 나머지는 다시 골라 주세요")
@@ -243,14 +274,49 @@ class Chat(private val a: Activity, private val scope: CoroutineScope, private v
         runCatching { a.startActivity(Intent.createChooser(i, "보낼 앱을 골라 주세요")) }.onFailure { say("보낼 수 있는 앱이 없어요") }
     }
 
-    /** 글을 꾹 누르면 복사하거나 다른 앱으로 보낸다 */
+    /** 꾹 누르면 할 수 있는 일 */
     private fun more(l: Relay.Line) {
-        if (l.file.isNotEmpty()) return show(l)
-        AlertDialog.Builder(a).setItems(arrayOf("복사", "공유")) { _, i -> if (i == 1) share(l) else { a.getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("채팅", l.text)); say("복사했어요") } }.show()
+        if (l.gone) return
+        val pack = if (l.pack.isEmpty()) emptyList() else lines.filter { it.pack == l.pack && it.who == l.who && it.image && !it.gone }
+        val all = buildList<Pair<String, () -> Unit>> {
+            add("답장" to { answer(l) })
+            if (l.file.isEmpty()) { add("복사" to { copy(l.text) }); add("공유" to { share(l) }) } else add("열기 · 저장 · 공유" to { show(l) })
+            if (pack.size > 1) { add("사진 ${pack.size}장 모두 저장" to { each(pack) { l, f -> save(l, f) } }); add("사진 ${pack.size}장 모두 공유" to { shareAll(pack) }) }
+            if (l.who == me) add("지우기 (모두에게서 사라져요)" to { drop(l) })
+        }
+        AlertDialog.Builder(a).setItems(all.map { it.first }.toTypedArray()) { _, i -> all[i].second() }.show()
     }
+    private fun copy(t: String) { a.getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("채팅", t)); say("복사했어요") }
+    private fun drop(l: Relay.Line) { AlertDialog.Builder(a).setMessage("지울까요? 다른 사람 화면에서도 사라져요.").setNegativeButton("취소", null).setPositiveButton("지우기") { _, _ ->
+        scope.launch { ask { Relay.chatDrop(it, l.id) }?.let { marks(Relay.Talk(emptyList(), reads, listOf(l.id))) } }
+    }.show() }
 
-    private fun keep(l: Relay.Line, f: File) { scope.launch {
-        val ok = withContext(Dispatchers.IO) { runCatching {
+    /** 글 속의 인터넷 주소를 누르면 연다 */
+    private fun links(l: Relay.Line) {
+        val u = URL.findAll(l.text).map { it.value.trimEnd('.', ',', ')', '!', '?') }.distinct().toList()
+        fun go(s: String) { runCatching { a.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(s))) }.onFailure { say("주소를 열 수 있는 앱이 없어요") } }
+        if (u.size == 1) go(u[0]) else if (u.isNotEmpty()) AlertDialog.Builder(a).setItems(u.toTypedArray()) { _, i -> go(u[i]) }.show()
+    }
+    private fun dress(t: String): CharSequence = android.text.SpannableString(t).apply { URL.findAll(t).forEach { m ->
+        setSpan(android.text.style.ForegroundColorSpan(BLUE), m.range.first, m.range.last + 1, 0); setSpan(android.text.style.UnderlineSpan(), m.range.first, m.range.last + 1, 0)
+    } }
+
+    private fun each(l: List<Relay.Line>, f: suspend (Relay.Line, File) -> Boolean) { scope.launch {
+        var n = 0
+        l.forEach { x -> say("받는 중 ${n + 1} / ${l.size}"); val g = fetch(x) ?: return@launch; if (f(x, g)) n++ }
+        say(null)
+        Toast.makeText(a, if (n == l.size) "갤러리의 ON-지기 앨범에 ${n}장을 저장했어요" else "${n}장만 저장했어요", Toast.LENGTH_LONG).show()
+    } }
+    private fun shareAll(l: List<Relay.Line>) { scope.launch {
+        val u = ArrayList<Uri>()
+        l.forEachIndexed { n, x -> say("받는 중 ${n + 1} / ${l.size}"); val f = fetch(x) ?: return@launch; u += FileProvider.getUriForFile(a, "${a.packageName}.files", f) }
+        say(null)
+        val i = Intent(Intent.ACTION_SEND_MULTIPLE).setType("image/*").putParcelableArrayListExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        i.clipData = android.content.ClipData.newRawUri("", u[0]).apply { u.drop(1).forEach { addItem(android.content.ClipData.Item(it)) } }
+        runCatching { a.startActivity(Intent.createChooser(i, "보낼 앱을 골라 주세요")) }.onFailure { say("보낼 수 있는 앱이 없어요") }
+    } }
+
+    private suspend fun save(l: Relay.Line, f: File) = withContext(Dispatchers.IO) { runCatching {
             if (Build.VERSION.SDK_INT >= 29) {
                 // 사진은 갤러리의 ON-지기 앨범에, 다른 파일은 다운로드에 넣는다
                 val to = if (l.image) MediaStore.Images.Media.EXTERNAL_CONTENT_URI else MediaStore.Downloads.EXTERNAL_CONTENT_URI
@@ -258,7 +324,8 @@ class Chat(private val a: Activity, private val scope: CoroutineScope, private v
                 a.contentResolver.openOutputStream(u)!!.use { o -> f.inputStream().use { it.copyTo(o) } }
             } else error("옛 휴대폰")
         }.isSuccess }
-        if (ok) Toast.makeText(a, if (l.image) "갤러리의 ON-지기 앨범에 저장했어요" else "내 파일 → 다운로드에 저장했어요", Toast.LENGTH_LONG).show() else view(l, f)
+    private fun keep(l: Relay.Line, f: File) { scope.launch {
+        if (save(l, f)) Toast.makeText(a, if (l.image) "갤러리의 ON-지기 앨범에 저장했어요" else "내 파일 → 다운로드에 저장했어요", Toast.LENGTH_LONG).show() else view(l, f)
     } }
 
     private fun size(n: Long) = if (n >= 1 shl 20) "%.1fMB".format(n / 1048576.0) else "${maxOf(1, n / 1024)}KB"
@@ -271,9 +338,11 @@ class Chat(private val a: Activity, private val scope: CoroutineScope, private v
             val l = lines[i]; val mine = l.who == me
             val card = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; background = round(if (mine) 0xFFDDE6FF.toInt() else 0xFFFFFFFF.toInt()); setPadding(dp(14), dp(10), dp(14), dp(10)) }
             val newDay = i == 0 || DAY.format(lines[i - 1].id) != DAY.format(l.id)
-            card.addView(words("${if (mine) "나" else l.name}${if (l.boss && !mine) " · 총괄" else ""}  ${HM.format(l.id)}", 14f, GRAY))
+            card.addView(words("${if (mine) "나" else l.name}${if (l.boss && !mine) " · 총괄" else ""}  ${HM.format(l.id)}${if (mine && !l.gone) readers(l).let { if (it > 0) "  ·  ${it}명 읽음" else "" } else ""}", 14f, GRAY))
+            l.re?.let { q -> card.addView(words("${q.name}: ${q.text}", 14f, GRAY).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; background = round(0x1456607E); setPadding(dp(10), dp(6), dp(10), dp(6)) }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = dp(4); bottomMargin = dp(4) }) }
             when {
-                l.file.isEmpty() -> card.addView(words(l.text, 18f))
+                l.gone -> card.addView(words("지운 글이에요", 16f, GRAY))
+                l.file.isEmpty() -> card.addView(words("", 18f).apply { text = dress(l.text) })
                 l.image -> {
                     val b = small.get(l.id)
                     if (b == null) { card.addView(words("사진 받는 중", 16f, GRAY).apply { gravity = Gravity.CENTER; minHeight = dp(160) }, LinearLayout.LayoutParams(dp(220), WRAP_CONTENT)); thumb(l) }
@@ -294,17 +363,19 @@ class Chat(private val a: Activity, private val scope: CoroutineScope, private v
         ptt.text = if (s.talking) "말하는 중" else s.speaker?.let { "$it\n말하는 중" } ?: "PTT"
         ptt.background = round(if (s.talking) 0xFFDB470B.toInt() else if (s.linked) BLUE else 0xFF9AA5C4.toInt())
         knob.text = if (s.linked) "채널 %02d".format(s.channel) else "연결하는 중"
-        if (s.channel != channel) { channel = s.channel; lines = emptyList(); whole = false; add(emptyList(), false); load() }
+        if (s.channel != channel) { channel = s.channel; answer(null); reads = emptyList(); lines = emptyList(); whole = false; add(emptyList(), false); load() }
         if (s.chats != seen) { seen = s.chats; RadioService.chatRead(); load() }
     }
 
     override fun close() {
+        beat?.cancel()
         a.getSystemService(android.view.inputmethod.InputMethodManager::class.java).hideSoftInputFromWindow(box.windowToken, 0)
         RadioService.chatRead(); back()
     }
 
     companion object {
         const val PICK = 71
+        private val URL = Regex("https?://[^\\s<>\"]+")
         private const val MAX = 30 * 1024 * 1024
         private const val SIDE = 1600
         private val HM get() = SimpleDateFormat("HH:mm", Locale.KOREA)
