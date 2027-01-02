@@ -9,7 +9,7 @@ export function chanDo(list, op, who, boss = false, now = Date.now()) {
   if (op.do === 'make') { const name = chanName(op.name); if (old || !name || !op.id || list.length >= 30) return null; let n = name; for (let i = 2; list.some(c => c.name === n); i++) n = `${name} ${i}`; return [...list, { id: op.id, name: n, by: who, m: ids([who, ...(op.m ?? [])]), v: [], at: now }]; }
   if (!old) return null; const c = { ...old, m: [...old.m], v: [...old.v] };
   if (op.do === 'add') { if (!lead && !inChan(old, who)) return null; c.m = ids([...c.m, ...(op.m ?? [])]); c.v = c.v.filter(x => !c.m.includes(x)); return put(c); }
-  if (op.do === 'in') { if (inChan(c, who)) return null; c.v = ids([...c.v, who]); return put(c); }
+  if (op.do === 'in') { if (inChan(c, who)) return null; /* 카톡 초대 링크로 온 사람(inv)은 들른 사람이 아니라 채널 사람이 된다 */ if (op.inv) c.m = ids([...c.m, who]); else c.v = ids([...c.v, who]); return put(c); }
   if (op.do === 'out') { if (!c.v.includes(who)) return null; c.v = c.v.filter(x => x !== who); return put(c); }
   if (op.do === 'cut' && !lead) return null; if (op.do === 'drop') return lead ? list.filter(x => x !== old) : null;
   if (op.do === 'cut' || op.do === 'leave') { const u = op.do === 'cut' ? op.u : who; if (!inChan(c, u)) return null; c.m = c.m.filter(x => x !== u); c.v = c.v.filter(x => x !== u); if (!c.m.length) return list.filter(x => x !== old); /* 팀장이 나가면 다음 사람이 팀장 */ if (c.by === u) c.by = c.m[0]; return put(c); }
