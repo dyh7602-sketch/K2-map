@@ -44,7 +44,7 @@ class Chat(private val a: Activity, private val scope: CoroutineScope, private v
     private val told = words("", 16f, RED, true).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE; visibility = View.GONE }
     /** PTT는 무전 화면과 같은 자리, 같은 크기. 누르는 법도 똑같다 */
     @SuppressLint("ClickableViewAccessibility")
-    private val ptt = button("PTT", BLUE, 0xFFFFFFFF.toInt(), 32f) { }.apply {
+    private val ptt = button("PTT", BLUE, 0xFFFFFFFF.toInt(), 28f) { }.apply {
         setOnTouchListener { v, e ->
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> { v.isPressed = true; RadioService.press() }
@@ -104,7 +104,7 @@ class Chat(private val a: Activity, private val scope: CoroutineScope, private v
         put(room, 6, 0, 1f, 10)
         put(told, 4)
         put(reply, 4)
-        put(ptt, 6, 128)
+        put(ptt, 6, 88)
         put(LinearLayout(a).apply {
             addView(button("사진", 0xFFDDE6FF.toInt(), BLUE) { pick("image/*") }.apply { minHeight = 0; minimumHeight = 0 }, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f).apply { marginEnd = dp(8) })
             addView(button("파일", 0xFFDDE6FF.toInt(), BLUE) { pick("*/*") }.apply { minHeight = 0; minimumHeight = 0 }, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f))
@@ -121,8 +121,8 @@ class Chat(private val a: Activity, private val scope: CoroutineScope, private v
         // 글자판이 올라오면 채팅이 좁아지므로 그동안만 PTT를 낮춘다
         col.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             val open = androidx.core.view.ViewCompat.getRootWindowInsets(box)?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) == true
-            val h = dp(if (open) 52 else 128)
-            if (ptt.layoutParams.height != h) ptt.post { ptt.layoutParams.height = h; ptt.textSize = if (open) 20f else 32f; ptt.requestLayout() }
+            val h = dp(if (open) 52 else 88)
+            if (ptt.layoutParams.height != h) ptt.post { ptt.layoutParams.height = h; ptt.textSize = if (open) 20f else 28f; ptt.requestLayout() }
         }
         box.removeAllViews(); box.addView(col)
         seen = RadioService.state.value.chats

@@ -189,7 +189,7 @@ function kind(f) { firm = f; $('seatsBox').hidden = $('useBox').hidden = staff |
 
 // ── 화면 ──
 let hint = 0; function say(t) { note = t; draw(); clearTimeout(hint); hint = setTimeout(() => { note = ''; draw(); }, 2500); }
-function show(id) { for (const p of document.querySelectorAll('.page')) p.hidden = p.id !== id; if (id === 'talks') { $('seat').after($('ptt')); document.body.classList.toggle('tight', innerHeight < 620); } else { $('hear').after($('ptt')); document.body.classList.remove('tight'); } if (id !== 'replay') player?.pause(); draw(); }
+function show(id) { for (const p of document.querySelectorAll('.page')) p.hidden = p.id !== id; if (id === 'talks') { $('seat').after($('ptt')); document.body.classList.add('talking'); document.body.classList.toggle('tight', innerHeight < 620); } else { $('hear').after($('ptt')); document.body.classList.remove('tight', 'talking'); } if (id !== 'replay') player?.pause(); draw(); }
 function draw() {
   const l = $('link'); l.className = 'link' + (linked ? ' ok' : ''); l.textContent = linked ? (boss ? '연결됨 · 총괄' : '연결됨') : note || '연결하는 중이에요';
   $('ch').textContent = String(channel).padStart(2, '0'); $('ch2').textContent = `채팅 · 채널 ${channel}`; $('lock').textContent = mem.get('locked') ? '🔒' : ''; $('less').disabled = channel <= 1; $('more').disabled = channel >= lastCh;

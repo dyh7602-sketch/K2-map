@@ -2,12 +2,12 @@ plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
 android {
     namespace = "kr.onjigi.radio"
     compileSdk = 36
-    defaultConfig { applicationId = "kr.onjigi.radio"; minSdk = 26; targetSdk = 35; versionCode = 8; versionName = "0.8"; ndk { abiFilters += if (project.hasProperty("emu")) listOf("x86_64") else listOf("arm64-v8a", "armeabi-v7a") } }
+    defaultConfig { applicationId = "kr.onjigi.radio"; minSdk = 26; targetSdk = 35; versionCode = 9; versionName = "0.9"; ndk { abiFilters += if (project.hasProperty("emu")) listOf("x86_64") else listOf("arm64-v8a", "armeabi-v7a") } }
     // radio = 온지기 1번(무전만). map = 온지기 2번(지도와 위치, 무전까지). 1번에는 지도로 가는 길이 아예 들어가지 않는다
     flavorDimensions += "kind"
     productFlavors {
         create("radio") { dimension = "kind" }
-        create("map") { dimension = "kind"; applicationId = "kr.onjigi.map"; versionCode = 8; versionName = "0.8"
+        create("map") { dimension = "kind"; applicationId = "kr.onjigi.map"; versionCode = 9; versionName = "0.9"
             // 흉내 휴대폰 시험(-Pemu)에서만 이 컴퓨터의 화면을 연다. 드리는 앱은 늘 진짜 주소
             val test = project.hasProperty("emu")
             resValue("string", "home", if (test) "http://10.0.2.2:8200" else "https://dyh7602-sketch.github.io")
