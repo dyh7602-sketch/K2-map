@@ -16,10 +16,3 @@ export function steady() {
     }, reset() { pos = null; sharp = 50; good = 0; },
   };
 }
-/** 신호 그대로. 정확한 신호를 받은 지 얼마 안 됐는데 기지국·와이파이로 어림한 흐린 신호가 오면 그것만 쓰지 않는다 (사용자 말, 2027-01-02: 신호 자리로만) */
-export function signal() {
-  let good = -Infinity, sharp = 50, pos = null;
-  return { /** p: { lat, lng, accuracy } → { lat, lng, accuracy } | null(흐린 신호: 있던 자리에 그대로) */
-    take(p, t) { const acc = Math.max(3, p.accuracy ?? 50); if (pos && acc > 50 && acc > 1.6 * sharp && t - good < 60000 && distance(pos, p) < acc * 1.3) return null; if (acc <= Math.max(50, sharp * 1.6)) { good = t; sharp = acc; } return pos = { lat: p.lat, lng: p.lng, accuracy: acc }; },
-    reset() { good = -Infinity; sharp = 50; pos = null; } };
-}

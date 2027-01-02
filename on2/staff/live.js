@@ -1,5 +1,4 @@
 // 여러 휴대폰을 잇는 부분. 연습 화면에서는 불러오지 않는다
-import { distance } from '../lib/geo.js';
 import { packTerm, plusClose, termCode, wholeDays } from '../lib/term.js';
 import { glue } from '../lib/reel.js';
 import { initializeApp, getApps } from '../../vendor/firebase/firebase-app.js';
@@ -324,8 +323,8 @@ export async function start(board, { makePlan, center }) {
     /** 내 말을 AI로 바로잡아도 되는지 상황실에 알린다 */
     api.aiOk = (yes, id) => tree.live?.[sid]?.[me]?.consent ? send(`log/${sid}/${id}`, { w: me, text: yes ? '동의' : '거절', at: Date.now(), kind: 'AI' }) : Promise.reject(new Error('not yet'));
     api.push = () => {
-      const w = board.find(me); if (!api.ready || !w) return; const now = Date.now(), c = changes(workerView(S, w), tree, { now, lastPos: api.lastPos, moving: w.status === 'moving', gone: w.calmAt && api.sentAt ? distance(w.calmAt, api.sentAt) : null });
-      for (const [p, v] of Object.entries(c)) { if (v?.pos) { api.lastPos = now; api.sentAt = w.calmAt; } const before = tree.live?.[sid]?.[me] ?? null; put(p, v); send(p, v).catch(e => { put(p, before); fail('내 상태를')(e); }); }
+      const w = board.find(me); if (!api.ready || !w) return; const now = Date.now(), c = changes(workerView(S, w), tree, { now, lastPos: api.lastPos, moving: w.status === 'moving' });
+      for (const [p, v] of Object.entries(c)) { if (v?.pos) api.lastPos = now; const before = tree.live?.[sid]?.[me] ?? null; put(p, v); send(p, v).catch(e => { put(p, before); fail('내 상태를')(e); }); }
       if (w.consent) for (const m of S.log) if (m.worker === me && m.from === 'worker' && !m.loose && !sent.has(m.id)) {
         sent.add(m.id); const up = [send(`log/${sid}/${m.id}`, clean({ w: me, text: m.text, at: m.at, kind: m.radio ? `무전${m.kind}` : m.kind, place: m.ref ? `#${m.ref}` : m.place, urgent: m.urgent, open: m.open, pic: m.voice ? 'voice' : m.media?.type }))]; if (m.voice && m.clip) { const v = `cast/${sid}/${me}/ans/v${m.id}`; up.unshift(send(v, m.clip)); onDisconnect(ref(db, v)).remove().catch(() => {}); setTimeout(() => set(ref(db, v), null).catch(() => {}), 9e4); /* ON-지기2: 상황실 앱이 꺼져 있어도 녹음이 남게, 상황실이 받아 갈 때까지 둔다 */ send(`clips/${sid}/${me}/${m.id}`, { at: m.at, d: m.clip }).catch(() => {}); } if (m.media) up.push(send(`pics/${sid}/${m.id}`, clean({ w: me, url: m.media.still, width: m.media.w, height: m.media.h, at: m.at }))); if (m.media?.small) send(`pics/${sid}/${m.id}t`, { w: me, url: m.media.small, at: m.at }).catch(() => {}); /* ON-지기2: 동료는 작은 미리보기를 먼저 받는다 */ { const pl = peerLine(m, w, S.posts?.find(q => q.id === w.post)?.name ?? ''); if (pl) send(`peerchat/${sid}/${me}/${m.id}`, pl).catch(() => {}); /* ON-지기2: 상황실이 꺼져 있어도 동료 채팅창에 보이게 */ }
         Promise.all(up).catch(fail('메시지를'));

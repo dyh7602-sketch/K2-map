@@ -70,12 +70,11 @@ export function workerView(S, me) {
   return out;
 }
 /** 바뀐 것만 고른다. 위치만 바뀌었으면 10초(이동 중 5초)에 한 번 */
-/* gone: 흔들림을 거르고 잰, 마지막으로 보낸 뒤 옮긴 거리. 서 있는데 신호만 흔들릴 때 무료 저장소를 헛되이 쓰지 않는다 */
-export function changes(view, tree, { now = 0, lastPos = -Infinity, moving = false, gone = null } = {}) {
+export function changes(view, tree, { now = 0, lastPos = -Infinity, moving = false } = {}) {
   const out = {};
   for (const [path, v] of Object.entries(view)) {
     const old = at(tree, path); if (same(v, old)) continue;
-    if (path.startsWith('live/') && v && old) { const rest = o => ({ ...o, pos: o.pos ? 1 : null, seen: null }); if (same(rest(v), rest(old)) && now - lastPos < (v.pos?.m === 1 ? 1500 /* 걷는 중: 동료 지도에 바로 따라가게 */ : v.pos && old.pos && (gone ?? distance(v.pos, old.pos)) > 6 ? 2500 : moving ? 5000 : 12000)) continue; }
+    if (path.startsWith('live/') && v && old) { const rest = o => ({ ...o, pos: o.pos ? 1 : null, seen: null }); if (same(rest(v), rest(old)) && now - lastPos < (v.pos?.m === 1 ? 1500 /* 걷는 중: 동료 지도에 바로 따라가게 */ : v.pos && old.pos && distance(v.pos, old.pos) > 6 ? 2500 : moving ? 5000 : 12000)) continue; }
     out[path] = clean(v);
   }
   return out;
@@ -112,7 +111,7 @@ export function hydrate(S, tree, { self = null, pics = new Map(), makePlan = nul
     if (state !== 'ok') { Object.assign(w, { status: state, consent: null, pos: null, seen: null, trail: [], order: null, bubble: null, call: null, inbox: null }); continue; }
     if (!mine || w.fresh || ['waiting', ...SHUT].includes(w.status)) {
       Object.assign(w, { status: live?.status ?? 'invited', consent: live?.consent ?? null, /* 0보다 작으면 그때부터 화면을 잠근 것이고, 끝이 .5면 까만 화면(절전)으로 켜 둔 것이다 */ seen: live?.seen ? Math.floor(Math.abs(live.seen)) : null, locked: live?.seen < 0 ? -live.seen : null, saving: live?.seen > 1 && live.seen % 1 === .5, came: live?.came ?? w.came, heardId: live?.heard });
-      const raw0 = w.raw, rawAt0 = w.rawAt, shown0 = w.calmAt; w.pos = mine ? null : live?.pos ?? null; /* 거르지 않은 자리: 이탈 알림은 늦으면 안 되니 이것으로 본다 */ w.raw = w.pos; if (w.pos) w.rawAt = w.seen ?? 0; /* 걷는 중이라고 해도 사람이 걸을 수 없을 만큼 한 번에 튄 자리는 거른다(차 모양으로 바뀌던 것) */ const jump = !!(w.pos && raw0 && live?.pos?.m === 1 && distance(raw0, w.pos) > 15 + 4 * Math.max(0, ((w.seen ?? 0) - (rawAt0 ?? 0)) / 1000)); if (jump && shown0 && (w.jumps ?? 0) < 2) { w.jumps = (w.jumps ?? 0) + 1; w.raw = raw0; w.rawAt = rawAt0; w.pos = shown0; } else if (w.pos) w.jumps = 0; /* 두 번 이어서 멀리 있으면 정말 옮긴 것으로 본다 */ if (w.pos && s0(s)?.kind !== 'indoor') { /* 가만히 있는데 신호만 흔들리는 것은 옮기지 않는다 */ if (!rests.has(w)) rests.set(w, resting()); const q = rests.get(w).take(w.pos, w.seen ?? 0, w.status === 'moving' || live?.pos?.m === 1 && !jump /* 그 휴대폰이 걷는다고 하면 거르지 않고 바로 따라간다 */, live?.pos?.m === 0); w.pos = { ...w.pos, lat: q.lat, lng: q.lng }; w.calm = rests.get(w).still; } else { rests.delete(w); w.calm = false; } if (!w.pos) w.trail = []; else { const last = w.trail.at(-1); if (!last || last.f !== w.pos.f || distance(last, w.pos) >= 5) w.trail.push({ ...w.pos, at: w.seen }); if (w.trail.length > 2000) w.trail.shift(); } /* 거른 자리는 이동 경로에만 쓴다. 지도의 점은 그 휴대폰이 보낸 신호 자리 그대로 (사용자 말, 2027-01-02) */ w.calmAt = w.pos; if (!mine && live?.pos) w.pos = live.pos;
+      const raw0 = w.raw, rawAt0 = w.rawAt, shown0 = w.pos; w.pos = mine ? null : live?.pos ?? null; /* 거르지 않은 자리: 이탈 알림은 늦으면 안 되니 이것으로 본다 */ w.raw = w.pos; if (w.pos) w.rawAt = w.seen ?? 0; /* 걷는 중이라고 해도 사람이 걸을 수 없을 만큼 한 번에 튄 자리는 거른다(차 모양으로 바뀌던 것) */ const jump = !!(w.pos && raw0 && live?.pos?.m === 1 && distance(raw0, w.pos) > 15 + 4 * Math.max(0, ((w.seen ?? 0) - (rawAt0 ?? 0)) / 1000)); if (jump && shown0 && (w.jumps ?? 0) < 2) { w.jumps = (w.jumps ?? 0) + 1; w.raw = raw0; w.rawAt = rawAt0; w.pos = shown0; } else if (w.pos) w.jumps = 0; /* 두 번 이어서 멀리 있으면 정말 옮긴 것으로 본다 */ if (w.pos && s0(s)?.kind !== 'indoor') { /* 가만히 있는데 신호만 흔들리는 것은 옮기지 않는다 */ if (!rests.has(w)) rests.set(w, resting()); const q = rests.get(w).take(w.pos, w.seen ?? 0, w.status === 'moving' || live?.pos?.m === 1 && !jump /* 그 휴대폰이 걷는다고 하면 거르지 않고 바로 따라간다 */, live?.pos?.m === 0); w.pos = { ...w.pos, lat: q.lat, lng: q.lng }; w.calm = rests.get(w).still; } else { rests.delete(w); w.calm = false; } if (!w.pos) w.trail = []; else { const last = w.trail.at(-1); if (!last || last.f !== w.pos.f || distance(last, w.pos) >= 5) w.trail.push({ ...w.pos, at: w.seen }); if (w.trail.length > 2000) w.trail.shift(); }
       const b = live?.bubble; w.bubble = b && b.id !== to?.cleared ? b.id : null; if (b && !S.log.some(x => x.id === b.id)) S.log.push({ id: b.id, at: b.at, worker: id, site: s, place: w.name, from: 'worker', text: b.text, urgent: !!b.urgent, kind: b.kind, open: false, loose: true, media: b.pic && b.pic !== 'voice' ? { type: b.pic, url: '' } : undefined });
       if (mine) w.fresh = false;
     }
@@ -157,4 +156,4 @@ export function stale(tree, now) {
 }
 export const ROOTS = ['lobby', 'map', 'requests', 'members', 'to', 'notices', 'live', 'log', 'pics', 'read', 'answers', 'office', 'marks'];
 /** 새 소식이 없어도 다시 본다: 멀리 옮긴 소식이 한 번만 온 사람(가만히 둔 휴대폰)을 5초 뒤 그 자리로 옮긴다 → 옮긴 사람이 있으면 true */
-export function recheck(s, now = Date.now()) { let any = false; for (const w of s.workers) { const r = rests.get(w); if (!r || !w.raw || !w.calmAt) continue; const q = r.take(w.raw, w.seen ?? 0, false, false, now); if (q && (q.lat !== w.calmAt.lat || q.lng !== w.calmAt.lng)) { w.calmAt = { ...w.raw, lat: q.lat, lng: q.lng }; w.calm = r.still; w.trail.push({ ...w.calmAt, at: w.seen }); any = true; } } return any; }
+export function recheck(s, now = Date.now()) { let any = false; for (const w of s.workers) { const r = rests.get(w); if (!r || !w.raw || !w.pos) continue; const q = r.take(w.raw, w.seen ?? 0, false, false, now); if (q && (q.lat !== w.pos.lat || q.lng !== w.pos.lng)) { w.pos = { ...w.raw, lat: q.lat, lng: q.lng }; w.calm = r.still; w.trail.push({ ...w.pos, at: w.seen }); any = true; } } return any; }
