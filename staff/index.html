@@ -7,7 +7,8 @@
 <title>ON-지기 · 온지기</title>
 <link rel="icon" href="icon.svg?v=2"><link rel="apple-touch-icon" href="icon-192.png?v=2">
 <link rel="manifest" href="staff.webmanifest">
-<script>if (/[?&]k2(&|=|$)/.test(location.search)) { document.title = 'K2 관리자 앱'; document.querySelector('link[rel=manifest]').href = 'k2.webmanifest'; }</script>
+<script>if (/[?&]k2(&|=|$)/.test(location.search)) { document.title = 'K2 관리자 앱'; document.querySelector('link[rel=manifest]').href = 'k2.webmanifest'; }
+/* 노트북: 온지기 1과 2를 오가도 같은 앱으로 보게 범위를 넓힌다. 그래야 위에 주소 줄이 안 뜬다. 휴대폰은 그대로 (사용자 말, 2027-01-02) */ if (!/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)) { const l = document.querySelector('link[rel=manifest]'); l.href = l.getAttribute('href').replace('.webmanifest', '-pc.webmanifest'); }</script>
 <script>
 /* 새로 올린 직후 예전 파일과 새 파일이 섞이면 앱이 시작하지 못한다. 그때는 파일을 모두 새로 받아 저절로 다시 연다(두 번까지). 그래도 안 되면 단추를 보여 준다 */
 (function () {
@@ -81,7 +82,7 @@
     <div id="manual" hidden></div>
     <div id="place" hidden>
       <div id="placeMenu">
-        <div class="feat f5"><button type="button" class="wide" data-at="fac"><b>시설물 설치</b><small>휀스 · 라바콘 수 계산</small></button></div>
+        <div class="feat f5"><button type="button" class="wide" data-at="fac"><b>시설물 설치</b><small>펜스 · 라바콘 수 계산</small></button></div>
         <h3>행사장</h3><div class="feat f1"><button type="button" data-at="site"><b>새 행사장 만들기</b><small>야외 · 실내</small></button><button type="button" data-at="plan"><b>행사장 도면</b><small>도면 올리기 · 층</small></button></div>
         <h3>근무 시간</h3><div class="feat f2"><button type="button" data-at="duty"><b>근무 시작 시간</b><small>전체 · 포지션마다</small></button><button type="button" data-at="shift"><b>교대표</b><small>번갈아 서는 차례</small></button></div>
         <h3>서류</h3><div class="feat f3"><button type="button" id="dealGo"><b>근로계약서</b><small>만들기 · 보내기 · 서명</small></button><button type="button" data-at="docs"><b>행사 서류</b><small>계획서 · 안내 파일</small></button><button type="button" id="placeLog"><b>업무 일지</b><small>보기 · 보내기</small></button><button type="button" data-at="faq"><b>온이에 넣을 답</b><small>질문과 답</small></button></div>

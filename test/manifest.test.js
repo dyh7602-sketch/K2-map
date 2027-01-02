@@ -1,0 +1,4 @@
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
+const read = (d, n) => JSON.parse(readFileSync(new URL(`../${d}staff/${n}.webmanifest`, import.meta.url), 'utf8')), at = d => `https://x.test/K2-map/${d}staff/`;
+test('노트북 앱: 온지기 1과 2를 오가도 앱 범위 안이라 주소 줄이 안 뜬다', () => { for (const d of ['', 'on2/']) for (const n of ['staff', 'k2']) { const m = read(d, `${n}-pc`), scope = new URL(m.scope, at(d)).href; for (const to of ['', 'on2/']) assert.ok(`${at(to)}?live&k2`.startsWith(scope), `${d}${n} → ${to}`); assert.ok(new URL(m.start_url, at(d)).href.startsWith(scope)); } });
+test('휴대폰 앱의 범위는 그대로이고, 노트북 것도 같은 앱으로 안다', () => { for (const d of ['', 'on2/']) for (const n of ['staff', 'k2']) { const a = read(d, n), b = read(d, `${n}-pc`); assert.equal(a.scope, './'); assert.deepEqual({ ...b, scope: 0 }, { ...a, scope: 0 }); } });
