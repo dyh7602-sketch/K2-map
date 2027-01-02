@@ -34,17 +34,54 @@ class MainActivity : Activity() {
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
-        box = FrameLayout(this).apply { fitsSystemWindows = true }
-        setContentView(box)
+        box = FrameLayout(this)
+        // 왼쪽 위 이름. 개발자 표시는 켤 때 4초만, 대표 총괄에게는 계속 보인다. 화면이 바뀌어도 이 줄은 그대로다
+        val maker = words("개발자 K2", 12f, GRAY)
+        val head = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL; setPadding(dp(18), dp(8), dp(18), 0)
+            addView(words("ON-지기", 16f, bold = true)); addView(maker, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginStart = dp(8) })
+        }
+        setContentView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; fitsSystemWindows = true
+            addView(head); addView(box, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+        })
+        var opening = b == null
+        fun sign() { maker.visibility = if (opening || RadioService.state.value.owner) View.VISIBLE else View.INVISIBLE }
+        if (opening) scope.launch { delay(4000); opening = false; sign() }
         scope.launch {
             RadioService.state.collect { s ->
-                if (shown != s.running) { shown = s.running; if (s.running) radio() else join(s.error) }
+                sign()
+                if (shown != s.running) { shown = s.running; page = null; if (s.running) radio() else join(s.error) }
+                if (page != null) return@collect
                 draw(s)
             }
         }
+        fromNotice()
     }
 
-    override fun onDestroy() { scope.cancel(); super.onDestroy() }
+    override fun onNewIntent(i: Intent) { super.onNewIntent(i); setIntent(i); fromNotice() }
+
+    /** 알림의 [종료]도 여기로 와서 한 번 더 묻는다 */
+    private fun fromNotice() {
+        if (intent?.action != ASK_END) return
+        intent.action = null
+        if (RadioService.state.value.running) askEnd()
+    }
+
+    /** 열려 있는 설정 화면. 뒤로 가기는 무전 화면으로 */
+    private var page: Numbers? = null
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() { page?.let { page = null; it.close() } ?: @Suppress("DEPRECATION") super.onBackPressed() }
+
+    private var asking: AlertDialog? = null
+    private fun askEnd() {
+        if (asking?.isShowing == true) return
+        asking = AlertDialog.Builder(this).setMessage("정말 종료하시겠습니까?")
+            .setPositiveButton("종료") { _, _ -> if (RadioService.state.value.running) startService(Intent(this, RadioService::class.java).setAction(RadioService.STOP)) }
+            .setNegativeButton("취소", null).show()
+    }
+
+    override fun onDestroy() { asking?.dismiss(); scope.cancel(); super.onDestroy() }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     private fun round(color: Int, r: Int = 16) = GradientDrawable().apply { setColor(color); cornerRadius = dp(r).toFloat() }
@@ -104,12 +141,12 @@ class MainActivity : Activity() {
     /** 무전 화면: 큰 PTT 하나 */
     @SuppressLint("ClickableViewAccessibility")
     private fun radio() {
-        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(18), dp(18), dp(18)) }
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(8), dp(18), dp(18)) }
         val link = words("", 17f, Color.WHITE, true).apply { gravity = Gravity.CENTER; setPadding(dp(12), dp(10), dp(12), dp(10)) }
         val who = words("", 24f, bold = true).apply { gravity = Gravity.CENTER; maxLines = 3; accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
         val people = words("", 16f, GRAY).apply { gravity = Gravity.CENTER; maxLines = 3; ellipsize = android.text.TextUtils.TruncateAt.END }
         val ptt = button("", BLUE).apply { textSize = 34f }
-        val end = button("근무 끝", 0xFFE3E8F6.toInt(), NAVY)
+        val end = button("종료", 0xFFE3E8F6.toInt(), NAVY)
         // 무전기의 채널 손잡이: 디지털 화면과 [−] [+]. 화면을 꾹 누르면 잠겨서, 잘못 건드려도 안 바뀐다
         val less = button("−", NAVY).apply { textSize = 26f; contentDescription = "채널 내리기" }
         val more = button("+", NAVY).apply { textSize = 26f; contentDescription = "채널 올리기" }
@@ -139,7 +176,12 @@ class MainActivity : Activity() {
         col.put(logs, 8, 0, 1.3f)
         col.put(people, 6)
         col.put(ptt, 14, 180)
-        col.put(end, 14, 56)
+        // [설정]은 대표 총괄에게만 보인다
+        val set = button("설정", 0xFFE3E8F6.toInt(), NAVY).apply { setOnClickListener { Numbers(this@MainActivity, scope, store, box) { radio(); draw(RadioService.state.value) }.open().also { page = it } } }
+        val foot = LinearLayout(this)
+        foot.addView(set, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f).apply { marginEnd = dp(10) })
+        foot.addView(end, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f))
+        col.put(foot, 14, 56)
         box.removeAllViews(); box.addView(col)
         ptt.setOnTouchListener { v, e ->
             when (e.actionMasked) {
@@ -148,14 +190,13 @@ class MainActivity : Activity() {
             }
             true
         }
-        end.setOnClickListener {
-            AlertDialog.Builder(this).setMessage("근무를 끝낼까요? 무전이 꺼져요.").setPositiveButton("근무 끝") { _, _ -> startService(Intent(this, RadioService::class.java).setAction(RadioService.STOP)) }.setNegativeButton("계속하기", null).show()
-        }
+        end.setOnClickListener { askEnd() }
         var refused = RadioService.state.value.refused
         var told: Job? = null
         val hm = java.text.SimpleDateFormat("HH:mm", java.util.Locale.KOREA)
         draw = { s ->
             lcd.channel = s.channel
+            set.visibility = if (s.owner) View.VISIBLE else View.GONE
             less.alpha = if (s.channel > 1 && !store.locked) 1f else .35f
             more.alpha = if (s.channel < Store.CHANNELS && !store.locked) 1f else .35f
             logs.visibility = if (s.boss) View.VISIBLE else View.GONE
@@ -200,7 +241,8 @@ class MainActivity : Activity() {
 
     private fun begin() { startForegroundService(Intent(this, RadioService::class.java).setAction(RadioService.START)) }
 
-    private companion object {
-        const val NAVY = 0xFF13204B.toInt(); const val BLUE = 0xFF1B4FD8.toInt(); const val GREEN = 0xFF0B7A43.toInt(); const val RED = 0xFFB3261E.toInt(); const val TALK = 0xFFDB470B.toInt(); const val GRAY = 0xFF56607E.toInt()
+    companion object {
+        const val ASK_END = "ask_end"
+        private const val NAVY = 0xFF13204B.toInt(); private const val BLUE = 0xFF1B4FD8.toInt(); private const val GREEN = 0xFF0B7A43.toInt(); private const val RED = 0xFFB3261E.toInt(); private const val TALK = 0xFFDB470B.toInt(); private const val GRAY = 0xFF56607E.toInt()
     }
 }

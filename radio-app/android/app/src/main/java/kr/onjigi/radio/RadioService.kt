@@ -56,6 +56,7 @@ class RadioService : Service() {
         val people: List<String> = emptyList(),
         val channel: Int = 1,
         val boss: Boolean = false,
+        val owner: Boolean = false,
         val refused: Int = 0,
         val log: List<Line> = emptyList(),
     )
@@ -171,7 +172,7 @@ class RadioService : Service() {
             hub = pass.hub
             slots.clear()
             floor = ""
-            put { copy(boss = pass.boss) }
+            put { copy(boss = pass.boss, owner = pass.owner) }
             // 모두의 소리 길을 잇지 않고, 중계가 나눠 주는 말하는 자리만 듣는다
             withTimeout(12_000) { r.connect(pass.url, pass.token, ConnectOptions(autoSubscribe = false)) }
             listen(r)
@@ -194,8 +195,8 @@ class RadioService : Service() {
             goneNow = null
             events.cancel()
             track?.removeSink(loud)
-            r.disconnect()
-            r.release()
+            // 마이크 정리는 오래 걸릴 수 있다. 화면이 굳지 않게 뒤에서, 끝까지 한다
+            withContext(NonCancellable + Dispatchers.IO) { runCatching { r.disconnect() }; runCatching { r.release() } }
         }
     }
 
@@ -408,10 +409,10 @@ class RadioService : Service() {
     private fun notice(text: String): Notification {
         getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel("radio", "무전", NotificationManager.IMPORTANCE_LOW))
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        val end = PendingIntent.getService(this, 1, Intent(this, RadioService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE)
+        val end = PendingIntent.getActivity(this, 1, Intent(this, MainActivity::class.java).setAction(MainActivity.ASK_END), PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this, "radio").setSmallIcon(R.drawable.ic_note).setContentTitle("ON-지기 무전").setContentText(text)
             .setContentIntent(open).setOngoing(true).setVisibility(Notification.VISIBILITY_PUBLIC)
-            .addAction(Notification.Action.Builder(null, "근무 끝", end).build()).build()
+            .addAction(Notification.Action.Builder(null, "종료", end).build()).build()
     }
 
     private fun buzz(p: LongArray = longArrayOf(0, 35)) {
@@ -426,9 +427,7 @@ class RadioService : Service() {
             runCatching { unregisterReceiver(unplug) }
             runCatching { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(net) }
         }
-        val r = room
         scope.cancel()
-        r?.disconnect()
         session?.release()
         tone?.close()
         am.abandonAudioFocusRequest(focus)

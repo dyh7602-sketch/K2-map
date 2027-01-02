@@ -11,7 +11,7 @@
 cd relay && GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o ONjigi-relay.exe .
 cd android && ANDROID_HOME=... gradle assembleDebug testDebugUnitTest lintDebug
 ```
-시험: `radio-app`에서 `relay -dir relaytest -loopback` 을 켜고 `npm i livekit-client` 뒤 `node check/voice.cjs`, `node check/floor.cjs`
+시험: `radio-app`에서 `relay -dir relaytest -loopback` 을 켜고 `npm i livekit-client` 뒤 `node check/voice.cjs`, `node check/floor.cjs`. 번호는 `-dir leadtest` 로 켜고 `node check/lead.cjs`(처음 근무자 번호를 지우므로 따로 쓴다)
 
 ## 쓰는 문 (같은 와이파이 안에서만)
 7880 접속 · 7881 TCP 목소리 · 7882 UDP 목소리 · 7883 번호 확인 · 7884 컴퓨터 찾기.
@@ -25,7 +25,9 @@ cd android && ANDROID_HOME=... gradle assembleDebug testDebugUnitTest lintDebug
 - 중계 두 대를 함께 켜면 사람들이 갈라지므로, 켤 때 다른 중계가 있으면 안 켠다
 - 켜 둔 동안 윈도우가 잠들지 않게 한다(노트북 덮개를 덮으면 잠들 수 있다)
 - 말할 차례(`relay/hub.go`): 먼저 누른 한 사람만 말한다. 총괄은 근무자 말에 끼어든다. 총괄끼리는 먼저 누른 사람. 못 말한 사람의 이름은 총괄에게만 간다
-- 총괄은 번호로 가린다(중계를 켜면 번호가 둘 나온다). 휴대폰이 스스로 총괄이라고 할 수 없다
+- 총괄은 번호로 가린다. 휴대폰이 스스로 총괄이라고 할 수 없다
+- 번호(`relay/leads.go`): 까만 창의 총괄 번호로 들어오면 **대표 총괄**이고, 대표에게만 [설정]이 보인다. 거기서 총괄 번호(사람마다)와 근무자 번호(행사마다)를 기간(1일~3년, 마지막에 8시간 더)을 정해 만들고 지운다. 50개까지
+- 지우거나 기간이 끝나면 들어와 있던 사람도 10초 안에 내보낸다. 처음 근무자 번호도 지울 수 있다
 - 중계 안의 일꾼이 차례인 사람의 말만 자리에 옮겨 싣고, 휴대폰은 그것만 듣는다. 사람이 늘어도 휴대폰 부담은 그대로다
 - 누름과 뗌은 앱이 `on`/`off`로 직접 알린다. LiveKit의 마이크 켜짐 알림은 막 다시 들어온 사람 것이 가끔 안 왔다
 - 채널은 1~25번. 방을 만들지 않고 무전기처럼 번호를 맞춘다. 화면을 꾹 누르면 잠긴다
