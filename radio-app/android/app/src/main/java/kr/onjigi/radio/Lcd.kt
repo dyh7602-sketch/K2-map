@@ -37,27 +37,23 @@ class Lcd(c: Context) : View(c) {
         r.inset(d, d)
         g.drawRoundRect(r, 11 * d, 11 * d, p)
         p.style = Paint.Style.FILL
-        // 윗줄: 글자와 자물쇠
+        // 왼쪽 글자, 가운데 숫자 두 자리, 오른쪽 자물쇠
         p.color = ON
         p.typeface = Typeface.DEFAULT_BOLD
         p.textSize = 15 * d
-        g.drawText("채널", 12 * d, 23 * d, p)
-        if (locked) lock(g, w - 30 * d, 8 * d)
-        // 숫자 두 자리
-        val dh = h - 62 * d
+        g.drawText("채널", 14 * d, h / 2 + 5 * d, p)
+        lock(g, w - 32 * d, h / 2 - 11 * d)
+        val dh = h - 24 * d
         val dw = dh * .56f
         val gap = dw * .3f
         val x = (w - 2 * dw - gap) / 2
-        digit(g, x, 32 * d, dw, dh, channel / 10)
-        digit(g, x + dw + gap, 32 * d, dw, dh, channel % 10)
-        p.color = ON
-        p.textSize = 13 * d
-        p.typeface = Typeface.DEFAULT
-        val t = if (locked) "잠김 · 꾹 누르면 풀림" else "꾹 누르면 잠김"
-        g.drawText(t, (w - p.measureText(t)) / 2, h - 10 * d, p)
+        digit(g, x, 12 * d, dw, dh, channel / 10)
+        digit(g, x + dw + gap, 12 * d, dw, dh, channel % 10)
     }
 
+    /** 잠기면 밝게, 풀리면 흐리게 */
     private fun lock(g: Canvas, x: Float, y: Float) {
+        p.color = if (locked) ON else 0xFF2F4A3B.toInt()
         p.style = Paint.Style.STROKE
         p.strokeWidth = 2.4f * d
         r.set(x + 4 * d, y + d, x + 14 * d, y + 13 * d)

@@ -2,7 +2,7 @@ plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
 android {
     namespace = "kr.onjigi.radio"
     compileSdk = 36
-    defaultConfig { applicationId = "kr.onjigi.radio"; minSdk = 26; targetSdk = 35; versionCode = 2; versionName = "0.2"; ndk { abiFilters += if (project.hasProperty("emu")) listOf("x86_64") else listOf("arm64-v8a", "armeabi-v7a") } }
+    defaultConfig { applicationId = "kr.onjigi.radio"; minSdk = 26; targetSdk = 35; versionCode = 3; versionName = "0.3"; ndk { abiFilters += if (project.hasProperty("emu")) listOf("x86_64") else listOf("arm64-v8a", "armeabi-v7a") } }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     packaging { resources.excludes += "META-INF/*" }
 }
