@@ -243,7 +243,7 @@
   <div id="jSavedBox"><h3>저장된 업무 일지</h3><button type="button" id="jYesterday" class="plain"></button><p class="empty" hidden>아직 저장된 일지가 없어요. 아래에서 [일지 저장하기]를 누르면 날짜별로 여기에 모여요.</p><div id="jUnsaved"></div><select id="jMonth" aria-label="달 고르기"></select><div id="jSaved"></div></div>
   <div id="jPage">
   <h3 id="jDayBig"></h3><p id="jState" role="status"></p>
-  <label id="jPlaceRow" hidden>행사장 고르기 <select id="jPlace"></select></label>
+  <div id="jPlaceRow"><label>행사장 고르기 <select id="jVenue"></select></label><select id="jPlace" tabindex="-1" aria-hidden="true" hidden></select><input id="jVenueText" maxlength="60" placeholder="행사장 이름을 직접 적으세요" aria-label="행사장 이름 직접 작성" hidden></div>
   <label id="jEventBox">업무명 (행사명) <input id="jEvent" maxlength="60" placeholder="예: 도자기 축제 안전 관리"></label><label hidden>업무명 <input id="jTitle" maxlength="60" tabindex="-1"></label>
   <div class="grid">
     
