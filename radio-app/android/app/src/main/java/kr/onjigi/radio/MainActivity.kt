@@ -69,7 +69,7 @@ class MainActivity : Activity() {
         }
         col.put(words("ON-지기 무전", 28f, bold = true))
         col.put(words("시험 앱 · 같은 와이파이에서 써 보세요", 15f, GRAY), 4)
-        val name = field("내 이름", "예: 정문 1", store.name, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PERSON_NAME, 20)
+        val name = field("내 이름", "예: 정문", store.name, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PERSON_NAME, 20)
         val code = field("들어오는 번호", "컴퓨터에 나온 6자리", store.code, InputType.TYPE_CLASS_NUMBER, 6)
         val host = field("컴퓨터 주소", "저절로 찾아요", store.host, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI, 60)
         val told = words(error ?: "", 16f, RED, true).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
@@ -110,10 +110,35 @@ class MainActivity : Activity() {
         val people = words("", 16f, GRAY).apply { gravity = Gravity.CENTER; maxLines = 3; ellipsize = android.text.TextUtils.TruncateAt.END }
         val ptt = button("", BLUE).apply { textSize = 34f }
         val end = button("근무 끝", 0xFFE3E8F6.toInt(), NAVY)
+        // 무전기의 채널 손잡이: 디지털 화면과 [−] [+]. 화면을 꾹 누르면 잠겨서, 잘못 건드려도 안 바뀐다
+        val less = button("−", NAVY).apply { textSize = 32f; contentDescription = "채널 내리기" }
+        val more = button("+", NAVY).apply { textSize = 32f; contentDescription = "채널 올리기" }
+        val lcd = Lcd(this).apply { locked = store.locked }
+        val knob = LinearLayout(this)
+        knob.addView(less, LinearLayout.LayoutParams(dp(72), dp(132)))
+        knob.addView(lcd, LinearLayout.LayoutParams(0, dp(132), 1f).apply { marginStart = dp(8); marginEnd = dp(8) })
+        knob.addView(more, LinearLayout.LayoutParams(dp(72), dp(132)))
+        var hint: Toast? = null
+        fun tell(t: String) { hint?.cancel(); hint = Toast.makeText(this, t, Toast.LENGTH_SHORT).also { it.show() } }
+        fun turn(by: Int) { if (store.locked) tell("채널이 잠겨 있어요. 가운데를 꾹 누르면 풀려요") else RadioService.tune(RadioService.state.value.channel + by) }
+        less.setOnClickListener { turn(-1) }
+        more.setOnClickListener { turn(1) }
+        lcd.setOnClickListener { tell(if (store.locked) "꾹 누르면 풀려요" else "꾹 누르면 잠겨요") }
+        lcd.setOnLongClickListener {
+            store.locked = !store.locked
+            lcd.locked = store.locked
+            draw(RadioService.state.value)
+            tell(if (store.locked) "채널 ${RadioService.state.value.channel}번으로 잠갔어요" else "잠금을 풀었어요")
+            true
+        }
+        val log = words("", 17f)
+        val logs = ScrollView(this).apply { background = round(Color.WHITE, 12); setPadding(dp(14), dp(10), dp(14), dp(10)); addView(log) }
         col.put(link)
+        col.put(knob, 10)
         col.put(who, 10, 0, 1f)
+        col.put(logs, 8, 0, 1.3f)
         col.put(people, 6)
-        col.put(ptt, 14, 250)
+        col.put(ptt, 14, 230)
         col.put(end, 14, 56)
         box.removeAllViews(); box.addView(col)
         ptt.setOnTouchListener { v, e ->
@@ -126,12 +151,33 @@ class MainActivity : Activity() {
         end.setOnClickListener {
             AlertDialog.Builder(this).setMessage("근무를 끝낼까요? 무전이 꺼져요.").setPositiveButton("근무 끝") { _, _ -> startService(Intent(this, RadioService::class.java).setAction(RadioService.STOP)) }.setNegativeButton("계속하기", null).show()
         }
+        var refused = RadioService.state.value.refused
+        var told: Job? = null
+        val hm = java.text.SimpleDateFormat("HH:mm", java.util.Locale.KOREA)
         draw = { s ->
-            link.text = if (s.linked) "연결됨" else s.note.ifEmpty { "연결하는 중이에요" }
+            lcd.channel = s.channel
+            less.alpha = if (s.channel > 1 && !store.locked) 1f else .35f
+            more.alpha = if (s.channel < Store.CHANNELS && !store.locked) 1f else .35f
+            logs.visibility = if (s.boss) View.VISIBLE else View.GONE
+            (ptt.layoutParams as LinearLayout.LayoutParams).let { p -> val h = dp(if (s.boss) 160 else 220); if (p.height != h) { p.height = h; ptt.layoutParams = p } }
+            log.text = if (s.log.isEmpty()) "말한 사람이 여기에 차례로 남아요" else android.text.SpannableStringBuilder().apply {
+                s.log.take(60).forEach { l ->
+                    val from = length
+                    append("${hm.format(l.at)}  ${l.name}${if (l.missed) " · 못 말함" else ""}\n")
+                    if (l.missed) setSpan(android.text.style.ForegroundColorSpan(RED), from, length, 0)
+                }
+            }
+            if (s.refused != refused) {
+                refused = s.refused
+                told?.cancel()
+                told = scope.launch { ptt.text = "잠깐만요\n말하는 중이에요"; ptt.textSize = 26f; delay(1500); told = null; draw(RadioService.state.value) }
+            }
+            link.text = if (s.linked) (if (s.boss) "연결됨 · 총괄" else "연결됨") else s.note.ifEmpty { "연결하는 중이에요" }
             link.background = round(if (s.linked) GREEN else RED, 12)
             who.text = when { s.talking -> "지금 말하세요"; s.speaker != null -> "${s.speaker}\n말하는 중"; else -> "" }
             people.text = if (!s.linked) "" else if (s.people.isEmpty()) "아직 다른 사람이 없어요" else "함께 있는 사람 ${s.people.size}명 · ${s.people.joinToString(", ")}"
-            ptt.text = if (s.talking) "말하는 중" else "PTT"
+            if (s.talking) { told?.cancel(); told = null }
+            if (told == null) { ptt.textSize = 34f; ptt.text = if (s.talking) "말하는 중" else "PTT" }
             ptt.background = android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), round(if (s.talking) TALK else if (s.linked) BLUE else 0xFF9AA5C4.toInt(), 28), null)
         }
     }

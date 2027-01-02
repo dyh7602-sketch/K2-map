@@ -14,7 +14,7 @@ object Relay {
     const val JOIN = 7883
 
     class Refused(message: String) : Exception(message)
-    data class Pass(val url: String, val token: String, val channels: Int)
+    data class Pass(val url: String, val token: String, val channels: Int, val me: String, val hub: String, val boss: Boolean)
 
     /** 같은 와이파이에서 중계 컴퓨터를 찾는다. 없으면 null */
     fun find(tries: Int = 4): String? = DatagramSocket().use { s ->
@@ -49,7 +49,7 @@ object Relay {
             val ok = c.responseCode == 200
             val r = JSONObject((if (ok) c.inputStream else c.errorStream).bufferedReader().readText())
             if (!ok) throw Refused(r.optString("error", "들어가지 못했어요"))
-            return Pass("ws://$host:${r.getInt("port")}", r.getString("token"), r.optInt("channels", 0))
+            return Pass("ws://$host:${r.getInt("port")}", r.getString("token"), r.optInt("channels", 0), r.getString("me"), r.getString("hub"), r.optBoolean("boss"))
         } finally {
             c.disconnect()
         }

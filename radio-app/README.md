@@ -11,7 +11,7 @@
 cd relay && GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o ONjigi-relay.exe .
 cd android && ANDROID_HOME=... gradle assembleDebug testDebugUnitTest lintDebug
 ```
-시험: `radio-app`에서 `relay -dir relaytest -loopback` 을 켜고 `npm i livekit-client` 뒤 `node check/voice.cjs`
+시험: `radio-app`에서 `relay -dir relaytest -loopback` 을 켜고 `npm i livekit-client` 뒤 `node check/voice.cjs`, `node check/floor.cjs`
 
 ## 쓰는 문 (같은 와이파이 안에서만)
 7880 접속 · 7881 TCP 목소리 · 7882 UDP 목소리 · 7883 번호 확인 · 7884 컴퓨터 찾기.
@@ -24,13 +24,16 @@ cd android && ANDROID_HOME=... gradle assembleDebug testDebugUnitTest lintDebug
 - 톡 누르면 2초, 이어폰은 5초 조용하면 꺼진다. 누르고 있으면 안 꺼진다
 - 중계 두 대를 함께 켜면 사람들이 갈라지므로, 켤 때 다른 중계가 있으면 안 켠다
 - 켜 둔 동안 윈도우가 잠들지 않게 한다(노트북 덮개를 덮으면 잠들 수 있다)
-- 채널 0은 전체, 1~20은 팀. 화면에는 아직 없다
+- 말할 차례(`relay/hub.go`): 먼저 누른 한 사람만 말한다. 총괄은 근무자 말에 끼어든다. 총괄끼리는 먼저 누른 사람. 못 말한 사람의 이름은 총괄에게만 간다
+- 총괄은 번호로 가린다(중계를 켜면 번호가 둘 나온다). 휴대폰이 스스로 총괄이라고 할 수 없다
+- 중계 안의 일꾼이 차례인 사람의 말만 자리에 옮겨 싣고, 휴대폰은 그것만 듣는다. 사람이 늘어도 휴대폰 부담은 그대로다
+- 누름과 뗌은 앱이 `on`/`off`로 직접 알린다. LiveKit의 마이크 켜짐 알림은 막 다시 들어온 사람 것이 가끔 안 왔다
+- 채널은 1~25번. 방을 만들지 않고 무전기처럼 번호를 맞춘다. 화면을 꾹 누르면 잠긴다
 
 ## 남은 것
-진짜 휴대폰 시험, 팀 채널 고르기, 예비 컴퓨터로 넘어가기, 밖에서 쓰기(암호화와 공유기), 100~200명 견디기, 지도(OpenFreeMap)
+진짜 휴대폰 시험, 예비 컴퓨터로 넘어가기, 밖에서 쓰기(암호화와 공유기), 지도(OpenFreeMap)
 
 ## 잰 것 (2027-01-02, 모두 한 컴퓨터 안에서. 진짜 휴대폰·와이파이·LTE는 아직)
-- 가짜 휴대폰: 누르고 들리기까지 21~84ms, 다른 채널로 안 감, 누르기 전 소리 없음
-- 100명 한 방, 1명 말하기(`check/load`): 빠진 조각 0, 첫소리 22ms. 중계 메모리 약 2.6GB
-- 사람마다 모두를 받아 두는 방식이라 사람이 두 배면 메모리는 네 배쯤. 200명 전에 말하는 자리 몇 개만 나눠 주는 방식으로 바꾼다
+- 가짜 휴대폰: 누르고 들리기까지 13~98ms, 다른 채널로 안 감, 누르기 전 소리 없음
+- 200명 한 채널, 1명 말하기(`check/load`): 빠진 조각 0
 - 가상 휴대폰(안드로이드 11): 화면 PTT, 이어폰 단추, 누가 말하는지, 중계를 껐다 켠 뒤 다시 잇기 됨. 소리 크기와 잡음은 못 봤다

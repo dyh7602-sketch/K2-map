@@ -30,6 +30,8 @@ class Tone {
     private val end = make(listOf(1500 to .05, 0 to .03, 1500 to .08), .3)
     private val lost = make(listOf(420 to .2, 0 to .08, 420 to .2), .4)
 
+    private val busy = make(listOf(620 to .13, 0 to .09, 620 to .13), .4)
+
     private fun play(t: AudioTrack) = runCatching {
         if (t.playState == AudioTrack.PLAYSTATE_PLAYING) t.stop()
         t.reloadStaticData()
@@ -38,8 +40,9 @@ class Tone {
 
     fun start() { play(chirp) }
     fun end() { play(end) }
+    fun busy() { play(busy) }
     fun lost() { play(lost) }
-    fun close() { listOf(chirp, end, lost).forEach { it.release() } }
+    fun close() { listOf(chirp, end, lost, busy).forEach { it.release() } }
 
     private companion object { const val RATE = 48000 }
 }

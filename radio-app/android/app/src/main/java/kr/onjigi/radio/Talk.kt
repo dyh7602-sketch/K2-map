@@ -8,7 +8,7 @@ package kr.onjigi.radio
 class Talk(private val start: () -> Unit, private val stop: () -> Unit) {
     enum class By { NONE, SCREEN, EAR }
 
-    var by = By.NONE
+    @Volatile var by = By.NONE
         private set
     val on get() = by != By.NONE
     private var held = false
@@ -39,14 +39,14 @@ class Talk(private val start: () -> Unit, private val stop: () -> Unit) {
         if (on) end() else begin(By.EAR, t)
     }
 
-    /** 0.01초마다의 소리 크기 */
+    /** 0.05초마다 그 사이 가장 컸던 소리 크기 */
     fun level(rms: Float, t: Long) {
         if (!on) return
         if (rms > maxOf(0.008f, noise * 3)) {
             loudAt = t
             spoke = true
         } else {
-            noise += (rms - noise) * 0.02f
+            noise += (rms - noise) * 0.1f
         }
     }
 

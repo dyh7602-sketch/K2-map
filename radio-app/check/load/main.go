@@ -43,7 +43,7 @@ func main() {
 		gate <- struct{}{}
 		go func(i int) {
 			defer func() { <-gate; wg.Done() }()
-			b, _ := json.Marshal(map[string]any{"name": fmt.Sprint("사람", i), "code": *code, "device": fmt.Sprintf("load-device-%d", i)})
+			b, _ := json.Marshal(map[string]any{"name": fmt.Sprint("사람", i), "code": *code, "channel": 1, "device": fmt.Sprintf("load-device-%d", i)})
 			r, err := http.Post("http://127.0.0.1:7883/join", "application/json", bytes.NewReader(b))
 			if err != nil {
 				fmt.Println("join", err)
@@ -64,6 +64,9 @@ func main() {
 						if t0.Load() == 0 {
 							continue
 						}
+						if len(pk.Payload) < 20 {
+							continue
+						}
 						got.Add(1)
 						mu.Lock()
 						k := fmt.Sprint(i)
@@ -80,10 +83,17 @@ func main() {
 					}
 				}()
 			}
-			room, err := lksdk.ConnectToRoomWithToken("ws://127.0.0.1:7880", p.Token, cb)
+			room, err := lksdk.ConnectToRoomWithToken("ws://127.0.0.1:7880", p.Token, cb, lksdk.WithAutoSubscribe(false))
 			if err != nil {
 				fmt.Println("connect", err)
 				return
+			}
+			for _, h := range room.GetRemoteParticipants() {
+				if h.Identity() == "onjigi-hub" {
+					for _, t := range h.TrackPublications() {
+						_ = t.(*lksdk.RemoteTrackPublication).SetSubscribed(true)
+					}
+				}
 			}
 			tr, _ := lksdk.NewLocalSampleTrack(webrtc.RTPCodecCapability{MimeType: webrtc.MimeTypeOpus, ClockRate: 48000, Channels: 2})
 			pub, err := room.LocalParticipant.PublishTrack(tr, &lksdk.TrackPublicationOptions{Name: "ptt", Source: livekit.TrackSource_MICROPHONE})
@@ -111,6 +121,7 @@ func main() {
 		go func(o *one) {
 			defer tw.Done()
 			o.pub.SetMuted(false)
+			tell(o.room, "on")
 			d := bytes.Repeat([]byte{0x55}, 80) // 32kbps, 20ms
 			d[0] = 0x78
 			tk := time.NewTicker(20 * time.Millisecond)
@@ -121,6 +132,7 @@ func main() {
 				}
 			}
 			o.pub.SetMuted(true)
+			tell(o.room, "off")
 		}(all[k])
 	}
 	tw.Wait()
@@ -141,4 +153,8 @@ func main() {
 		}
 	}
 	time.Sleep(time.Second)
+}
+
+func tell(r *lksdk.Room, topic string) {
+	_ = r.LocalParticipant.PublishDataPacket(lksdk.UserData([]byte{1}), lksdk.WithDataPublishReliable(true), lksdk.WithDataPublishTopic(topic), lksdk.WithDataPublishDestination([]string{"onjigi-hub"}))
 }

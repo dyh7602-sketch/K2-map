@@ -37,7 +37,7 @@ const (
 	joinPort  = 7883 // 이름과 번호를 확인하고 들어올 표를 준다
 	findPort  = 7884 // 같은 와이파이의 휴대폰이 이 컴퓨터를 찾는다
 	maxPeople = 300
-	channels  = 20
+	channels  = 25
 )
 
 // 이 컴퓨터에만 남는 것. 비밀 열쇠는 화면에도 휴대폰에도 보내지 않는다
@@ -45,6 +45,7 @@ type saved struct {
 	Key    string `json:"key"`
 	Secret string `json:"secret"`
 	Code   string `json:"code"`
+	Boss   string `json:"boss"` // 총괄이 들어오는 번호
 }
 
 func random(n int) string {
@@ -74,6 +75,10 @@ func load(dir string, renew bool) (saved, error) {
 	}
 	if s.Code == "" || renew {
 		s.Code = newCode()
+	}
+	for s.Boss == "" || s.Boss == s.Code || renew {
+		s.Boss = newCode()
+		renew = s.Boss == s.Code
 	}
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return s, err
@@ -113,7 +118,7 @@ func (g *guard) miss(ip string) {
 	g.bad[ip] = append(g.recent(ip), time.Now())
 }
 
-func joinHandler(s saved, g *guard) http.HandlerFunc {
+func joinHandler(s saved, g *guard, hs *hubs) http.HandlerFunc {
 	fail := func(w http.ResponseWriter, code int, msg string) {
 		w.WriteHeader(code)
 		_ = json.NewEncoder(w).Encode(map[string]string{"error": msg})
@@ -137,7 +142,9 @@ func joinHandler(s saved, g *guard) http.HandlerFunc {
 			fail(w, 400, "잘못된 요청이에요")
 			return
 		}
-		if subtle.ConstantTimeCompare([]byte(strings.TrimSpace(q.Code)), []byte(s.Code)) != 1 {
+		code := []byte(strings.TrimSpace(q.Code))
+		worker, boss := subtle.ConstantTimeCompare(code, []byte(s.Code)) == 1, subtle.ConstantTimeCompare(code, []byte(s.Boss)) == 1
+		if !worker && !boss {
 			g.miss(ip)
 			fail(w, 403, "들어오는 번호가 달라요")
 			return
@@ -151,20 +158,30 @@ func joinHandler(s saved, g *guard) http.HandlerFunc {
 			fail(w, 400, "앱을 다시 설치해 주세요")
 			return
 		}
-		// 팀별 채널: 다른 채널의 말은 아예 받지 않는다. 0은 전체
-		if q.Channel < 0 || q.Channel > channels {
+		// 무전기 채널: 번호를 맞춘 사람끼리만 듣는다. 다른 채널의 말은 아예 보내지 않는다
+		if q.Channel < 1 || q.Channel > channels {
 			fail(w, 400, "없는 채널이에요")
 			return
 		}
+		room := fmt.Sprintf("onjigi-%d", q.Channel)
+		if !hs.ready(s, room) {
+			fail(w, 503, "중계가 준비하는 중이에요")
+			return
+		}
 		yes, no := true, false
-		grant := &auth.VideoGrant{RoomJoin: true, Room: fmt.Sprintf("onjigi-%d", q.Channel), CanPublish: &yes, CanSubscribe: &yes, CanPublishData: &yes, CanUpdateOwnMetadata: &no}
+		grant := &auth.VideoGrant{RoomJoin: true, Room: room, CanPublish: &yes, CanSubscribe: &yes, CanPublishData: &yes, CanUpdateOwnMetadata: &no}
 		grant.SetCanPublishSources([]livekit.TrackSource{livekit.TrackSource_MICROPHONE})
-		t, err := auth.NewAccessToken(s.Key, s.Secret).SetIdentity(q.Device).SetName(name).SetVideoGrant(grant).SetValidFor(18 * time.Hour).ToJWT()
+		// 총괄인지는 번호로 중계가 정한다. 휴대폰이 스스로 총괄이라고 할 수 없다
+		id := "d-" + q.Device
+		if boss {
+			id = "b-" + q.Device
+		}
+		t, err := auth.NewAccessToken(s.Key, s.Secret).SetIdentity(id).SetName(name).SetVideoGrant(grant).SetValidFor(18 * time.Hour).ToJWT()
 		if err != nil {
 			fail(w, 500, "잠깐 뒤에 다시 해 주세요")
 			return
 		}
-		_ = json.NewEncoder(w).Encode(map[string]any{"token": t, "port": voicePort, "channels": channels})
+		_ = json.NewEncoder(w).Encode(map[string]any{"token": t, "port": voicePort, "channels": channels, "me": id, "boss": boss, "hub": hubID})
 	}
 }
 
@@ -239,7 +256,7 @@ room:
     - mime: audio/red
 keys:
   %s: %s
-`, voicePort, tcpPort, udpPort, loop, maxPeople, s.Key, s.Secret)
+`, voicePort, tcpPort, udpPort, loop, maxPeople+1, s.Key, s.Secret)
 }
 
 func run() error {
@@ -284,13 +301,14 @@ func run() error {
 		return fmt.Errorf("이미 켜져 있는 것 같아요: %w", err)
 	}
 	mux := http.NewServeMux()
-	mux.Handle("/join", joinHandler(s, &guard{bad: map[string][]time.Time{}}))
+	mux.Handle("/join", joinHandler(s, &guard{bad: map[string][]time.Time{}}, &hubs{on: map[string]chan struct{}{}}))
 	web := &http.Server{Addr: fmt.Sprintf(":%d", joinPort), Handler: mux, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second}
 	bad := make(chan error, 2)
 	go func() { bad <- web.ListenAndServe() }()
 	go func() { bad <- lk.Start() }()
 	fmt.Println("\n  ON-지기 중계가 켜졌어요. 이 창을 닫으면 무전이 끊겨요.")
-	fmt.Println("\n  휴대폰에 넣을 번호:  ", s.Code)
+	fmt.Println("\n  근무자가 넣을 번호:  ", s.Code)
+	fmt.Println("  총괄이 넣을 번호:    ", s.Boss, "  (총괄에게만 알려 주세요)")
 	fmt.Println("  이 컴퓨터 주소:      ", strings.Join(myIPs(), "  또는  "))
 	stayAwake()
 	stop := make(chan os.Signal, 1)

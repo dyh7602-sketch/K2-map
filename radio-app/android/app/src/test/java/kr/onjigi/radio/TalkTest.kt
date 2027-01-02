@@ -32,8 +32,8 @@ class TalkTest {
     }
     @Test fun `시끄러운 곳의 웅성거림은 말로 세지 않는다`() {
         talk.press(0); talk.release(100); var t = 100L
-        repeat(150) { t += 10; talk.level(.006f, t) }
-        repeat(600) { t += 10; talk.level(.012f, t); talk.tick(t) }
+        repeat(40) { t += 50; talk.level(.006f, t) }
+        repeat(120) { t += 50; talk.level(.012f, t); talk.tick(t) }
         assertFalse(talk.on)
     }
     @Test fun `주소를 다듬는다`() { assertEquals("192.168.0.5", Relay.clean(" http://192.168.0.5:7883/ ")) }
