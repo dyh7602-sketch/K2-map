@@ -1,0 +1,3 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import { isTap } from '../lib/tap.js';
+test('조금 미끄러진 것은 누른 것, 밀기·두 손가락·길게 누르기는 아니다', () => { assert.ok(isTap({ d: 20, ms: 130 })); assert.ok(isTap({ d: 39, ms: 300 })); assert.ok(!isTap({ d: 60, ms: 130 })); assert.ok(!isTap({ d: 20, ms: 130, scrolled: true })); assert.ok(!isTap({ d: 5, ms: 130, many: true })); assert.ok(!isTap({ d: 5, ms: 1200 })); });
+test('두 앱의 파일이 같다', () => { const r = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8'); assert.equal(r('lib/tap.js'), r('on2/lib/tap.js')); });
