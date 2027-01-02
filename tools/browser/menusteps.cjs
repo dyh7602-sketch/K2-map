@@ -15,8 +15,8 @@ await tap('[data-tab=place]');const a1=await at();ok('행사 관련이 열렸다
 await tap('[data-go=tower]');const a4=await at();await tap('[data-go=journal]');
 let g=await back();ok('일지에서 뒤로: 바로 앞 화면(메뉴가 아니다)',g===a4,g+' ≠ '+a4);g=await back();ok('또 뒤로: 그 앞의 일지',g===a3,g);g=await back();ok('또 뒤로: 시설물 안',g===a2,g);g=await back();ok('또 뒤로: 행사 관련',g===a1,g);g=await back();ok('또 뒤로: 처음 지도',g===home,g);
 /* 1번·2번을 오간 것도 되돌아간다 */
-await tap('#menuBar [data-menu=talk]');ok('1번 화면',/무전/.test(await at()));g=await back();ok('1번에서 뒤로: 쓰던 2번 화면',g===home,g);
-await tap('[data-tab=place]');const a5=await at();await tap('#menuBar [data-menu=talk]');ok('행사 관련에서 1번으로',/무전/.test(await at()));g=await back();ok('뒤로: 쓰던 행사 관련으로',g===a5,g);g=await back();ok('뒤로: 지도로',g===home,g);
+await tap('#menuFlip');ok('1번 화면',/무전/.test(await at()));g=await back();ok('1번에서 뒤로: 쓰던 2번 화면',g===home,g);
+await tap('[data-tab=place]');const a5=await at();await tap('#menuFlip');ok('행사 관련에서 1번으로',/무전/.test(await at()));g=await back();ok('뒤로: 쓰던 행사 관련으로',g===a5,g);g=await back();ok('뒤로: 지도로',g===home,g);
 /* ✕로 닫은 것은 다시 열리지 않는다 */
 await tap('[data-tab=place]');await tap('#tabShut');g=await back();ok('닫은 화면은 다시 안 열리고 끝에는 메뉴',/메뉴/.test(g),g);await shot(O,30);for(let i=0;i<3;i++)g=await back();ok('메뉴에서 더 눌러도 그대로',/메뉴/.test(g),g);await O.click('.menuOne.all');await w(900);ok('고르면 지도부터',!/메뉴|무전/.test(await at()),await at());
 g=await back();ok('고른 뒤 바로 뒤로: 메뉴',/메뉴/.test(g),g);await O.click('.menuOne.talk');await w(900);

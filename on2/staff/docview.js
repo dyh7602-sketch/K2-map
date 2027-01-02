@@ -1,7 +1,7 @@
 // 업무 일지 문서로 보기: 만들어질 문서 그대로 보고, 고쳐서 저장하고, 워드(고칠 수 있는 파일)·PDF로 내려받거나 보낸다
 export function docViewer(h, d) {
   const box = h('dialog', { id: 'paperBox' }); document.body.append(box); box.addEventListener('cancel', e => { if (dirty()) { e.preventDefault(); shut(); } });
-  let j = null, was = null, edit = false, kind = 'docx', sure = '', note = '', made = {}; const KEYS = [['title', '업무명'], ['author', '작성자'], ['day', '주간 근무'], ['night', '야간 근무'], ['orders', '지시사항'], ['work', '업무 내용'], ['special', '특이사항']];
+  let j = null, was = null, edit = false, kind = 'docx', sure = '', note = '', made = {}; const KEYS = [['title', '업무명'], ['site', '근무지'], ['author', '작성자'], ['day', '주간 근무'], ['night', '야간 근무'], ['orders', '지시사항'], ['work', '업무 내용'], ['special', '특이사항']];
   const text = x => KEYS.map(([k]) => x?.[k] ?? '').join('\u0001'), dirty = () => !!j && text(j) !== was, tell = t => { note = t; const p = box.querySelector('.docNote'); if (p) p.textContent = t; };
   const file = k => { const sig = `${text(j)}/${j.date}/${j.shots.filter(s => s.still).length}`; if (made[k]?.sig !== sig) made[k] = { sig, f: (k === 'docx' ? d.word(j) : d.pdf(j)).catch(e => { console.warn(e); return null; }) }; return made[k].f; };
   const twice = (key, f) => () => { if (sure !== key) { sure = key; draw(); setTimeout(() => { if (sure === key) { sure = ''; if (box.open) draw(); } }, 6000); return; } sure = ''; f(); };

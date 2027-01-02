@@ -24,7 +24,7 @@ function spansOf(S, site) {
 /** 그 일지의 시작과 끝 → { from, to, set 적은 적이 있는가, own 바로 이날 적었는가, s, len } */
 export function spanOf(S, site, day) {
   const l = spansOf(S, site), v = l.findLast(x => x.day <= day); if (v) return { from: minute(day, v.s), to: minute(day, v.s + v.len), set: true, own: v.day === day, s: v.s, len: v.len };
-  const next = plus(day, 1), n = l.find(x => x.day === next); return { from: minute(day, 360), to: minute(next, n ? n.s : 360), set: false, own: false, s: 360, len: 1440 };
+  const next = plus(day, 1), n = l.find(x => x.day === next); /* 시간을 안 적었으면 자정부터 자정까지: 날짜가 바뀌면 바로 오늘 일지다 (사용자 말, 2027-01-02). 다음 날 시작을 적었으면 그때까지 */ return { from: minute(day, 0), to: minute(next, n ? n.s : 0), set: false, own: false, s: 0, len: 1440 };
 }
 /** 그 시각의 말이 들어갈 일지의 날짜. 자정이 넘어도 시작한 날의 일지다 */
 export function jday(S, site, t) { const d = new Date(t), day = `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`; return t >= spanOf(S, site, day).from ? day : plus(day, -1); }
