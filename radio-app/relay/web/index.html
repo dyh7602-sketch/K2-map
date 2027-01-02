@@ -1,0 +1,52 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ON-지기 무전</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%2313204b'/><path d='M11 13h10v13H11zM13 5h2v8h-2z' fill='%238ff0a4'/></svg>">
+<style>
+:root{--navy:#13204b;--blue:#1b4fd8;--green:#0b7a43;--red:#b3261e;--talk:#db470b;--gray:#56607e;--soft:#e3e8f6;--pale:#dde6ff;--line:#c5cde3}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:#f3f5fc;color:var(--navy);font:17px/1.45 "Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+button{font:inherit;font-weight:700;border:0;border-radius:14px;background:var(--soft);color:var(--navy);min-height:46px;padding:0 14px;cursor:pointer}
+button:active{filter:brightness(.9)}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid #ffb300;outline-offset:2px}
+input{font:inherit;font-size:19px;width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:#fff;color:inherit}
+label{display:block;font-weight:700;margin-top:16px}label input{margin-top:6px;font-weight:400}
+.page{max-width:460px;height:100%;margin:0 auto;padding:12px 16px 16px;display:flex;flex-direction:column;gap:9px;overflow:hidden}
+.page[hidden],[hidden]{display:none!important}
+.row{display:flex;gap:9px}.row>*{flex:1}
+.link{border-radius:12px;color:#fff;background:var(--red);text-align:center;font-weight:700;padding:8px}.link.ok{background:var(--green)}
+.top{display:flex;justify-content:space-between;align-items:center;font-weight:700}.top button{min-height:36px}
+.knob{display:flex;gap:8px}.knob button{width:60px;background:var(--navy);color:#fff;font-size:26px;min-height:60px}
+.knob .lcd{flex:1;width:auto;font-size:17px;background:#0b1a13;color:#8ff0a4;border-radius:12px;display:flex;align-items:center;justify-content:center;gap:14px;font-weight:700}.knob .lcd b{font:700 36px/1 Consolas,monospace;letter-spacing:4px}
+#who{min-height:60px;flex:1 0 60px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:21px;font-weight:700;white-space:pre-line}
+#log{flex:4 1 60px;min-height:60px;overflow:auto;background:#fff;border-radius:12px;padding:10px 14px}
+#people{text-align:center;color:var(--gray);font-size:15px;max-height:44px;overflow:auto}
+.ptt{background:var(--blue);color:#fff;font-size:34px;min-height:128px;user-select:none;touch-action:none;white-space:pre-line;line-height:1.2}
+.ptt.off{background:#9aa5c4}.ptt.talk{background:var(--talk)}
+.pale{background:var(--pale);color:var(--blue)}.new{background:var(--talk);color:#fff}
+.lamp{display:inline-block;min-width:26px;padding:0 7px;margin-left:10px;border-radius:13px;background:#d21f1f;color:#fff;line-height:26px;animation:lamp 1.2s steps(2,jump-none) infinite}@keyframes lamp{to{opacity:.2}}
+.list{flex:1;overflow:auto;display:flex;flex-direction:column;gap:8px;min-height:0}
+.item{background:#fff;border-radius:14px;padding:10px 14px;text-align:left;font-weight:400;flex:none}.item b{font-size:18px}.item small{display:block;color:var(--gray);font-size:15px}.item .miss{color:var(--talk)}
+.msg{max-width:84%;align-self:flex-start;flex:none}.msg.me{align-self:flex-end;text-align:right}.msg small{color:var(--gray)}
+.msg .say{display:inline-block;text-align:left;background:#fff;border-radius:14px;padding:9px 13px;white-space:pre-wrap;overflow-wrap:anywhere}.msg.me .say{background:var(--pale)}
+.msg img{display:block;max-width:100%;max-height:220px;border-radius:12px;cursor:pointer}
+#write input,#write button{min-height:46px;height:46px;padding-top:0;padding-bottom:0}
+#told,#told2,#told3{color:var(--red);font-weight:700}
+dialog{border:0;border-radius:18px;padding:18px;max-width:min(92vw,900px);color:inherit}dialog::backdrop{background:#0009}dialog img{max-width:100%;max-height:70vh;display:block;margin:0 auto 12px;border-radius:10px}
+.card{background:#fff;border-radius:14px;padding:12px 14px;flex:none}.card .code{font-size:28px;font-weight:700;letter-spacing:2px}.card .row{margin-top:8px}.bad{background:#fbe9e7;color:var(--red)}
+body.tight .ptt{min-height:84px;font-size:26px}
+</style></head><body>
+<form class="page" id="enter"><div class="top"><span>ON-지기</span></div><h1 style="margin:12px 0 0">ON-지기 무전</h1>
+<label>내 이름<input id="name" maxlength="20" autocomplete="off"></label><label>들어오는 번호<input id="code" inputmode="numeric" maxlength="6" autocomplete="off"></label>
+<button id="go" style="background:var(--blue);color:#fff;font-size:20px;min-height:62px;margin-top:18px">근무 시작</button><div id="told" role="alert"></div>
+<div style="color:var(--gray);font-size:15px">무전은 다시 들을 수 있게 이 컴퓨터에만 24시간 남고 지워져요. 누르기 전 소리는 나가지 않아요.</div></form>
+<div class="page" id="radio" hidden><div class="top"><span>ON-지기</span><button id="mini" title="PTT만 다른 창 위에 띄워요">내림 · PTT만 띄우기</button></div>
+<div class="link" id="link" role="status"></div>
+<div class="knob"><button id="less" aria-label="채널 내리기">−</button><button class="lcd" id="lcd" title="꾹 누르면 잠겨요"><span>채널</span><b id="ch">01</b><span id="lock"></span></button><button id="more" aria-label="채널 올리기">+</button></div>
+<div id="who" aria-live="polite"></div><div id="log"></div><div id="people"></div>
+<button class="pale" id="hear"></button><button class="ptt" id="ptt">PTT</button><button class="pale" id="chat">채팅</button>
+<div class="row"><button id="set" hidden>설정</button><button id="end">종료</button></div></div>
+<div class="page" id="replay" hidden><div class="top"><button data-back>← 무전</button><span>무전 다시 듣기</span></div><div style="color:var(--gray);font-size:15px">이 컴퓨터에만 24시간 남고 저절로 지워져요</div><div class="list" id="tapes"></div></div>
+<div class="page" id="talks" hidden><div class="top"><button data-back>← 무전</button><span id="ch2"></span></div><div class="list" id="lines"></div><div id="told2" role="alert"></div><div id="seat"></div>
+<div class="row"><button class="pale" id="photo">사진</button><button class="pale" id="file">파일</button></div><form class="row" id="write"><input id="text" maxlength="1000" placeholder="글 쓰기" autocomplete="off"><button style="flex:none;background:var(--blue);color:#fff">보내기</button></form><input type="file" id="pick" multiple hidden></div>
+<div class="page" id="numbers" hidden><div class="top"><button data-back>← 무전</button><span>설정</span></div><div class="row"><button id="addBoss" style="background:var(--blue);color:#fff">총괄 번호 생성</button><button id="addStaff" style="background:var(--green);color:#fff">근무자 번호 생성</button></div>
+<form class="card" id="form" hidden><div class="row" id="kind"><button type="button" data-firm="1">다른 회사</button><button type="button" data-firm="">우리 회사</button></div><label id="seatsBox">함께 쓸 수 있는 사람 (총괄 포함)<input id="seats" type="number" min="1" max="999" value="20"></label><label><span id="nameIs"></span><input id="newName" maxlength="20" autocomplete="off"></label><label>쓸 수 있는 기간 (일, 3년까지)<input id="days" type="number" min="1" max="1095" value="7"></label><button style="margin-top:12px;width:100%;background:var(--green);color:#fff">번호 만들기</button></form><div id="told3" role="alert"></div><div class="list" id="cards"></div></div>
+<dialog id="big"></dialog><script src="lk.js"></script><script src="app.js"></script></body></html>

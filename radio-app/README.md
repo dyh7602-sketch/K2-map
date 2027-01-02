@@ -4,17 +4,19 @@
 
 - `relay/` 상황실 컴퓨터에서 켜는 중계 프로그램(Go). 안에 LiveKit(Apache 2.0)이 들어 있다. 비밀 열쇠는 처음 켤 때 그 컴퓨터에서 만들고 밖으로 안 나간다
 - `android/` 휴대폰 앱(Kotlin)
+- `android/app/src/map/` 온지기 2번(지도) 앱. 지금 웹 온지기 2를 그대로 띄우고, 위치와 무전은 앱이 맡는다 (시험 전)
+- `relay/web/` 컴퓨터용 무전 화면. 중계가 켜진 컴퓨터에서 `http://localhost:7883`. livekit-client(Apache 2.0) 포함
 - `check/voice.cjs` 가짜 휴대폰으로 중계 시험
 
 ## 만들기
 ```
 cd relay && GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o ONjigi-relay.exe .
-cd android && ANDROID_HOME=... gradle assembleDebug testDebugUnitTest lintDebug
+cd android && ANDROID_HOME=... gradle assembleRadioDebug assembleMapDebug testRadioDebugUnitTest lintRadioDebug
 ```
 시험: `radio-app`에서 `relay -dir relaytest -loopback` 을 켜고 `npm i livekit-client` 뒤 `node check/voice.cjs`, `node check/floor.cjs`. 번호는 `-dir leadtest` 로 켜고 `node check/lead.cjs`(처음 근무자 번호를 지우므로 따로 쓴다)
 
 ## 쓰는 문 (같은 와이파이 안에서만)
-7880 접속 · 7881 TCP 목소리 · 7882 UDP 목소리 · 7883 번호 확인 · 7884 컴퓨터 찾기.
+7880 접속 · 7881 TCP 목소리 · 7882 UDP 목소리 · 7883 번호 확인, 채팅, 컴퓨터용 화면 · 7884 컴퓨터 찾기.
 **공유기에서 밖으로 열지 않는다.** 지금은 접속이 암호화되지 않는다(목소리 자체는 WebRTC가 암호화한다). 밖에서 LTE로 쓰려면 접속 암호화부터 붙인다.
 
 ## 정한 것
@@ -26,11 +28,17 @@ cd android && ANDROID_HOME=... gradle assembleDebug testDebugUnitTest lintDebug
 - 켜 둔 동안 윈도우가 잠들지 않게 한다(노트북 덮개를 덮으면 잠들 수 있다)
 - 말할 차례(`relay/hub.go`): 먼저 누른 한 사람만 말한다. 총괄은 근무자 말에 끼어든다. 총괄끼리는 먼저 누른 사람. 못 말한 사람의 이름은 총괄에게만 간다
 - 총괄은 번호로 가린다. 휴대폰이 스스로 총괄이라고 할 수 없다
-- 번호(`relay/leads.go`): 까만 창의 총괄 번호로 들어오면 **대표 총괄**이고, 대표에게만 [설정]이 보인다. 거기서 총괄 번호(사람마다)와 근무자 번호(행사마다)를 기간(1일~3년, 마지막에 8시간 더)을 정해 만들고 지운다. 50개까지
+- 번호(`relay/leads.go`): 까만 창의 총괄 번호로 들어오면 **대표 총괄**이고, 대표에게만 [설정]이 보인다. 거기서 총괄 번호(사람마다)와 근무자 번호(행사마다)를 기간(1일~3년, 마지막에 8시간 더)을 정해 만들고 지운다. 500개까지
 - 지우거나 기간이 끝나면 들어와 있던 사람도 10초 안에 내보낸다. 처음 근무자 번호도 지울 수 있다
 - 중계 안의 일꾼이 차례인 사람의 말만 자리에 옮겨 싣고, 휴대폰은 그것만 듣는다. 사람이 늘어도 휴대폰 부담은 그대로다
 - 누름과 뗌은 앱이 `on`/`off`로 직접 알린다. LiveKit의 마이크 켜짐 알림은 막 다시 들어온 사람 것이 가끔 안 왔다
 - 채널은 1~25번. 방을 만들지 않고 무전기처럼 번호를 맞춘다. 화면을 꾹 누르면 잠긴다
+
+- 다른 회사: 총괄 번호를 "다른 회사"로 만들면 무전, 채팅, 번호가 모두 따로다. 대표도 그 안에 못 들어간다. 그 회사 총괄은 근무자 번호만 만든다
+- 마이크가 안 살아 있으면(`Ear.kt`) 다시 열고, 안 되면 “말이 안 나가요”를 띄운다
+- 다시 듣기(`Tape.kt`)는 그 휴대폰 안에만 24시간. 채팅(`relay/chat.go`)은 번호의 사용 기간 동안 중계 컴퓨터에
+- 통화 중에는 PTT를 막고 온 무전은 담기만 한다. 못 들은 수가 [무전 다시 듣기] 옆에서 깜빡인다. 벨이 울리는 동안 무전이 오면 벨소리를 낮췄다 되돌린다
+- 무선 단추(`Hands.kt`): 음악 단추는 무엇이든 PTT, 셀카 단추는 소리 크게가 PTT. 셀카 단추가 연결된 동안 우리 화면이 안 보이면 휴대폰 옆 소리 크게도 PTT가 된다(휴대폰이 누가 눌렀는지 안 알려 준다). 선 이어폰 길은 안 건드린다. 블루투스는 진짜 기기 시험 전
 
 ## 남은 것
 진짜 휴대폰 시험, 예비 컴퓨터로 넘어가기, 밖에서 쓰기(암호화와 공유기), 지도(OpenFreeMap)

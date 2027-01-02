@@ -225,12 +225,12 @@ func (h *hub) carry(p *rtp.Packet, t time.Time) (*slot, *rtp.Packet) {
 }
 
 // 채널 하나의 일꾼을 잇는다. 끊기면 gone이 닫힌다
-func openHub(s saved, room string) (gone chan struct{}, err error) {
+func openHub(s saved, room string) (gone chan struct{}, tell func(string, any), err error) {
 	yes := true
 	t, err := auth.NewAccessToken(s.Key, s.Secret).SetIdentity(hubID).SetName("중계").SetValidFor(time.Hour).
 		SetVideoGrant(&auth.VideoGrant{RoomJoin: true, Room: room, CanPublish: &yes, CanSubscribe: &yes, CanPublishData: &yes}).ToJWT()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	gone = make(chan struct{})
 	var once sync.Once
@@ -238,7 +238,7 @@ func openHub(s saved, room string) (gone chan struct{}, err error) {
 	for i := range h.slots {
 		tr, err := lksdk.NewLocalTrack(webrtc.RTPCodecCapability{MimeType: webrtc.MimeTypeOpus, ClockRate: 48000, Channels: 2, SDPFmtpLine: "minptime=10;useinbandfec=1"})
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		h.slots[i] = &slot{track: tr}
 	}
@@ -293,7 +293,7 @@ func openHub(s saved, room string) (gone chan struct{}, err error) {
 	h.boss = func(topic string, v any) { say(note{topic, v, []string{"b-"}}) }
 	r, err := lksdk.ConnectToRoomWithToken(fmt.Sprintf("ws://127.0.0.1:%d", voicePort), t, cb, lksdk.WithDisableRegionDiscovery())
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	go func() {
 		tk := time.NewTicker(again)
@@ -328,16 +328,27 @@ func openHub(s saved, room string) (gone chan struct{}, err error) {
 	for i, x := range h.slots {
 		if _, err = r.LocalParticipant.PublishTrack(x.track, &lksdk.TrackPublicationOptions{Name: fmt.Sprintf("slot-%d", i), Source: livekit.TrackSource_MICROPHONE}); err != nil {
 			r.Disconnect()
-			return nil, err
+			return nil, nil, err
 		}
 	}
-	return gone, nil
+	return gone, h.all, nil
 }
 
 // 채널마다 일꾼 하나. 처음 들어오는 사람이 있을 때 켜고, 끊기면 다시 켠다
 type hubs struct {
-	mu sync.Mutex
-	on map[string]chan struct{} // 준비되면 닫힌다
+	mu  sync.Mutex
+	on  map[string]chan struct{} // 준비되면 닫힌다
+	say map[string]func(string, any)
+}
+
+// 방 사람 모두에게 알린다. 아무도 없으면 그냥 지나간다
+func (hs *hubs) tell(room, topic string, v any) {
+	hs.mu.Lock()
+	f := hs.say[room]
+	hs.mu.Unlock()
+	if f != nil {
+		f(topic, v)
+	}
 }
 
 func (hs *hubs) ready(s saved, room string) bool {
@@ -349,12 +360,15 @@ func (hs *hubs) ready(s saved, room string) bool {
 		go func() {
 			var once sync.Once
 			for {
-				gone, err := openHub(s, room)
+				gone, tell, err := openHub(s, room)
 				if err != nil {
 					fmt.Println("  채널을 여는 중이에요:", err)
 					time.Sleep(500 * time.Millisecond)
 					continue
 				}
+				hs.mu.Lock()
+				hs.say[room] = tell
+				hs.mu.Unlock()
 				once.Do(func() { close(c) })
 				<-gone
 			}

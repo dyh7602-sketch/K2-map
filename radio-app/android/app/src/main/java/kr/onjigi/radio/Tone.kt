@@ -8,7 +8,7 @@ import kotlin.math.min
 import kotlin.math.sin
 
 /** 신호음: 미리 만들어 두고 누르는 순간 바로 튼다. 온지기와 같은 소리 */
-class Tone {
+class Tone(private val usage: Int = AudioAttributes.USAGE_MEDIA) {
     private fun make(notes: List<Pair<Int, Double>>, gain: Double): AudioTrack {
         val pcm = ArrayList<Short>()
         for ((hz, secs) in notes) {
@@ -20,7 +20,7 @@ class Tone {
         }
         val a = pcm.toShortArray()
         return AudioTrack.Builder()
-            .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(usage).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
             .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(RATE).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
             .setTransferMode(AudioTrack.MODE_STATIC).setBufferSizeInBytes(a.size * 2).build()
             .apply { write(a, 0, a.size) }

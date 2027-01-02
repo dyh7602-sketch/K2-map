@@ -18,6 +18,7 @@ import android.provider.Settings
 import android.text.InputFilter
 import android.text.InputType
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -29,6 +30,7 @@ class MainActivity : Activity() {
     private val scope = MainScope()
     private val store by lazy { Store(this) }
     private lateinit var box: FrameLayout
+    private lateinit var head: View
     private var shown: Boolean? = null
     private var draw: (RadioService.State) -> Unit = {}
 
@@ -37,7 +39,7 @@ class MainActivity : Activity() {
         box = FrameLayout(this)
         // 왼쪽 위 이름. 개발자 표시는 켤 때 4초만, 대표 총괄에게는 계속 보인다. 화면이 바뀌어도 이 줄은 그대로다
         val maker = words("개발자 K2", 12f, GRAY)
-        val head = LinearLayout(this).apply {
+        head = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL; setPadding(dp(18), dp(8), dp(18), 0)
             addView(words("ON-지기", 16f, bold = true)); addView(maker, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginStart = dp(8) })
         }
@@ -51,8 +53,8 @@ class MainActivity : Activity() {
         scope.launch {
             RadioService.state.collect { s ->
                 sign()
-                if (shown != s.running) { shown = s.running; page = null; if (s.running) radio() else join(s.error) }
-                if (page != null) return@collect
+                if (shown != s.running) { shown = s.running; page?.close(); page = null; if (s.running) radio() else join(s.error) }
+                page?.let { it.draw(s); return@collect }
                 draw(s)
             }
         }
@@ -69,9 +71,12 @@ class MainActivity : Activity() {
     }
 
     /** 열려 있는 설정 화면. 뒤로 가기는 무전 화면으로 */
-    private var page: Numbers? = null
+    private var page: Page? = null
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() { page?.let { page = null; it.close() } ?: @Suppress("DEPRECATION") super.onBackPressed() }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(q: Int, r: Int, i: Intent?) { @Suppress("DEPRECATION") super.onActivityResult(q, r, i); if (q == Chat.PICK && r == RESULT_OK) (page as? Chat)?.picked(i) }
 
     private var asking: AlertDialog? = null
     private fun askEnd() {
@@ -81,7 +86,7 @@ class MainActivity : Activity() {
             .setNegativeButton("취소", null).show()
     }
 
-    override fun onDestroy() { asking?.dismiss(); scope.cancel(); super.onDestroy() }
+    override fun onDestroy() { asking?.dismiss(); (page as? Replay)?.hush(); scope.cancel(); super.onDestroy() }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     private fun round(color: Int, r: Int = 16) = GradientDrawable().apply { setColor(color); cornerRadius = dp(r).toFloat() }
@@ -113,7 +118,7 @@ class MainActivity : Activity() {
         col.put(told, 14)
         val go = button("근무 시작", BLUE)
         col.put(go, 14, 64)
-        col.put(words("무전 소리는 저장하지 않아요. 누르기 전 소리는 나가지 않아요.\n근무 중에는 마이크 표시(초록 점)가 켜져 있어요.", 14f, GRAY), 14)
+        col.put(words("무전은 다시 들을 수 있게 이 휴대폰에만 24시간 남고 지워져요. 채팅은 정한 기간 동안 상황실 컴퓨터에 남아요. 누르기 전 소리는 나가지 않아요.\n근무 중에는 마이크 표시(초록 점)가 켜져 있어요.", 14f, GRAY), 14)
         box.removeAllViews()
         box.addView(ScrollView(this).apply { addView(col) })
         draw = {}
@@ -143,7 +148,7 @@ class MainActivity : Activity() {
     private fun radio() {
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(8), dp(18), dp(18)) }
         val link = words("", 17f, Color.WHITE, true).apply { gravity = Gravity.CENTER; setPadding(dp(12), dp(10), dp(12), dp(10)) }
-        val who = words("", 24f, bold = true).apply { gravity = Gravity.CENTER; maxLines = 3; accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
+        val who = words("", 24f, bold = true).apply { gravity = Gravity.CENTER; maxLines = 3; setAutoSizeTextTypeUniformWithConfiguration(14, 24, 1, android.util.TypedValue.COMPLEX_UNIT_SP); accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
         val people = words("", 16f, GRAY).apply { gravity = Gravity.CENTER; maxLines = 3; ellipsize = android.text.TextUtils.TruncateAt.END }
         val ptt = button("", BLUE).apply { textSize = 34f }
         val end = button("종료", 0xFFE3E8F6.toInt(), NAVY)
@@ -175,9 +180,16 @@ class MainActivity : Activity() {
         col.put(who, 10, 0, 1f)
         col.put(logs, 8, 0, 1.3f)
         col.put(people, 6)
-        col.put(ptt, 14, 180)
-        // [설정]은 대표 총괄에게만 보인다
-        val set = button("설정", 0xFFE3E8F6.toInt(), NAVY).apply { setOnClickListener { Numbers(this@MainActivity, scope, store, box) { radio(); draw(RadioService.state.value) }.open().also { page = it } } }
+        // PTT 자리(224)를 가로로 갈라 위는 [무전 다시 듣기], 아래는 [채팅]으로 쓴다. 그만큼 PTT가 줄어든다. 잘못 눌리지 않게 사이를 띄운다
+        val talk = button("채팅", 0xFFDDE6FF.toInt(), BLUE).apply { textSize = 17f; minHeight = 0; minimumHeight = 0; setPadding(0, 0, 0, 0); setOnClickListener { head.visibility = View.GONE; Chat(this@MainActivity, scope, store, box) { head.visibility = View.VISIBLE; radio(); draw(RadioService.state.value) }.open().also { page = it; it.draw(RadioService.state.value); RadioService.chatRead() } } }
+        var blink: Job? = null
+        var lamp = 0
+        val hear = button(HEAR, 0xFFDDE6FF.toInt(), BLUE).apply { textSize = 17f; minHeight = 0; minimumHeight = 0; setPadding(0, 0, 0, 0); setOnClickListener { blink?.cancel(); RadioService.keptRead(); Replay(this@MainActivity, scope, box) { radio(); draw(RadioService.state.value) }.open().also { page = it } } }
+        col.put(hear, 12, 42)
+        col.put(ptt, 6, 128)
+        col.put(talk, 6, 42)
+        // [설정]은 번호를 만들 수 있는 총괄에게만 보인다
+        val set = button("설정", 0xFFE3E8F6.toInt(), NAVY).apply { setOnClickListener { Numbers(this@MainActivity, scope, store, box, RadioService.state.value.owner) { radio(); draw(RadioService.state.value) }.open().also { page = it } } }
         val foot = LinearLayout(this)
         foot.addView(set, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f).apply { marginEnd = dp(10) })
         foot.addView(end, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f))
@@ -196,11 +208,33 @@ class MainActivity : Activity() {
         val hm = java.text.SimpleDateFormat("HH:mm", java.util.Locale.KOREA)
         draw = { s ->
             lcd.channel = s.channel
-            set.visibility = if (s.owner) View.VISIBLE else View.GONE
+            // 단추는 그대로 두고, 못 들은 무전이 있을 때만 옆의 빨간 불이 깜빡인다
+            if (s.kept != lamp) {
+                lamp = s.kept
+                blink?.cancel()
+                hear.text = HEAR
+                hear.contentDescription = if (s.kept > 0) "$HEAR, 못 들은 무전 ${s.kept}개" else HEAR
+                if (s.kept > 0) blink = scope.launch {
+                    var lit = true
+                    while (isActive) {
+                        // 안 읽은 글 표시처럼 빨간 불 안에 숫자만
+                        hear.text = android.text.SpannableString("$HEAR  \u2009${s.kept}\u2009 ").apply {
+                            val from = HEAR.length + 1
+                            setSpan(Lamp(if (lit) 0xFFD21F1F.toInt() else 0x33D21F1F, s.kept), from, length, 0)
+                        }
+                        lit = !lit
+                        delay(600)
+                    }
+                }
+            }
+            talk.text = if (s.unread > 0) "채팅 · 새 글 ${s.unread}" else "채팅"
+            talk.setTextColor(if (s.unread > 0) Color.WHITE else BLUE); (talk.background as GradientDrawable).setColor(if (s.unread > 0) TALK else 0xFFDDE6FF.toInt())
+            set.visibility = if (s.makes) View.VISIBLE else View.GONE
             less.alpha = if (s.channel > 1 && !store.locked) 1f else .35f
             more.alpha = if (s.channel < Store.CHANNELS && !store.locked) 1f else .35f
             logs.visibility = if (s.boss) View.VISIBLE else View.GONE
-            (ptt.layoutParams as LinearLayout.LayoutParams).let { p -> val h = dp(if (s.boss) 130 else 180); if (p.height != h) { p.height = h; ptt.layoutParams = p } }
+            // 총괄은 말한 사람 목록이 위로 올라오게 이름 자리를 줄인다
+            (who.layoutParams as LinearLayout.LayoutParams).let { p -> val w = if (s.boss) .55f else 1f; if (p.weight != w) { p.weight = w; who.layoutParams = p } }
             log.text = if (s.log.isEmpty()) "말한 사람이 여기에 차례로 남아요" else android.text.SpannableStringBuilder().apply {
                 s.log.take(60).forEach { l ->
                     val from = length
@@ -213,9 +247,9 @@ class MainActivity : Activity() {
                 told?.cancel()
                 told = scope.launch { ptt.text = "잠깐만요"; ptt.textSize = 28f; delay(1500); told = null; draw(RadioService.state.value) }
             }
-            link.text = if (s.linked) (if (s.boss) "연결됨 · 총괄" else "연결됨") else s.note.ifEmpty { "연결하는 중이에요" }
+            link.text = if (s.linked) (if (s.boss) "연결됨 · 총괄" else "연결됨") + (if (s.button) " · 무선 버튼" else "") else s.note.ifEmpty { "연결하는 중이에요" }
             link.background = round(if (s.linked) GREEN else RED, 12)
-            who.text = when { s.talking -> "지금 말하세요"; s.speaker != null -> "${s.speaker}\n말하는 중"; else -> "" }
+            who.text = when { s.calling -> "통화 중이에요\n무전은 다시 들을 수 있게 담고 있어요"; s.micBad && s.speaker == null -> if (s.micTaken) "말이 안 나가요\n다른 앱이 마이크를 쓰고 있어요\n통화나 음성 대화를 끝내 주세요" else "말이 안 나가요\n마이크에서 소리가 안 들어와요\n[종료]하고 다시 시작해 주세요"; s.talking -> "지금 말하세요"; s.speaker != null -> "${s.speaker}\n말하는 중"; else -> "" }
             people.text = if (!s.linked) "" else if (s.people.isEmpty()) "아직 다른 사람이 없어요" else "함께 있는 사람 ${s.people.size}명 · ${s.people.joinToString(", ")}"
             if (s.talking) { told?.cancel(); told = null }
             if (told == null) { ptt.textSize = if (s.talking) 28f else 32f; ptt.text = if (s.talking) "말하는 중" else "PTT" }
@@ -223,11 +257,18 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun need() = listOfNotNull(Manifest.permission.RECORD_AUDIO, if (Build.VERSION.SDK_INT >= 33) Manifest.permission.POST_NOTIFICATIONS else null)
+    private fun need() = listOfNotNull(Manifest.permission.RECORD_AUDIO, if (Build.VERSION.SDK_INT >= 33) Manifest.permission.POST_NOTIFICATIONS else null,
+        // PTT 단추가 따로 달린 블루투스 이어폰을 찾을 때만 쓴다. 허락하지 않아도 무전은 그대로 된다
+        if (Build.VERSION.SDK_INT >= 31) Manifest.permission.BLUETOOTH_CONNECT else null)
+    override fun dispatchKeyEvent(e: KeyEvent) = RadioService.key(e, currentFocus is android.widget.EditText) || super.dispatchKeyEvent(e)
+    override fun onResume() { super.onResume(); RadioService.front(true) }
+    override fun onPause() { RadioService.front(false); super.onPause() }
+
     private fun allowed() = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
     private fun ask() = requestPermissions(need().toTypedArray(), 1)
     override fun onRequestPermissionsResult(code: Int, p: Array<out String>, r: IntArray) {
         super.onRequestPermissionsResult(code, p, r)
+        RadioService.paired()
         if (allowed()) { Toast.makeText(this, "이제 [근무 시작]을 한 번 더 눌러 주세요", Toast.LENGTH_LONG).show(); awake() }
         else AlertDialog.Builder(this).setMessage("마이크를 허용해야 무전을 할 수 있어요.").setPositiveButton("설정 열기") { _, _ -> startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }.setNegativeButton("닫기", null).show()
     }
@@ -242,7 +283,26 @@ class MainActivity : Activity() {
     private fun begin() { startForegroundService(Intent(this, RadioService::class.java).setAction(RadioService.START)) }
 
     companion object {
+        private const val HEAR = "무전 다시 듣기"
         const val ASK_END = "ask_end"
         private const val NAVY = 0xFF13204B.toInt(); private const val BLUE = 0xFF1B4FD8.toInt(); private const val GREEN = 0xFF0B7A43.toInt(); private const val RED = 0xFFB3261E.toInt(); private const val TALK = 0xFFDB470B.toInt(); private const val GRAY = 0xFF56607E.toInt()
+    }
+}
+
+/** 글 옆에 그리는 빨간 불. 안에 숫자가 있다 */
+private class Lamp(private val color: Int, private val n: Int) : android.text.style.ReplacementSpan() {
+    private fun text() = if (n > 99) "99+" else "$n"
+    override fun getSize(p: android.graphics.Paint, t: CharSequence?, s: Int, e: Int, m: android.graphics.Paint.FontMetricsInt?): Int = (p.textSize * 1.9f + p.measureText(text()) * .6f).toInt()
+    override fun draw(c: android.graphics.Canvas, t: CharSequence?, s: Int, e: Int, x: Float, top: Int, y: Int, bottom: Int, p: android.graphics.Paint) {
+        val was = p.color; val how = p.textAlign; val size = p.textSize
+        val r = size * .72f
+        val left = x + size * .4f
+        val right = left + maxOf(r * 2, p.measureText(text()) + size * .7f)
+        val mid = y - size * .35f
+        p.color = color
+        c.drawRoundRect(left, mid - r, right, mid + r, r, r, p)
+        p.color = Color.WHITE; p.textAlign = android.graphics.Paint.Align.CENTER; p.textSize = size * .9f
+        c.drawText(text(), (left + right) / 2, y - size * .03f, p)
+        p.color = was; p.textAlign = how; p.textSize = size
     }
 }

@@ -1,4 +1,4 @@
-// ON-지기 중계: 상황실 컴퓨터에서 켜 두면 휴대폰들의 목소리를 서로 나눠 준다. 목소리는 저장하지 않는다.
+// ON-지기 중계: 상황실 컴퓨터에서 켜 두면 휴대폰들의 목소리를 서로 나눠 준다. 목소리는 저장하지 않는다. 채팅은 정한 기간만 둔다.
 // 안에 공개 프로그램 LiveKit(Apache 2.0)이 들어 있다.
 package main
 
@@ -118,6 +118,26 @@ func (g *guard) miss(ip string) {
 	g.bad[ip] = append(g.recent(ip), time.Now())
 }
 
+// 회사마다 방이 따로다. 같은 1번 채널이어도 다른 회사 말은 가지 않는다
+func roomName(group string, channel int) string {
+	if group != "" {
+		return fmt.Sprintf("onjigi-%s-%d", group, channel)
+	}
+	return fmt.Sprintf("onjigi-%d", channel)
+}
+
+// 들어온 사람의 이름표
+func (r role) tag(device string) string {
+	t := "d-"
+	if r.boss {
+		t = "b-"
+	}
+	if r.lead != "" {
+		t += "L" + r.lead + "-"
+	}
+	return t + device
+}
+
 func joinHandler(bk *book, g *guard, hs *hubs) http.HandlerFunc {
 	s := bk.s
 	fail := func(w http.ResponseWriter, code int, msg string) {
@@ -148,6 +168,10 @@ func joinHandler(bk *book, g *guard, hs *hubs) http.HandlerFunc {
 			fail(w, 403, "이 번호는 쓸 수 있는 기간이 끝났어요")
 			return
 		}
+		if in.stop {
+			fail(w, 403, "이 번호는 지금 쓸 수 없어요. 번호를 준 사람에게 물어봐 주세요")
+			return
+		}
 		if !in.worker && !in.boss {
 			g.miss(ip)
 			fail(w, 403, "들어오는 번호가 달라요")
@@ -167,7 +191,16 @@ func joinHandler(bk *book, g *guard, hs *hubs) http.HandlerFunc {
 			fail(w, 400, "없는 채널이에요")
 			return
 		}
-		room := fmt.Sprintf("onjigi-%d", q.Channel)
+		if in.boss && in.lead != "" && !bk.bind(in.lead, q.Device, name) {
+			g.miss(ip)
+			fail(w, 403, "이미 다른 휴대폰에서 쓰는 번호예요. 새 번호를 받아 주세요")
+			return
+		}
+		if in.group != "" && !bk.sit(in.group, q.Device, in.boss, time.Now()) {
+			fail(w, 403, "자리가 다 찼어요. 총괄에게 알려 주세요")
+			return
+		}
+		room := roomName(in.group, q.Channel)
 		if !hs.ready(s, room) {
 			fail(w, 503, "중계가 준비하는 중이에요")
 			return
@@ -176,13 +209,9 @@ func joinHandler(bk *book, g *guard, hs *hubs) http.HandlerFunc {
 		grant := &auth.VideoGrant{RoomJoin: true, Room: room, CanPublish: &yes, CanSubscribe: &yes, CanPublishData: &yes, CanUpdateOwnMetadata: &no}
 		grant.SetCanPublishSources([]livekit.TrackSource{livekit.TrackSource_MICROPHONE})
 		// 총괄인지는 번호로 중계가 정한다. 휴대폰이 스스로 총괄이라고 할 수 없다
-		id := "d-" + q.Device
+		id := in.tag(q.Device)
 		valid := 18 * time.Hour
-		if in.boss {
-			id = "b-" + q.Device
-		}
 		if in.lead != "" {
-			id = id[:2] + "L" + in.lead + "-" + q.Device
 			if left := time.Until(time.UnixMilli(in.until)); left < valid {
 				valid = left
 			}
@@ -192,7 +221,7 @@ func joinHandler(bk *book, g *guard, hs *hubs) http.HandlerFunc {
 			fail(w, 500, "잠깐 뒤에 다시 해 주세요")
 			return
 		}
-		_ = json.NewEncoder(w).Encode(map[string]any{"token": t, "port": voicePort, "channels": channels, "me": id, "boss": in.boss, "owner": in.owner, "until": in.until, "hub": hubID})
+		_ = json.NewEncoder(w).Encode(map[string]any{"token": t, "port": voicePort, "channels": channels, "me": id, "boss": in.boss, "owner": in.owner, "makes": in.owner || in.boss && in.group != "", "until": in.until, "hub": hubID})
 	}
 }
 
@@ -319,8 +348,18 @@ func run() error {
 			bk.sweep()
 		}
 	}()
-	mux.Handle("/join", joinHandler(bk, g, &hubs{on: map[string]chan struct{}{}}))
-	web := &http.Server{Addr: fmt.Sprintf(":%d", joinPort), Handler: mux, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second}
+	hs := &hubs{on: map[string]chan struct{}{}, say: map[string]func(string, any){}}
+	mux.Handle("/join", joinHandler(bk, g, hs))
+	talk := openChat(*dir, bk, func(room string, l line) { hs.tell(room, "chat", l) })
+	mux.Handle("/chat", chatHandler(talk, bk, g))
+	mux.Handle("/chat/file", chatHandler(talk, bk, g))
+	mux.Handle("/", pageHandler())
+	go func() {
+		for now := range time.Tick(10 * time.Minute) {
+			talk.clean(now)
+		}
+	}()
+	web := &http.Server{Addr: fmt.Sprintf(":%d", joinPort), Handler: mux, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 5 * time.Minute, WriteTimeout: 5 * time.Minute}
 	bad := make(chan error, 2)
 	go func() { bad <- web.ListenAndServe() }()
 	go func() { bad <- lk.Start() }()
@@ -332,6 +371,8 @@ func run() error {
 	}
 	fmt.Println("  대표 총괄 번호:      ", s.Boss, "  (혼자만 쓰세요. 다른 번호는 앱 [설정]에서 만들어요)")
 	fmt.Println("  이 컴퓨터 주소:      ", strings.Join(myIPs(), "  또는  "))
+	fmt.Printf("\n  이 컴퓨터에서 무전하기: 엔터를 누르면 무전 창이 열려요  (http://localhost:%d)\n", joinPort)
+	go openOnEnter()
 	stayAwake()
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, os.Interrupt)
