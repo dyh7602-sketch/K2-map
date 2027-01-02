@@ -2,6 +2,7 @@ import { gone } from './tall.js';
 import { bare, secretly } from './relay.js';
 import { distance } from './geo.js';
 
+/** 길 안내를 보낸 뒤에 다른 말을 또 보내도 길 안내는 함께 남는다. 근무자가 앱을 늦게 열어도 받는다 (2027-01-02) */ const leadOn = c => c?.lead ? { lead: { ...c.lead, i: c.lead.i ?? c.id, at: c.lead.at ?? c.at } } : {};
 export const STATUS = { left: '나감', waiting: '허가 기다림', refused: '거절함', blocked: '사용 막음', invited: '링크 보냄', ready: '근무 전', placed: '배치 중', moving: '이동 중', rest: '쉬는 중', done: '근무 끝' };
 export const HELPED = ['교대', '물품', '혼잡', '주차'];
 const WORKING = ['placed', 'moving'], APPROVED = w => !['waiting', 'refused', 'blocked', 'left'].includes(w.status);
@@ -133,7 +134,7 @@ export function createBoard({ event, posts, workers = [], log = [], unique = fal
     noticesFor(id) { const w = find(id); return !w || !APPROVED(w) ? [] : s.notices.filter(n => n.site === w.site && (n.to === 'all' || n.to === id)); },
     readNotice(nid, id, now) { if (this.noticesFor(id).some(n => n.id === nid)) s.notices.find(n => n.id === nid).read[id] ??= now; const c = find(id)?.call; if (c?.id === nid) c.heard = c.done = true; },
     /** 지시사항을 받는 근무자들 머리 위에 말풍선으로 띄운다 */
-    announce(n) { const to = this.readers(n).all.filter(w => WORKING.includes(w.status)); for (const w of to) w.call = { id: n.id, text: n.text, at: n.at, heard: false, notice: true, all: n.to === 'all' }; return to; },
+    announce(n) { const to = this.readers(n).all.filter(w => WORKING.includes(w.status)); for (const w of to) w.call = { id: n.id, text: n.text, at: n.at, heard: false, notice: true, all: n.to === 'all', ...leadOn(w.call) }; return to; },
     /** 상황실 혼자 남기는 기록. 근무자에게는 가지 않는다 */
     dropRecord(id) { s.records = s.records.filter(r => r.id !== id); s.rev++; },
     record(site, text, raw, special, now) { const r = { id: key('r', `r${s.records.length}`), site, text, raw, special, at: now }; s.records.push(r); return r; },
@@ -188,10 +189,10 @@ export function createBoard({ event, posts, workers = [], log = [], unique = fal
       const to = findPost(clean, s.posts.filter(p => p.site === w.site)), moves = !!to && to.id !== w.post && MOVE.test(clean);
       if (moves) w.order = { to: to.id, at: now, departed: null };
       const m = { id: key('m', `${now}-${s.log.length}`), at: now, worker: id, from: 'tower', text: clean, urgent: false, kind: moves ? '이동' : '호출', open: false };
-      s.log.push(m); w.call = { id: m.id, text: clean, at: now, heard: false }; return m;
+      s.log.push(m); w.call = { id: m.id, text: clean, at: now, heard: false, ...leadOn(w.call) }; return m;
     },
     /** 앱이 꺼져 있거나 나간 사람에게 남기는 말. 앱을 열면 가장 먼저 보인다 */
-    leave(id, text, now) { const w = find(id), t = text.trim().slice(0, 600); if (!t || !w || !APPROVED(w)) return null; const m = { id: key('m', `${now}-${s.log.length}`), at: now, worker: id, from: 'tower', text: t, urgent: false, kind: '호출', open: false }; s.log.push(m); w.call = { id: m.id, text: t, at: now, heard: false }; return m; },
+    leave(id, text, now) { const w = find(id), t = text.trim().slice(0, 600); if (!t || !w || !APPROVED(w)) return null; const m = { id: key('m', `${now}-${s.log.length}`), at: now, worker: id, from: 'tower', text: t, urgent: false, kind: '호출', open: false }; s.log.push(m); w.call = { id: m.id, text: t, at: now, heard: false, ...leadOn(w.call) }; return m; },
     /** 근무자 한 사람을 지운다. 그 사람의 말과 사진도 함께 지우고, 저장한 일지는 그대로 둔다. 지운 메시지 번호를 돌려준다 */
     dropWorker(id) { const w = find(id); if (!w) return []; const gone = s.log.filter(m => m.worker === id).map(m => m.id); s.log = s.log.filter(m => m.worker !== id); s.workers = s.workers.filter(x => x !== w); s.roster = s.roster.filter(e => e.used !== id); s.notices = s.notices.filter(n => n.to !== id); for (const n of s.notices) delete n.read?.[id]; s.rev++; return gone; },
     /** 날짜마다 한 장씩 저장하는 업무 일지. 같은 날을 다시 저장하면 고친 것으로 바뀐다 */
