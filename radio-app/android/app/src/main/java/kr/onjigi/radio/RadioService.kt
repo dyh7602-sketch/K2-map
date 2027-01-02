@@ -165,7 +165,9 @@ class RadioService : Service() {
             try {
                 linkOnce { wait = 500L }
             } catch (e: CancellationException) {
-                throw e
+                // 잇는 시간이 다 된 것(withTimeout)도 같은 이름으로 온다. 정말 끄는 때가 아니면 계속 다시 잇는다
+                currentCoroutineContext().ensureActive()
+                android.util.Log.w("onjigi", "link timeout")
             } catch (e: Relay.Refused) {
                 state.value = state.value.copy(running = false, error = e.message)
                 stopSelf()
