@@ -39,8 +39,8 @@ async function airTap(put, { id, bitMs, onLevel, tap }) {
   for (const x of tap.take()) eat(x); tap.feed(eat);
   return { stream: tap.stream, get peak() { return peak; }, stop(more = {}) { if (over) return { peak, secs: all / RATE }; buf.push(...wash.rest()); flush(true); over = true; tap.done(); put({ air: 1, k: id, n: ++n, z: 1, ok: peak > .008 ? 1 : 0, ...more }); return { peak, secs: all / RATE }; } };
 }
-/** ON-지기2 무전 신호음(사용자 말, 2026-12-29): 받는 쪽에서 목소리 앞에 짧은 "삑", 끝나면 짧은 "삑삑". 이어폰에서 귀가 아프지 않은 크기. [주파수, 길이(초)], 주파수 0은 쉼 */
-export const CHIRP = [[1000, .13]], END_BEEP = [[1200, .05], [0, .03], [1200, .05]];
+/** ON-지기2 무전 신호음(사용자 말, 2026-12-29): 받는 쪽에서 목소리 앞에 "삐리릭 삐리릭", 끝나면 "삐빅"(사용자 말, 2027-01-02). 이어폰에서 귀가 아프지 않은 크기. [주파수, 길이(초)], 주파수 0은 쉼 */
+export const CHIRP = [[1300, .035], [1650, .035], [2050, .05], [0, .045], [1300, .035], [1650, .035], [2050, .05]], END_BEEP = [[1600, .055], [0, .035], [1600, .09]];
 export function beep(a, at, list, vol = .16, type = 'sine') { for (const [f, d] of list) { if (!f) { at += d; continue; } const o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol, at + .006); g.gain.setValueAtTime(vol, at + d - .012); g.gain.linearRampToValueAtTime(0, at + d); o.connect(g).connect(loudOut(a)); o.start(at); o.stop(at + d + .02); at += d; } return at; }
 /** 유튜브나 음악 위에서도 무전이 또렷하게: 소리를 키우고, 큰 말은 찢어지지 않게 눌러 준다 */
 const loudWay = new WeakMap(); let volume = 1, lastWay = null; /** 앱 안의 볼륨(휴대폰 볼륨이 안 먹을 때도 듣는다). 넘치는 곳은 아래 누르개가 누른다 (사용자 말, 2027-01-01) */ export function airVolume(k) { volume = k; if (lastWay) lastWay.g.gain.value = lastWay.boost * k; } export function loudOut(a, boost = 1.7) { if (!a.createGain || !a.createDynamicsCompressor) return a.destination; let g = loudWay.get(a); if (!g) { g = a.createGain(); g.gain.value = boost * volume; lastWay = { g, boost }; const c = a.createDynamicsCompressor(); c.threshold.value = -12; c.knee.value = 6; c.ratio.value = 12; c.attack.value = .003; c.release.value = .15; g.connect(c).connect(a.destination); loudWay.set(a, g); } return g; }
